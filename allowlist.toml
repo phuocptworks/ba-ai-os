@@ -1,0 +1,193 @@
+# SPDX-License-Identifier: MIT
+# Self-hash: thay sha256 của chính manifest bằng 64 số 0.
+schema_version = 1
+
+[files.".githooks/pre-push"]
+provenance = "original"
+license = "MIT"
+sha256 = "0b756ed32ec2b7e57b5200754411db2ebbc2e4b463e25cc35aec7606a54a02ac"
+
+[files.".gitignore"]
+provenance = "original"
+license = "MIT"
+sha256 = "d10658b2d674f45fbe671283e53b224b993a3aa5b5ec0e00068542e8a56591b1"
+
+[files."LICENSE"]
+provenance = "original"
+license = "MIT"
+sha256 = "0f0bf7c109cb2531aabbf4be030e34bba35386e4ab4b56c8e6a3e58ac7a65b1b"
+
+[files."README.md"]
+provenance = "original"
+license = "MIT"
+sha256 = "76a4c99a0e7dcfb47ba6f021effd000b3f9549a71f37e97289bde066af85b894"
+
+[files."THIRD_PARTY_NOTICES.md"]
+provenance = "original"
+license = "MIT"
+sha256 = "458c13fa03d3cfcc3b0b13338ba94c5b30c0183d0effbafe0ed4e95ff64cde6b"
+
+[files."allowlist.toml"]
+provenance = "original"
+license = "MIT"
+sha256 = "3aa785a6d769d2412c101aecbd0dfa888059959b31ccc795e5371e9295c855e8"
+
+[files."check_env.py"]
+provenance = "original"
+license = "MIT"
+sha256 = "133024fc7618095a3e7eed85a5cdc184cca70b4cc1880f509da1fbd64b6418c5"
+
+[files."core/__init__.py"]
+provenance = "original"
+license = "MIT"
+sha256 = "5be230fa13a76b43315ce684e1e849c7104db7aa30af69f7d91144b4b665e2d3"
+
+[files."core/engine.py"]
+provenance = "original"
+license = "MIT"
+sha256 = "54e7c715b945bf489af84e9d8d9f7f33cb6000e72b38eb69061794a246661cf8"
+
+[files."core/pack_schema.py"]
+provenance = "original"
+license = "MIT"
+sha256 = "90618dbace0733f4516b1c74b5e966a0ae59674106de8cb6180bf5957f07fff4"
+
+[files."core/safety-floor.md"]
+provenance = "original"
+license = "MIT"
+sha256 = "6da48bbf51283632679caec13f568ba36e6275c5ddcb9cd5fbc603d8f6a04652"
+
+[files."packs/tools/csv-json-tracker/README.md"]
+provenance = "original"
+license = "MIT"
+sha256 = "1c3325ee689d2ce0f56081c3857b85c1e0f99a8cd0ea66b09b5c08dddf0461c4"
+
+[files."packs/tools/csv-json-tracker/adapters/claude-code.json"]
+provenance = "original"
+license = "MIT"
+sha256 = "88d39569b5b3c65356c1bea5742f02d089885947ce022020b5833c0fc828c9f7"
+
+[files."packs/tools/csv-json-tracker/contract.py"]
+provenance = "original"
+license = "MIT"
+sha256 = "dc51ff305c2fdde5865a8afa9dbf5ed3cd02606410ebc7431607beb739adc573"
+
+[files."packs/tools/csv-json-tracker/pack.json"]
+provenance = "original"
+license = "MIT"
+sha256 = "bc86781747bc15a0576dd604a9fb27997d3e6dce6e161af1cef0dc3c3894358a"
+
+[files."packs/tools/csv-json-tracker/tracker.py"]
+provenance = "original"
+license = "MIT"
+sha256 = "cbc1e2db0450e985e208a7f928ad701466279e01832bcfd7684bfa2438a1abc8"
+
+[files."packs/tools/local-memory/README.md"]
+provenance = "original"
+license = "MIT"
+sha256 = "e397b83d6935d31d0a7867c320c2e93a9c6e6eccc4d13295faa1c218c4021a40"
+
+[files."packs/tools/local-memory/adapters/claude-code.json"]
+provenance = "original"
+license = "MIT"
+sha256 = "02013d8f5223d5c1843aa77188d91ff610bb75cb50c1ab8a30bedfd477f1685e"
+
+[files."packs/tools/local-memory/local_memory.py"]
+provenance = "original"
+license = "MIT"
+sha256 = "bb4e22152b9202b5146b54bd6220a855d2e3ac8bea6c7429cffbbc8bcc07ca22"
+
+[files."packs/tools/local-memory/pack.json"]
+provenance = "original"
+license = "MIT"
+sha256 = "fcaacd9844dc64881f66670f553bf7fbbce5a868e7c7caaedf9a9eceecafb0e1"
+
+[files."packs/tools/test-data-factory/README.md"]
+provenance = "original"
+license = "MIT"
+sha256 = "22eea3d38f138b56982848ad7c9e4175ed2ffa97f4cc0d27dd04d097d9694e4b"
+
+[files."packs/tools/test-data-factory/adapters/claude-code.json"]
+provenance = "original"
+license = "MIT"
+sha256 = "f16a5d49fe8b31949e6c5a614f1226cfb4606681aa1812893756843c1fdd5aa3"
+
+[files."packs/tools/test-data-factory/factory.py"]
+provenance = "original"
+license = "MIT"
+sha256 = "2fd626ecb9deb2fa4d66fcd1b88e3e3629e09a8ca18c90272901f466311614a3"
+
+[files."packs/tools/test-data-factory/pack.json"]
+provenance = "original"
+license = "MIT"
+sha256 = "1324910f8071bab4ff89caf9f680c4001051fdf683bcf6af42ea0546e4d55fad"
+
+[files."scripts/__init__.py"]
+provenance = "original"
+license = "MIT"
+sha256 = "5be230fa13a76b43315ce684e1e849c7104db7aa30af69f7d91144b4b665e2d3"
+
+[files."scripts/allowlist_tool.py"]
+provenance = "original"
+license = "MIT"
+sha256 = "7506311a4b40120a085b34226a653a804580fc70d3716d430a6cdbf2057361a9"
+
+[files."scripts/clean_room_scan.py"]
+provenance = "original"
+license = "MIT"
+sha256 = "8114817e859449a44f502ea86603394bb6f9ba5544c24d467d6fb4ad15f551d8"
+
+[files."scripts/install_git_hooks.py"]
+provenance = "original"
+license = "MIT"
+sha256 = "38f70a48b897dd63aa89a5ec198e5f7494b8e213279aa60a7c635de15f27adc0"
+
+[files."setup.py"]
+provenance = "original"
+license = "MIT"
+sha256 = "74f8ea46789f73ae087397a38b2c1029d029d45a4b13aaef33bd840902cfaa34"
+
+[files."tests/__init__.py"]
+provenance = "original"
+license = "MIT"
+sha256 = "09d43b617b4627f661f62c243d704d5b8cc4d04a52c13d76b82b6bb29352b8de"
+
+[files."tests/helpers.py"]
+provenance = "original"
+license = "MIT"
+sha256 = "62392eb67cdcc19366d8d32d6868cbc98c224e58b2cd200020a4e0940c893d9f"
+
+[files."tests/test_clean_room.py"]
+provenance = "original"
+license = "MIT"
+sha256 = "435a11dbbf62f1b4df1486041b319ecc5fbf95d5be2de3f5ecb2ee5bcd94264c"
+
+[files."tests/test_data_factory.py"]
+provenance = "original"
+license = "MIT"
+sha256 = "88cafb1121a45725dc3da0528558a62ce2d3e591d298a45813ef6746c388b064"
+
+[files."tests/test_licenses.py"]
+provenance = "original"
+license = "MIT"
+sha256 = "dcb79b9534cbbbce68b1cc67c608dca3835d2ab35311400cb1f30c98b68ca79d"
+
+[files."tests/test_local_memory.py"]
+provenance = "original"
+license = "MIT"
+sha256 = "a14ba83751f55ed83a233cfb56a58303a857ab39bfac81945c08b5ee4cd1945e"
+
+[files."tests/test_pack_contract.py"]
+provenance = "original"
+license = "MIT"
+sha256 = "a6a0a3858ec54f7857ecac67fb0c87395b4bf913a50e9a7adb2ffc23ff092115"
+
+[files."tests/test_semantic_contract.py"]
+provenance = "original"
+license = "MIT"
+sha256 = "50496c9cc90139696e1133514c2b63d3dacfa15037eeb6ede6565d2a79122fbd"
+
+[files."tests/test_setup_sync.py"]
+provenance = "original"
+license = "MIT"
+sha256 = "b4953bdeb377d2079bdd66a109ed20dd38c8795f49b22d17bdaaab6252acd75a"

@@ -1,0 +1,16 @@
+{
+  "name": "csv-json-tracker",
+  "version": "1.0.0",
+  "license": "MIT",
+  "provenance": "original",
+  "category": "tools",
+  "capability": "issue-read",
+  "default_enabled": true,
+  "requires_write_guard": false,
+  "dependencies": [],
+  "skills": [],
+  "doctor_checks": [
+    "manifest",
+    "sha256"
+  ]
+}

@@ -1,0 +1,23 @@
+<!-- SPDX-License-Identifier: MIT -->
+# BA Safety Floor
+
+1. Never invent facts, owners, deadlines, severity, root causes, or estimates.
+   Mark unknown information explicitly or ask for the missing evidence.
+2. Separate Read/Plan from Write. Obtain explicit human approval before any
+   action that mutates external state; approval must identify the action's scope.
+3. After acting, inspect actual files and results. Summaries alone are not proof.
+4. Label Facts, Assumptions, and Recommendations separately in analysis outputs.
+5. Use five layers with one rule, one place: core floor for universal safeguards;
+   skills for task procedures; project context for project facts; local overlay
+   for personal preferences; pack adapters for runtime bindings. Reference a rule
+   from other layers instead of duplicating it.
+
+## Plain language
+
+1. Name concrete actors, verifiable criteria, and measurable values. Remove
+   generic filler that adds no information.
+2. Keep technical specifications distinct from narrative summaries so readers
+   can identify the exact requirements and their explanation.
+3. When polishing human-facing prose, NEVER alter MUST, SHALL, phải, không được,
+   numbers, IDs, enums, field names, or acceptance criteria clauses. Flag an
+   ambiguity for the author instead of silently changing its meaning.

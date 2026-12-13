@@ -1,0 +1,83 @@
+# SPDX-License-Identifier: MIT
+"""Preflight chỉ đọc; không cài package hoặc tạo thư mục cấu hình."""
+import argparse
+import importlib.util
+import json
+import os
+import platform
+import shlex
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+
+def claude_version():
+    cli = shutil.which('claude')
+    if not cli:
+        return None
+    try:
+        result = subprocess.run([cli, '--version'], capture_output=True, text=True, timeout=15)
+        return result.stdout.strip() if result.returncode == 0 else None
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+
+def writable(path):
+    while not path.exists() and path != path.parent:
+        path = path.parent
+    return path.is_dir() and os.access(path, os.W_OK)
+
+
+def check_environment(home=None):
+    home = Path(home or os.environ.get('BA_AI_OS_HOME') or Path.home()).resolve()
+    system = platform.system()
+    python_ok = sys.version_info >= (3, 11)
+    version = claude_version()
+    quote = (lambda s: '"' + s.replace('"', '""') + '"') if system == 'Windows' else shlex.quote
+    command = f'python check_env.py --home {quote(str(home))}'
+    checks = [
+        {'name': 'python', 'ok': python_ok, 'optional': False,
+         'message': 'Python >= 3.11' if python_ok else 'Cần Python >= 3.11',
+         'fix': 'winget install -e --id Python.Python.3.11' if system == 'Windows' else 'python3.11 --version'},
+        {'name': 'claude', 'ok': bool(version), 'optional': False,
+         'message': 'Claude Code: ' + (version or 'chưa có hoặc bị chặn'), 'fix': '$env:Path = \"$env:USERPROFILE\\.local\\bin;$env:Path\"; claude --version' if system == 'Windows' else 'export PATH=\"$HOME/.local/bin:$PATH\"; claude --version'},
+        {'name': 'os', 'ok': system in {'Windows', 'Linux'}, 'optional': False,
+         'message': 'Hệ điều hành: ' + system, 'fix': 'python check_env.py --json'},
+        {'name': 'config_write', 'ok': all(writable(home / x) for x in ['.claude', '.ai-os']), 'optional': False,
+         'message': 'Quyền ghi thư mục cấu hình', 'fix': command},
+        {'name': 'faker', 'ok': importlib.util.find_spec('faker') is not None, 'optional': True,
+         'message': 'Faker tùy chọn; thiếu vẫn dùng bộ sinh vi_VN stdlib', 'fix': 'python packs/tools/test-data-factory/factory.py --help'},
+    ]
+    ticket = ('Đề nghị IT cấp Python 3.11+ và Claude Code qua kênh phần mềm được duyệt; '
+              'kiểm tra proxy/chính sách cho claude --version và kết nối Anthropic. '
+              'Không yêu cầu quyền Admin cho ba-ai-os.') if not python_ok or not version else ''
+    return {'ok': all(c['ok'] or c['optional'] for c in checks), 'checks': checks, 'it_ticket': ticket}
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--home')
+    parser.add_argument('--json', action='store_true')
+    parser.add_argument('--verbose', action='store_true')
+    args = parser.parse_args()
+    try:
+        result = check_environment(args.home)
+        if args.json:
+            print(json.dumps(result, ensure_ascii=False))
+        else:
+            for item in result['checks']:
+                print(('OK' if item['ok'] else 'TÙY CHỌN' if item['optional'] else 'LỖI') + ': ' + item['message'])
+                if not item['ok']:
+                    print('Khắc phục: ' + item['fix'])
+            if result['it_ticket']:
+                print('Mẫu yêu cầu IT: ' + result['it_ticket'])
+        return 0 if result['ok'] else 1
+    except Exception as exc:
+        if args.verbose:
+            raise
+        print('LỖI kiểm tra môi trường: ' + str(exc))
+        return 1
+
+if __name__ == '__main__':
+    raise SystemExit(main())

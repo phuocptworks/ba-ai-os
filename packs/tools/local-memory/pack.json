@@ -1,0 +1,16 @@
+{
+  "name": "local-memory",
+  "version": "1.0.0",
+  "license": "MIT",
+  "provenance": "original",
+  "category": "tools",
+  "capability": "project-memory",
+  "default_enabled": true,
+  "requires_write_guard": true,
+  "dependencies": [],
+  "skills": [],
+  "doctor_checks": [
+    "manifest",
+    "sha256"
+  ]
+}

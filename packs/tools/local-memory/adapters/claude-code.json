@@ -1,0 +1,15 @@
+{
+  "runtime": "claude-code",
+  "supports_hooks": false,
+  "read_only_tools": [
+    "read"
+  ],
+  "write_tools": [
+    "write",
+    "initialize",
+    "write_decision"
+  ],
+  "mcp_servers": {},
+  "hooks": {},
+  "rule_snippets": []
+}

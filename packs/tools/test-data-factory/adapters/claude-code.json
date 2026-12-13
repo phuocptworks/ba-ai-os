@@ -1,0 +1,14 @@
+{
+  "runtime": "claude-code",
+  "supports_hooks": false,
+  "read_only_tools": [
+    "generate",
+    "validate"
+  ],
+  "write_tools": [
+    "export"
+  ],
+  "mcp_servers": {},
+  "hooks": {},
+  "rule_snippets": []
+}
