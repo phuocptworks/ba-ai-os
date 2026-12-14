@@ -1,25 +1,48 @@
 [English](README.en.md) | **Tiếng Việt**
 
-# ba-ai-os v1.0
+# ba-ai-os — Bộ khung vận hành AI nguồn mở cho IT BA, PO & PM
 
-License: MIT · Python 3.11+ · Windows 10/11 và Linux.
-Core P2 dùng standard library, có 0 third-party skills hoặc bundled dependencies.
+**`ba-ai-os`** là bộ khung nguồn mở (MIT) gồm **5 kỹ năng BA cốt lõi**, **lớp bảo vệ an toàn (`BA Safety Floor`)** và **3 công cụ kiểm chứng cục bộ** chạy trên **Claude Code** (Windows 10/11 & Linux), được xây riêng cho **IT Business Analyst (BA), Product Owner (PO) và Project Manager (PM)**.
 
-### Phạm vi
+Hệ thống giải quyết 4 nỗi đau phổ biến nhất khi BA dùng AI: AI tự bịa quy tắc/SLA khi yêu cầu mơ hồ, kết luận "backlog sạch" trên dữ liệu thiếu cột hoặc bị cắt trang, làm mềm điều kiện nghiệm thu khi biên tập văn bản, và sinh dữ liệu demo giả tạo/gãy khóa ngoại. Toàn bộ lõi v1.0 chỉ dùng **Python 3.11+ standard library** (**0 third-party skills, 0 Node.js, 0 Rust, 0 Docker, 0 quyền Admin**).
 
-Gate 0 kiểm kê provenance/SHA-256, quét working tree và toàn bộ Git history,
-kiểm tra email tác giả/committer, và chạy gate trước push. P2 có năm BA Core Skills, Safety Floor,
-sync bằng copy, backup/rollback, Canary theo manifest và ba tool pack mặc định.
+---
 
-| Pack | Khả năng | Đầu ra |
-| --- | --- | --- |
-| local-memory | Ghi nhớ dự án trong `.ba-os/` | STATUS, facts, ADR |
-| test-data-factory | Dữ liệu vi_VN có kiểm tra SQLite FK/constraints | SQL, CSV BOM, JSON |
-| csv-json-tracker | Đọc issue với coverage rõ ràng | Envelope Contract v1 |
+### 1. Bên trong `ba-ai-os` có gì?
 
-### Quickstart
+#### A. Lớp bảo vệ nền (`BA Safety Floor`)
+- **Không bịa sự kiện:** Không tự điền owner, deadline, SLA, mức độ nghiêm trọng hay nguyên nhân gốc; phần chưa rõ phải đánh dấu `Open Questions`.
+- **Tách Đọc/Lập kế hoạch khỏi Ghi:** Luôn yêu cầu người duyệt trước khi thay đổi trạng thái hệ thống bên ngoài.
+- **Kiểm chứng kết quả thật** trên file/hệ thống và tách rõ **Sự thật / Giả định / Đề xuất**.
+- **Khóa yêu cầu (`Spec-Lock`):** Khi biên tập văn phong, tuyệt đối không làm mềm `MUST`/`SHALL`/`phải`/`không được` hay sửa đổi số liệu, toán tử, ID, enum, tên field.
 
-Chạy tại repository; trên Linux dùng `python3` thay cho `python` nếu cần.
+#### B. 5 Kỹ năng BA cốt lõi (`core/skills/`, 100% tự viết MIT)
+
+| Kỹ năng (Skill) | Dùng để làm gì? | Đầu ra chính |
+|---|---|---|
+| **`ba-requirement-spec`** | Biến yêu cầu thô/mơ hồ thành đặc tả có cấu trúc | Phạm vi In/Out, Actors, Business Rules, User Stories + AC đo được, Mermaid text, Open Questions; hỗ trợ polish giữ Spec-Lock |
+| **`ba-work-item-intake`** | Biến báo lỗi/ghi chú hỗ trợ thành 1 ticket chuẩn | Bản nháp Work Item (`observations-first`), check trùng backlog, payload chờ duyệt |
+| **`ba-backlog-audit`** | Rà soát backlog tìm thiếu owner, thiếu AC, quá hạn | Báo cáo sai phạm theo từng ID + độ phủ dữ liệu (chỉ báo cáo, thiếu cột trả **Không đánh giá được**) |
+| **`ba-verify-and-demo`** | Lập Testcase/RTM và tạo bộ dữ liệu mẫu sạch | Bảng Testcase/RTM + `.sql`, `.csv` *(UTF-8 BOM cho Excel Windows)*, `.json` đã kiểm khóa ngoại |
+| **`ba-weekly-status`** | Viết báo cáo tiến độ tuần & duy trì trí nhớ dự án | Báo cáo điều hành gọn rõ + cập nhật `STATUS.md`, `facts.md`, `decisions/ADR-NNN.md` |
+
+#### C. 3 Công cụ mặc định (`packs/tools/`, thuần Python stdlib)
+
+| Tool Pack | Khả năng | Đầu ra |
+|---|---|---|
+| **`local-memory`** | Lưu trí nhớ dự án sống bên trong `./.ba-os/` (chống ghi vượt thư mục dự án) | `STATUS.md`, `facts.md`, `decisions/ADR-NNN.md` |
+| **`test-data-factory`** | Sinh dữ liệu mẫu `vi_VN` thực tế (không cần mạng/`pip`), xác minh khóa ngoại bằng SQLite `PRAGMA foreign_keys = ON` | `.sql`, `.csv` (UTF-8 BOM), `.json` |
+| **`csv-json-tracker`** | Đọc, tìm kiếm và kiểm toán file backlog `.csv`/`.json` theo Semantic Contract v1 (`--require`, `--as-of YYYY-MM-DD`) | Envelope chuẩn `status` / `audit_ready` / `unassessable_fields` |
+
+#### D. Thực hành ngay không cần API token
+- **Walkthrough 10 phút ([sample-project/README.md](sample-project/README.md)):** Dự án giả lập *HomeCare Booking* có sẵn yêu cầu thô, bug report, backlog có bẫy thiếu cột/owner và `schema.sql`.
+- **10 cạm bẫy AI của IT BA ([docs/ba-ai-pitfalls.md](docs/ba-ai-pitfalls.md)):** 10 tình huống lỗi thực chiến giả lập cùng miền và lớp chặn tương ứng.
+
+---
+
+### 2. Cài đặt nhanh (Quickstart)
+
+Chạy tại gốc repository (trên Linux dùng `python3`; trên Windows dùng `py -3` nếu `python3` mở Microsoft Store):
 
 ```sh
 python check_env.py
@@ -29,85 +52,26 @@ python setup.py sync
 python setup.py doctor
 ```
 
-`init` tạo `local/profile.toml` và `sample-project/`. `--repo DIR` chọn nguồn,
-`--home DIR` hoặc `BA_AI_OS_HOME` chọn HOME đích; toàn bộ `.claude/` và `.ai-os/`
-được đặt dưới HOME đó. Mọi test dùng HOME tạm và không cần Claude thật.
+- `init` tạo `local/profile.toml` mà vẫn giữ nguyên `sample-project/`. Dùng `--repo DIR` hoặc `--home DIR` (`BA_AI_OS_HOME`) khi muốn chạy trên HOME cô lập.
+- `sync` cài tools vào `.claude/ba-ai-os/` và 5 skill vào `.claude/skills/`, chỉ gộp key `ba_ai_os_managed` trong `.claude/settings.json` và giữ nguyên mọi skill/cấu hình riêng của người dùng. File bị user sửa được bảo vệ (bỏ qua nguyên tử theo từng skill trừ khi có `--force`; collision với skill chưa quản lý luôn bị từ chối). `sync --rollback` hoàn nguyên về snapshot trước đó.
+- `doctor` kiểm tra Canary theo manifest và bỏ qua mọi skill riêng của người dùng. Chi tiết tại [core/README.md](core/README.md).
 
-Sync cài tools vào `.claude/ba-ai-os/` và năm core skill vào `.claude/skills/`, merge duy nhất key `ba_ai_os_managed` trong
-settings.json, giữ các key người dùng khác. File đã bị người dùng sửa được bỏ qua; với core skill, bỏ qua toàn skill để tránh
-bản lai. `sync --force` chỉ ghi đè file đã quản lý sau backup; collision với skill
-chưa quản lý luôn bị từ chối. Symlink ở thư mục skills làm bỏ qua phần cài skill. `sync --rollback` khôi phục snapshot trước lần
-sync gần nhất có thay đổi, gồm nguyên byte settings cũ; backup nằm trong `.ai-os/backups/`.
-Rollback từ chối nếu skill đã quản lý bị sửa sau sync. Rollback khôi phục settings tại thời điểm backup, vì vậy thay đổi settings sau đó
-cũng bị hoàn nguyên. Doctor bỏ qua mọi skill riêng trong `.claude/skills/`.
+---
 
-### Runtime và quyền ghi
+### 3. Môi trường, quyền riêng tư & kiểm thử
 
-Runtime lưu bindings trong metadata và cài docs/mã pack; chưa đăng ký MCP, hooks hoặc
-rule loader tự động. Để dùng Safety Floor trong Claude Code, tham chiếu bản đã cài
-từ cấu hình hướng dẫn của dự án. Đây là thao tác chủ động của người dùng.
-
-Adapter mặc định khai báo `supports_hooks: false`. Các pack cần write guard được
-hạ xuống read-only: write_tools và opaque bindings bị loại khỏi cấu hình hiệu lực.
-CLI pack ghi dữ liệu vẫn dùng được khi người dùng chủ động chạy lệnh và phê duyệt
-đích ghi theo Safety Floor; adapter không coi hooks tồn tại là bằng chứng approval.
-
-### Môi trường và quyền riêng tư
-
-**Cài đặt local không cần tracker, Node, pip hoặc quyền Admin.** Python >= 3.11
-và Claude Code phải được cung cấp sẵn qua kênh được IT chấp thuận. Checker chỉ đọc,
-không cài phần mềm; khi CLI chưa có, chạy `claude --version` để kiểm tra PATH,
-hoặc gửi mẫu yêu cầu IT trong output. Faker là enhancement tùy chọn, không bắt buộc.
-
-**Claude Code cloud inference gửi prompts tới Anthropic.** Cài local không thay đổi
-luồng inference đó. Chỉ đưa dữ liệu được phép chia sẻ vào prompt; công cụ stdlib
-trong repository không tự gọi mạng. Không tuyên bố đã kiểm thử trên Windows thật.
-
-### Kiểm thử và clean-room
+- **Cài đặt local không cần tracker, Node, pip hay quyền Admin.** Python >= 3.11 và Claude Code cần được cấp sẵn qua kênh IT; `check_env.py` chỉ đọc và in sẵn mẫu yêu cầu IT nếu thiếu.
+- **Claude Code gửi prompt lên dịch vụ cloud Anthropic.** Cài local không thay đổi luồng suy luận này — chỉ đưa dữ liệu được phép chia sẻ vào prompt.
+- **Không tự sửa `~/.claude/CLAUDE.md` cá nhân:** Để bật `Safety Floor` trong dự án, tham chiếu `@~/.claude/ba-ai-os/safety-floor.md` từ `CLAUDE.md` của dự án (xem `sample-project/CLAUDE.md`). Adapter mặc định đặt `supports_hooks: false` (fail-closed sang chỉ đọc).
 
 ```sh
+# Chạy toàn bộ bộ test offline, eval và cổng clean-room
 python -m unittest discover -s tests -v
+python evals/routing_eval.py --offline-check
+python evals/spec_lock.py --self-check
 python scripts/clean_room_scan.py --commits
 python scripts/allowlist_tool.py --verify
 python scripts/install_git_hooks.py
 ```
 
-Sau khi sửa nguồn, `git add .`, chạy `python scripts/allowlist_tool.py --generate`,
-rồi stage lại manifest trước commit. Manifest deny-by-default phải khớp mọi tracked
-file; khi Git chưa khởi tạo, helper chỉ kiểm kê working tree. Quy tắc tự hash
-được ghi trong THIRD_PARTY_NOTICES.md. Scanner không thay thế kiểm tra provenance
-của con người; file mới chỉ được đánh dấu original khi thực sự do dự án tạo.
-
-Denylist ngoài repo: `--denylist FILE` hoặc `CLEANROOM_DENYLIST_FILE` với các key
-`literals`, `word_boundary_case_sensitive`, `regexes` là list[str]. Email cho phép
-qua `--allow-email` lặp lại hoặc `CLEANROOM_ALLOWED_EMAILS` phân cách bằng dấu phẩy.
-Hook quét cả file đã bị xóa trong commit cũ. Không có dữ liệu nhạy cảm mẫu trong repo.
-
-Mã gốc được phát hành theo [MIT](LICENSE); thông báo nguồn ngoài tại
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Bản v1.0 không bao gồm tracker kết nối
-mạng, agent tự ghi external state hoặc tích hợp runtime tự động.
-
-### Năm BA Core Skills và mẫu HomeCare
-
-| Skill | Đầu ra chính |
-| --- | --- |
-| ba-requirement-spec | Đặc tả, user stories, AC; polish giữ Spec-Lock |
-| ba-work-item-intake | Một Work Item Preview và payload chờ duyệt |
-| ba-backlog-audit | Findings theo ID và coverage, chỉ báo cáo |
-| ba-verify-and-demo | Testcase/RTM, SQL/CSV-BOM/JSON cho Desk Check |
-| ba-weekly-status | Báo cáo điều hành và bộ nhớ STATUS/facts/ADR |
-
-Thử cả năm trong [walkthrough HomeCare 10 phút](sample-project/README.md).
-[10 cạm bẫy AI cho BA](docs/ba-ai-pitfalls.md) dùng tình huống giả lập cùng miền.
-[Core sync](core/README.md) mô tả ownership, cleanup và rollback; [evals](evals/README.md)
-mô tả dataset dev/held_out, parser stream-json, gate và giới hạn Spec-Lock.
-
-```sh
-python3 evals/routing_eval.py --offline-check
-python3 evals/spec_lock.py --self-check
-```
-
-`sample-project/` được giữ nguyên khi init. Chỉ ba fixture STATUS/facts/ADR-001
-được ngoại lệ khỏi ignore `.ba-os/`; bộ nhớ ở dự án khác vẫn được ignore.
-Live eval cần được người vận hành chủ động chạy với model, credential và budget;
-kiểm thử offline không chứng minh routing của model thực tế.
+Chi tiết bộ đánh giá `dev`/`held_out` và Spec-Lock tại [evals/README.md](evals/README.md). Mã gốc phát hành theo giấy phép [MIT](LICENSE); chính sách nguồn ngoài tại [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
