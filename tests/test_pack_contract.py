@@ -13,7 +13,7 @@ class PackTests(unittest.TestCase):
         self.adapter = json.loads((base / 'adapters/claude-code.json').read_text())
 
     def test_default_packs(self):
-        for name in ['local-memory', 'test-data-factory', 'csv-json-tracker']:
+        for name in ['local-memory', 'test-data-factory', 'csv-json-tracker', 'office-docs', 'spec-validators']:
             result = load_pack(ROOT / 'packs/tools' / name)
             self.assertEqual(result['pack']['license'], 'MIT')
 
@@ -51,3 +51,16 @@ class PackTests(unittest.TestCase):
         del self.pack['dependencies']
         with self.assertRaises(ValueError):
             validate(self.pack, self.adapter)
+
+    def test_w1_original_stdlib_packs_contract(self):
+        for name in ['office-docs', 'spec-validators']:
+            result = load_pack(ROOT / 'packs/tools' / name)
+            pack, adapter = result['pack'], result['adapter']
+            self.assertEqual(pack['version'], '1.1.0')
+            self.assertEqual(pack['dependencies'], [])
+            self.assertEqual(pack['skills'], [])
+            self.assertTrue(pack['default_enabled'])
+            self.assertFalse(pack['requires_write_guard'])
+            self.assertTrue(adapter['supports_hooks'])
+            self.assertTrue(adapter['write_tools'])
+            self.assertFalse(result['downgraded_to_readonly'])

@@ -1,13 +1,23 @@
 # SPDX-License-Identifier: MIT
 """Quét byte trong working tree và mọi Git blob trong lịch sử."""
 import argparse
+import io
 import json
 import os
 import re
 import subprocess
+import sys
+import unicodedata
+import zipfile
 from pathlib import Path
+from xml.parsers import expat
+from xml.etree import ElementTree as ET
 
 DEFAULT_EMAIL = '361538302+phuocptworks@users.noreply.github.com'
+ARCHIVES = {'.zip', '.docx', '.xlsx', '.pptx'}
+TEXT_MEMBERS = {'.xml', '.rels', '.txt', '.md', '.json', '.csv', '.toml', '.yaml', '.yml', '.html', '.svg', '.py', '.js', '.css'}
+MAX_ENTRIES = 2000
+MAX_BYTES = 50 * 1024 * 1024
 EXCLUDED = {'.git', '.agents', '.codex', '.aws', '__pycache__', '.venv', '.pytest_cache'}
 
 def detectors(denylist=None):
@@ -32,10 +42,80 @@ def detectors(denylist=None):
 def scan(root, commits=False, allowed_emails=None, denylist=None):
     rules = detectors(denylist)
     findings = []
-    def inspect(label, data):
-        value = data.decode('utf-8', errors='replace')
+    def inspect_text(label, data, xml_member=False):
+        encoding = 'utf-8'
+        if data.startswith((b'\xff\xfe\x00\x00', b'\x00\x00\xfe\xff')):
+            encoding = 'utf-32'
+        elif data.startswith((b'\xff\xfe', b'\xfe\xff')):
+            encoding = 'utf-16'
+        elif data.startswith((b'\x00\x00\x00<', b'<\x00\x00\x00')):
+            encoding = 'utf-32-be' if data[0] == 0 else 'utf-32-le'
+        elif data.startswith((b'\x00<', b'<\x00')):
+            encoding = 'utf-16-be' if data[0] == 0 else 'utf-16-le'
+        value = unicodedata.normalize('NFC', data.decode(encoding, errors='replace'))
+        if xml_member:
+            parser = expat.ParserCreate()
+            def blocked(*args):
+                raise ValueError('DTD/ENTITY bị chặn')
+            parser.StartDoctypeDeclHandler = blocked
+            parser.EntityDeclHandler = blocked
+            parser.UnparsedEntityDeclHandler = blocked
+            parser.NotationDeclHandler = blocked
+            depth = 0
+            def start(*args):
+                nonlocal depth
+                depth += 1
+                if depth > 64:
+                    raise ValueError('XML vượt độ sâu 64')
+            def end(*args):
+                nonlocal depth
+                depth -= 1
+            parser.StartElementHandler, parser.EndElementHandler = start, end
+            try:
+                parser.Parse(value, True)
+                node = ET.fromstring(value)
+                value += '\n' + ''.join(node.itertext()) + '\n' + '\n'.join(v for n in node.iter() for v in n.attrib.values())
+            except (expat.ExpatError, ET.ParseError) as exc:
+                raise ValueError('XML member không hợp lệ') from exc
         if any(rule.search(value) for rule in rules):
             findings.append(f'Nội dung bị cấm: {label}')
+    def inspect_archive(label, source):
+        try:
+            with zipfile.ZipFile(source) as archive:
+                infos = archive.infolist()
+                if len(infos) > MAX_ENTRIES:
+                    raise ValueError('Quá nhiều ZIP entry')
+                names = set()
+                for info in infos:
+                    name = info.filename
+                    parts = name.rstrip('/').split('/')
+                    normalized = unicodedata.normalize('NFC', name.rstrip('/')).casefold()
+                    if (info.orig_filename != name or not name or name.startswith('/') or '\\' in name or
+                            any(p in {'', '.', '..'} or ':' in p or any(ord(c) < 32 for c in p) for p in parts) or
+                            ((info.external_attr >> 16) & 0o170000) == 0o120000 or normalized in names):
+                        raise ValueError('ZIP chứa đường dẫn, symlink hoặc collision không an toàn')
+                    names.add(normalized)
+                total = 0
+                for info in infos:
+                    actual, chunks = 0, []
+                    text_member = Path(info.filename).suffix.lower() in TEXT_MEMBERS
+                    with archive.open(info) as stream:
+                        while chunk := stream.read(64 * 1024):
+                            actual += len(chunk)
+                            total += len(chunk)
+                            if total > MAX_BYTES or actual > 1024 * 1024 and actual / max(1, info.compress_size) > 100:
+                                raise ValueError('ZIP vượt giới hạn byte hoặc compression ratio')
+                            if text_member:
+                                chunks.append(chunk)
+                    if text_member:
+                        inspect_text(label + '!' + info.filename, b''.join(chunks), Path(info.filename).suffix.lower() in {'.xml', '.rels', '.svg'})
+        except (OSError, ValueError, RuntimeError, NotImplementedError, zipfile.BadZipFile) as exc:
+            findings.append(f'Archive không quét an toàn: {label}: {exc}')
+    def inspect(label, data):
+        if Path(label).suffix.lower() in ARCHIVES:
+            inspect_archive(label, io.BytesIO(data))
+        else:
+            inspect_text(label, data)
     for path in sorted(root.rglob('*')):
         rel = path.relative_to(root)
         if set(rel.parts) & EXCLUDED:
@@ -43,7 +123,10 @@ def scan(root, commits=False, allowed_emails=None, denylist=None):
         if path.is_symlink():
             findings.append(f'Symlink không được quét: {rel.as_posix()}')
         elif path.is_file():
-            inspect(rel.as_posix(), path.read_bytes())
+            if path.suffix.lower() in ARCHIVES:
+                inspect_archive(rel.as_posix(), path)
+            else:
+                inspect(rel.as_posix(), path.read_bytes())
     if commits:
         def git(*args):
             result = subprocess.run(['git', '-C', str(root), *args], capture_output=True)
@@ -69,6 +152,9 @@ def scan(root, commits=False, allowed_emails=None, denylist=None):
     return findings
 
 def main():
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        if hasattr(stream, 'reconfigure'):
+            stream.reconfigure(encoding='utf-8')
     parser = argparse.ArgumentParser()
     parser.add_argument('--root', type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument('--commits', action='store_true')

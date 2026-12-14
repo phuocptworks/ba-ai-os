@@ -10,7 +10,14 @@ Khi không có Git, `working_inventory` loại `local/`, cache và `.ba-os/` the
 file khác hoặc dự án khác; `.gitignore` có cùng phạm vi ngoại lệ.
 
 `clean_room_scan.py` quét working tree; `--commits` thêm mọi blob lịch sử và email
-người tạo/committer. `install_git_hooks.py` cài gate pre-push khi được phép thay đổi
+người tạo/committer. Archive `.zip`, `.docx`, `.xlsx`, `.pptx` được stream-read
+để quét XML/text member đã giải nén, nhận UTF-8/16/32 và ghi nhãn `archive!member`.
+Trước khi đọc kiểm path/symlink/collision; giới hạn 2.000 entry, tổng byte thực
+50 MiB và ratio 100 khi entry lớn hơn 1 MiB. Archive lỗi/vượt giới hạn là violation
+fail-closed; không extract hoặc thực thi nội dung, không đọc XML bằng parser
+có khả năng tải entity. XML được chặn DTD/entity/depth rồi quét cả text/attribute
+đã decode entity, nhờ đó phát hiện nội dung bị chia giữa các XML text node. Các archive lồng nhau không được giải nén đệ quy.
+ `install_git_hooks.py` cài gate pre-push khi được phép thay đổi
 Git. Các script chỉ dùng Python stdlib; denylist ngoài repo được hỗ trợ bằng flag.
 
 ```sh

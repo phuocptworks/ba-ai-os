@@ -1,0 +1,16 @@
+{
+  "runtime": "claude-code",
+  "supports_hooks": true,
+  "read_only_tools": [
+    "validate-openapi",
+    "extract-field-map",
+    "validate-mermaid"
+  ],
+  "write_tools": [
+    "diagram-html",
+    "build-wireframe"
+  ],
+  "mcp_servers": {},
+  "hooks": {},
+  "rule_snippets": []
+}

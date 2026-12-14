@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -82,6 +83,11 @@ class SetupTests(unittest.TestCase):
         self.assertEqual(managed.read_text(encoding='utf-8'), 'Người dùng đã sửa.')
         self.assertEqual(self.state()['last_backup_dir'], state['last_backup_dir'])
         self.assertEqual(self.command('doctor')[0], 1)
+        before = self.settings.read_bytes()
+        self.assertEqual(self.command('sync', '--rollback')[0], 1)
+        self.assertEqual(self.settings.read_bytes(), before)
+        self.assertEqual(managed.read_text(encoding='utf-8'), 'Người dùng đã sửa.')
+        managed.write_bytes((self.repo / 'core/safety-floor.md').read_bytes())
         self.assertEqual(self.command('sync', '--rollback')[0], 0)
         self.assertEqual(self.settings.read_bytes(), self.original)
         self.assertFalse(managed.exists())
@@ -443,3 +449,173 @@ class SetupTests(unittest.TestCase):
         self.assertFalse((self.home / '.ai-os/managed-state.json').exists())
         for name in engine.CORE_SKILLS:
             self.assertFalse((self.home / '.claude/skills' / name).exists())
+
+    def test_w1_five_default_packs_and_five_core_skills(self):
+        self.initialize()
+        profile = tomllib.loads((self.repo / 'local/profile.toml').read_text(encoding='utf-8'))
+        self.assertEqual(profile['enabled_packs'], engine.DEFAULTS)
+        self.assertEqual(len(profile['enabled_packs']), 5)
+        self.assertEqual(len(engine.CORE_SKILLS), 5)
+        self.assertEqual(engine.VERSION, '1.1.0')
+
+    def test_w1_upgrade_profile_preserves_selection_runtime_and_sync_mode(self):
+        self.initialize()
+        profile = self.repo / 'local/profile.toml'
+        original = 'runtime = "custom-runtime"\nsync_mode = "custom-mode"\nenabled_packs = ["custom-pack", "csv-json-tracker"]\n'
+        profile.write_text(original, encoding='utf-8')
+        self.initialize()
+        self.assertEqual(profile.read_text(encoding='utf-8'), original)
+        self.assertEqual(self.command('init', '--upgrade-profile')[0], 0)
+        upgraded = tomllib.loads(profile.read_text(encoding='utf-8'))
+        self.assertEqual(upgraded['runtime'], 'custom-runtime')
+        self.assertEqual(upgraded['sync_mode'], 'custom-mode')
+        self.assertEqual(upgraded['enabled_packs'], ['custom-pack', 'csv-json-tracker'] + [n for n in engine.DEFAULTS if n != 'csv-json-tracker'])
+        before = profile.read_bytes()
+        self.assertEqual(self.command('init', '--upgrade-profile')[0], 0)
+        self.assertEqual(profile.read_bytes(), before)
+
+    def test_w1_upgrade_profile_invalid_input_does_not_write(self):
+        self.initialize()
+        profile = self.repo / 'local/profile.toml'
+        for source in ['broken', 'runtime="claude-code"\nsync_mode="copy"\nenabled_packs=[1]\n']:
+            profile.write_text(source, encoding='utf-8')
+            self.assertEqual(self.command('init', '--upgrade-profile')[0], 1)
+            self.assertEqual(profile.read_text(encoding='utf-8'), source)
+
+    def test_w1_old_profile_warning_then_upgrade(self):
+        self.initialize()
+        profile = self.repo / 'local/profile.toml'
+        profile.write_text('runtime="claude-code"\nsync_mode="copy"\nenabled_packs=["local-memory"]\n', encoding='utf-8')
+        code, message = self.command('sync')
+        self.assertEqual(code, 0)
+        self.assertIn('setup.py init --upgrade-profile', message)
+        self.assertEqual(self.state()['enabled_packs'], ['local-memory'])
+        self.assertEqual(self.command('init', '--upgrade-profile')[0], 0)
+        self.assertEqual(self.command('sync')[0], 0)
+        self.assertEqual(self.state()['enabled_packs'], engine.DEFAULTS)
+
+    def test_w1_post_hashes_cover_all_managed_files_and_entire_settings(self):
+        self.install()
+        state = self.state()
+        self.assertEqual(set(state['post_hashes']), set(state['managed_files']) | {'.claude/settings.json'})
+        for rel, expected in state['post_hashes'].items():
+            self.assertEqual(expected, engine.sha((self.home / rel).read_bytes()))
+        self.assertEqual(self.command('doctor')[0], 0)
+
+    def test_w1_rollback_blocks_pack_safety_floor_and_settings_edits_before_any_write(self):
+        self.install()
+        targets = ['.claude/ba-ai-os/safety-floor.md', '.claude/ba-ai-os/packs/office-docs/reader.py', '.claude/settings.json']
+        for rel in targets:
+            target = self.home / rel
+            original = target.read_bytes()
+            target.write_bytes(original + b'\n ')
+            baseline = {p.relative_to(self.home): p.read_bytes() for p in self.home.rglob('*') if p.is_file()}
+            code, message = self.command('sync', '--rollback')
+            self.assertEqual(code, 1, message)
+            self.assertIn('người dùng sửa', message)
+            self.assertEqual(baseline, {p.relative_to(self.home): p.read_bytes() for p in self.home.rglob('*') if p.is_file()})
+            target.write_bytes(original)
+        self.assertEqual(self.command('sync', '--rollback')[0], 0)
+
+    def test_w1_rollback_protects_pack_outside_latest_snapshot(self):
+        self.install()
+        (self.repo / 'core/safety-floor.md').write_text('Nguồn mới', encoding='utf-8')
+        self.assertEqual(self.command('sync')[0], 0)
+        target = self.home / '.claude/ba-ai-os/packs/spec-validators/wireframe.py'
+        target.write_text('Sửa sau sync', encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'người dùng sửa'):
+            engine.rollback(self.home)
+        self.assertEqual(target.read_text(encoding='utf-8'), 'Sửa sau sync')
+
+    def test_w1_rollback_deleted_file_manual_recreation_protected(self):
+        source = self.repo / 'packs/tools/local-memory/retired.txt'
+        source.write_text('Nguồn cũ', encoding='utf-8')
+        self.install()
+        source.unlink()
+        self.assertEqual(self.command('sync')[0], 0)
+        target = self.home / '.claude/ba-ai-os/packs/local-memory/retired.txt'
+        target.write_text('Người dùng tạo lại', encoding='utf-8')
+        self.assertEqual(self.command('sync', '--rollback')[0], 1)
+        self.assertEqual(target.read_text(encoding='utf-8'), 'Người dùng tạo lại')
+
+    def test_w1_legacy_hash_fallback_covers_pack_and_settings_managed_key(self):
+        self.install()
+        state = self.state()
+        del state['post_hashes']
+        statepath = self.home / '.ai-os/managed-state.json'
+        statepath.write_text(json.dumps(state), encoding='utf-8')
+        target = self.home / '.claude/ba-ai-os/packs/local-memory/local_memory.py'
+        original = target.read_bytes()
+        target.write_bytes(b'changed')
+        self.assertEqual(self.command('sync', '--rollback')[0], 1)
+        target.write_bytes(original)
+        self.assertEqual(self.command('sync', '--rollback')[0], 0)
+
+    def test_w1_rollback_rejects_wrong_engine_version_and_incomplete_hashes(self):
+        self.install()
+        original = self.state()
+        for state in [dict(original, ba_ai_os_version='0.0.0'), dict(original, post_hashes={})]:
+            (self.home / '.ai-os/managed-state.json').write_text(json.dumps(state), encoding='utf-8')
+            before = self.settings.read_bytes()
+            self.assertEqual(self.command('sync', '--rollback')[0], 1)
+            self.assertEqual(self.settings.read_bytes(), before)
+
+    def test_w1_doctor_rejects_unsafe_metadata_and_missing_pack_files(self):
+        self.install()
+        pack = self.home / '.claude/ba-ai-os/packs/office-docs/pack.json'
+        metadata = json.loads(pack.read_text(encoding='utf-8'))
+        metadata['doctor_checks'] = ['python3 -B {pack_dir}/office_docs.py --help; unsafe']
+        pack.write_text(json.dumps(metadata), encoding='utf-8')
+        code, message = self.command('doctor')
+        self.assertEqual(code, 1)
+        self.assertIn('doctor_checks', message)
+        pack.unlink()
+        self.assertEqual(self.command('doctor')[0], 1)
+
+    def test_w1_upgrade_profile_exposed_by_setup_cli(self):
+        self.initialize()
+        result = subprocess.run([sys.executable, '-B', str(ROOT / 'setup.py'), 'init', '--upgrade-profile',
+                                 '--repo', str(self.repo), '--home', str(self.home)], capture_output=True, encoding='utf-8')
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_w1_legacy_fallback_protects_entire_settings_including_private_keys(self):
+        self.install()
+        state = self.state()
+        del state['post_hashes']
+        (self.home / '.ai-os/managed-state.json').write_text(json.dumps(state), encoding='utf-8')
+        before = self.settings.read_bytes()
+        for content in (before + b'\n', before.replace(b'"dark"', b'"light"')):
+            self.settings.write_bytes(content)
+            self.assertEqual(self.command('sync', '--rollback')[0], 1)
+            self.assertEqual(self.settings.read_bytes(), content)
+        self.settings.write_bytes(before)
+        self.assertEqual(self.command('sync', '--rollback')[0], 0)
+
+    def test_w1_legacy_fallback_preserves_original_settings_bytes_when_sync_did_not_change_settings(self):
+        self.install()
+        # Tạo snapshot chỉ đổi floor; settings phải giữ nguyên byte hiện có.
+        (self.repo / 'core/safety-floor.md').write_text('Nguồn floor thay đổi', encoding='utf-8')
+        current = self.settings.read_bytes()
+        self.assertEqual(self.command('sync')[0], 0)
+        state = self.state()
+        del state['post_hashes']
+        (self.home / '.ai-os/managed-state.json').write_text(json.dumps(state), encoding='utf-8')
+        self.assertEqual(self.command('sync', '--rollback')[0], 0)
+        self.assertEqual(self.settings.read_bytes(), current)
+
+    def test_w1_failure_writing_state_after_settings_restores_all_files(self):
+        self.initialize()
+        real_replace = os.replace
+        failed = False
+        def interrupted(source, target):
+            nonlocal failed
+            if Path(target) == self.home / '.ai-os/managed-state.json' and not failed:
+                failed = True
+                raise OSError('Gián đoạn khi ghi state sau settings')
+            return real_replace(source, target)
+        with patch('core.engine.os.replace', side_effect=interrupted):
+            self.assertEqual(self.command('sync')[0], 1)
+        self.assertTrue(failed)
+        self.assertEqual(self.settings.read_bytes(), self.original)
+        self.assertFalse((self.home / '.ai-os/managed-state.json').exists())
+        self.assertFalse((self.home / '.claude/ba-ai-os/safety-floor.md').exists())

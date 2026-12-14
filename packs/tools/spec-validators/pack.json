@@ -1,0 +1,15 @@
+{
+  "name": "spec-validators",
+  "version": "1.1.0",
+  "license": "MIT",
+  "provenance": "original",
+  "category": "specs",
+  "capability": "openapi-mermaid-wireframe",
+  "default_enabled": true,
+  "requires_write_guard": false,
+  "dependencies": [],
+  "skills": [],
+  "doctor_checks": [
+    "python3 -B {pack_dir}/spec_validators.py --help"
+  ]
+}

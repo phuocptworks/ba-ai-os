@@ -6,6 +6,8 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import warnings
+import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
@@ -137,3 +139,59 @@ class CleanRoomTests(unittest.TestCase):
             hook = subprocess.run([shell, '.githooks/pre-push'], cwd=self.root, env=self.env,
                                   capture_output=True, text=True)
             self.assertNotEqual(hook.returncode, 0)
+
+    def test_w1_scan_compressed_office_and_zip_text_members_utf8_utf16_utf32(self):
+        deny = {'literals': ['synthetic-archive-deny']}
+        for suffix in ('.zip', '.docx', '.xlsx', '.pptx'):
+            for encoding in ('utf-8', 'utf-16', 'utf-32'):
+                with self.subTest(suffix=suffix, encoding=encoding):
+                    path = self.root / ('fixture' + suffix)
+                    with zipfile.ZipFile(path, 'w', compression=zipfile.ZIP_DEFLATED) as archive:
+                        archive.writestr('parts/body.xml', '<p>synthetic-archive-deny</p>'.encode(encoding))
+                        archive.writestr('safe.txt', 'Đây là mẫu')
+                    findings = scan(self.root, denylist=deny)
+                    self.assertTrue(any(path.name + '!parts/body.xml' in f for f in findings), findings)
+                    path.unlink()
+        with zipfile.ZipFile(self.root / 'safe.zip', 'w') as archive:
+            archive.writestr('safe.xml', '<p>Đây là dữ liệu mẫu</p>')
+        self.assertFalse(scan(self.root, denylist=deny))
+
+    def test_w1_scan_zip_bomb_path_collision_and_symlink_fail_closed(self):
+        path = self.root / 'fixture.zip'
+        for names in [('../escape.xml',), ('a.xml', 'A.xml')]:
+            with zipfile.ZipFile(path, 'w') as archive:
+                for name in names:
+                    archive.writestr(name, '<p/>')
+            self.assertTrue(any('Archive không quét an toàn' in f for f in scan(self.root)))
+        with zipfile.ZipFile(path, 'w', compression=zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr('bomb.xml', 'x' * (1024 * 1024 + 1))
+        self.assertTrue(scan(self.root))
+        info = zipfile.ZipInfo('link.xml')
+        info.external_attr = 0o120777 << 16
+        with zipfile.ZipFile(path, 'w') as archive:
+            archive.writestr(info, 'target')
+        self.assertTrue(scan(self.root))
+
+    def test_w1_scan_zip_actual_byte_and_entry_caps_and_invalid_archive(self):
+        path = self.root / 'fixture.zip'
+        with zipfile.ZipFile(path, 'w') as archive:
+            for i in range(4):
+                archive.writestr(str(i) + '.txt', '1234567890')
+        with patch('scripts.clean_room_scan.MAX_ENTRIES', 3):
+            self.assertTrue(scan(self.root))
+        with patch('scripts.clean_room_scan.MAX_BYTES', 35):
+            self.assertTrue(scan(self.root))
+        path.write_bytes(b'not a zip')
+        self.assertTrue(scan(self.root))
+
+    def test_w1_scan_xml_entities_split_runs_dtd_and_depth(self):
+        path = self.root / 'fixture.docx'
+        deny = {'literals': ['synthetic-archive-deny']}
+        for text in ['<p>synthetic-archive-den&#121;</p>', '<p><r>synthetic-</r><r>archive-deny</r></p>']:
+            with zipfile.ZipFile(path, 'w') as archive:
+                archive.writestr('document.xml', text)
+            self.assertTrue(any('Nội dung bị cấm' in f for f in scan(self.root, denylist=deny)))
+        for text in ['<!DOCTYPE a [<!ENTITY e "safe">]><a>&e;</a>', '<a>' * 65 + '</a>' * 65]:
+            with zipfile.ZipFile(path, 'w') as archive:
+                archive.writestr('document.xml', text)
+            self.assertTrue(any('Archive không quét an toàn' in f for f in scan(self.root)))

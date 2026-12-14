@@ -4,6 +4,8 @@ import argparse
 import hashlib
 import json
 import os
+import shlex
+import subprocess
 import stat
 import sys
 import tempfile
@@ -14,8 +16,8 @@ from pathlib import Path
 from check_env import check_environment, claude_version
 from core.pack_schema import load_pack
 
-VERSION = '1.0.0'
-DEFAULTS = ['local-memory', 'test-data-factory', 'csv-json-tracker']
+VERSION = '1.1.0'
+DEFAULTS = ['local-memory', 'test-data-factory', 'csv-json-tracker', 'office-docs', 'spec-validators']
 MANAGED_KEY = 'ba_ai_os_managed'
 CORE_SKILLS = ('ba-requirement-spec', 'ba-work-item-intake', 'ba-backlog-audit',
                'ba-verify-and-demo', 'ba-weekly-status')
@@ -116,10 +118,22 @@ def load_json(path, default=None):
     return value
 
 
-def init(repo):
+def init(repo, upgrade_profile=False):
     target = repo / 'local/profile.toml'
-    if not target.exists():
-        atomic_write(target, b'runtime = "claude-code"\nenabled_packs = ["local-memory", "test-data-factory", "csv-json-tracker"]\nsync_mode = "copy"\n')
+    profile = {'runtime': 'claude-code', 'enabled_packs': list(DEFAULTS), 'sync_mode': 'copy'}
+    if target.exists() and upgrade_profile:
+        profile = tomllib.loads(target.read_text(encoding='utf-8'))
+        packs = profile.get('enabled_packs')
+        if not isinstance(packs, list) or any(not isinstance(p, str) for p in packs) or len(packs) != len(set(packs)):
+            raise ValueError('enabled_packs phải là danh sách tên duy nhất')
+        profile['enabled_packs'] = packs + [p for p in DEFAULTS if p not in packs]
+    if not target.exists() or upgrade_profile:
+        # Chỉ ba khóa profile được ghi lại; từ chối mất cấu hình mở rộng chưa hỗ trợ.
+        if set(profile) != {'runtime', 'enabled_packs', 'sync_mode'} or not all(isinstance(profile[k], str) for k in ('runtime', 'sync_mode')):
+            raise ValueError('Profile có khóa hoặc kiểu chưa hỗ trợ; giữ nguyên file')
+        rendered = ''.join(k + ' = ' + json.dumps(profile[k], ensure_ascii=False) + '\n'
+                           for k in ('runtime', 'enabled_packs', 'sync_mode'))
+        atomic_write(target, rendered.encode('utf-8'))
     demo = repo / 'sample-project'
     if not demo.exists():
         demo.mkdir()
@@ -202,11 +216,45 @@ def rollback(home, _recovery_paths=()):
     if not {'.claude/settings.json', '.ai-os/managed-state.json'} <= set(records):
         raise ValueError('Backup thiếu snapshot bắt buộc')
     hashes = checked_hashes(state)
-    for rel, expected in hashes.items():
-        if skill_name(rel) is not None:
-            target = safe_path(home, rel)
-            if not target.is_file() or sha(target.read_bytes()) != expected:
-                raise ValueError('Từ chối rollback: skill đã bị người dùng sửa sau sync: ' + rel)
+    if state.get('ba_ai_os_version', VERSION) != VERSION:
+        raise ValueError('Rollback một bước cần engine đúng phiên bản đã sync')
+    post = state.get('post_hashes')
+    if post is not None:
+        if not isinstance(post, dict) or set(post) != set(hashes) | {'.claude/settings.json'}:
+            raise ValueError('post_hashes không khớp toàn bộ phạm vi quản lý')
+        for rel, expected in post.items():
+            if expected is not None and (not isinstance(expected, str) or len(expected) != 64 or any(c not in '0123456789abcdef' for c in expected)):
+                raise ValueError('post_hashes chứa hash không hợp lệ')
+    else:
+        post = hashes
+        # Tái dựng byte settings sau sync cũ từ snapshot trước sync và managed key.
+        # Không chấp nhận chỉ so managed key: thay đổi key riêng cũng phải được bảo vệ.
+        metadata = state.get('managed_settings_keys')
+        record = records['.claude/settings.json']
+        if not isinstance(metadata, dict) or set(metadata) - {MANAGED_KEY}:
+            raise ValueError('State cũ thiếu managed settings để xác minh rollback')
+        if not isinstance(record, dict) or type(record.get('existed')) is not bool:
+            raise ValueError('Backup settings record không hợp lệ')
+        before = None
+        prior_settings = {}
+        if record['existed']:
+            before = safe_path(directory, record['blob']).read_bytes()
+            if sha(before) != record['sha256']:
+                raise ValueError('Backup settings không khớp SHA-256')
+            prior_settings = json.loads(before.decode('utf-8-sig'))
+            if not isinstance(prior_settings, dict):
+                raise ValueError('Backup settings phải là object')
+        expected_settings = dict(prior_settings, **metadata)
+        expected = encoded(expected_settings) if expected_settings != prior_settings else before
+        target = safe_path(home, '.claude/settings.json')
+        actual = target.read_bytes() if target.is_file() else None
+        if actual != expected or target.exists() and not target.is_file():
+            raise ValueError('Từ chối rollback: settings đã bị người dùng sửa sau sync')
+    for rel, expected in post.items():
+        target = safe_path(home, rel)
+        actual = sha(target.read_bytes()) if target.is_file() else None
+        if actual != expected or target.exists() and not target.is_file():
+            raise ValueError('Từ chối rollback: file đã bị người dùng sửa sau sync: ' + rel)
     prior_record = records['.ai-os/managed-state.json']
     prior_hashes = {}
     if not isinstance(prior_record, dict) or type(prior_record.get('existed')) is not bool:
@@ -233,10 +281,8 @@ def rollback(home, _recovery_paths=()):
         target = safe_path(home, rel)
         if target.exists() and not target.is_file():
             raise ValueError('Target rollback phải là file: ' + rel)
-        if rel.startswith('.claude/skills/'):
-            current = sha(target.read_bytes()) if target.is_file() else None
-            if target.exists() and not target.is_file() or current != hashes.get(rel):
-                raise ValueError('Từ chối rollback: skill đã bị người dùng sửa sau sync: ' + rel)
+        if is_managed_path(rel) and rel not in post and target.exists():
+            raise ValueError('Từ chối rollback: file đã bị người dùng sửa hoặc tạo sau sync: ' + rel)
         data = None
         if record['existed']:
             data = safe_path(directory, record['blob']).read_bytes()
@@ -255,8 +301,23 @@ def rollback(home, _recovery_paths=()):
     print('OK: rollback đã khôi phục đúng snapshot trước lần sync gần nhất có thay đổi.')
 
 
+def collect_post_hashes(home, managed, previous, skipped):
+    result = {}
+    for rel in set(managed) | {'.claude/settings.json'}:
+        if is_managed_path(rel) and skipped.get(skill_name(rel)) == 'symlink':
+            # Giữ hash trước đó; tuyệt đối không đi qua symlink vừa xuất hiện.
+            result[rel] = previous.get('post_hashes', {}).get(rel, managed[rel])
+            continue
+        target = safe_path(home, rel)
+        result[rel] = sha(target.read_bytes()) if target.is_file() else None
+    return result
+
+
 def sync(repo, home, dry_run=False, force=False):
     profile, files, bindings = desired(repo)
+    missing_defaults = [name for name in DEFAULTS if name not in profile['enabled_packs']]
+    if missing_defaults:
+        print('CẢNH BÁO: profile thiếu pack mặc định: ' + ', '.join(missing_defaults) + '; chạy setup.py init --upgrade-profile.')
     state_path = safe_path(home, '.ai-os/managed-state.json')
     settings_path = safe_path(home, '.claude/settings.json')
     previous = load_json(state_path)
@@ -339,7 +400,7 @@ def sync(repo, home, dry_run=False, force=False):
     if dry_run:
         print('OK: dry-run; chưa ghi file hoặc tạo backup.')
         return
-    if not changes and not removed and not settings_changed and previous and managed == old_hashes and skipped == previous.get('skipped_skills', {}):
+    if not changes and not removed and not settings_changed and previous and managed == old_hashes and skipped == previous.get('skipped_skills', {}) and 'post_hashes' in previous:
         print('OK: không cần ghi; giữ backup trước đó.')
         return
     paths = set(changes) | removed | {'.claude/settings.json', '.ai-os/managed-state.json'}
@@ -354,7 +415,9 @@ def sync(repo, home, dry_run=False, force=False):
             atomic_write(settings_path, encoded(settings))
         state = {'schema_version': 1, 'ba_ai_os_version': VERSION, 'runtime': profile['runtime'],
                  'claude_cli_version': claude_version(), 'enabled_packs': profile['enabled_packs'],
-                 'managed_files': managed, 'skipped_skills': skipped, 'managed_settings_keys': {MANAGED_KEY: metadata} if metadata is not None else {},
+                 'managed_files': managed,
+                 'post_hashes': collect_post_hashes(home, managed, previous, skipped),
+                 'skipped_skills': skipped, 'managed_settings_keys': {MANAGED_KEY: metadata} if metadata is not None else {},
                  'last_backup_dir': backup.relative_to(home).as_posix()}
         atomic_write(state_path, encoded(state))
     except Exception:
@@ -362,6 +425,7 @@ def sync(repo, home, dry_run=False, force=False):
         recovery = {'managed_files': {r: sha(safe_path(home, r).read_bytes()) for r in paths
                                      if is_managed_path(r) and safe_path(home, r).is_file()},
                     'last_backup_dir': backup.relative_to(home).as_posix()}
+        recovery['post_hashes'] = collect_post_hashes(home, recovery['managed_files'], {}, {})
         atomic_write(state_path, encoded(recovery))
         rollback(home, _recovery_paths=paths)
         raise
@@ -397,9 +461,54 @@ def canary(home):
     return failures
 
 
+def pack_doctor(home):
+    failures = []
+    state = load_json(safe_path(home, '.ai-os/managed-state.json'))
+    packs = state.get('enabled_packs', [])
+    if not isinstance(packs, list) or any(not isinstance(n, str) for n in packs):
+        return ['enabled_packs không hợp lệ trong state']
+    for name in packs:
+        try:
+            if Path(name).name != name or name in {'.', '..'} or '\\' in name:
+                raise ValueError('Tên pack không an toàn')
+            directory = safe_path(home, '.claude/ba-ai-os/packs/' + name)
+            validated = load_pack(directory, state.get('runtime', 'claude-code'))
+            tracked = {r for r in checked_hashes(state) if r.startswith('.claude/ba-ai-os/packs/' + name + '/')}
+            if not tracked:
+                raise ValueError('Không có file pack trong managed_files')
+            for rel in tracked:
+                target = safe_path(home, rel)
+                if not target.is_file() or sha(target.read_bytes()) != state['managed_files'][rel]:
+                    raise ValueError('doctor_checks chưa chạy vì file pack có chỉnh sửa hoặc thiếu: ' + rel)
+            for check in validated['pack']['doctor_checks']:
+                if check in {'manifest', 'sha256'}:
+                    continue
+                # Metadata không phải shell script: chỉ cho --help của file Python trong pack.
+                tokens = shlex.split(check)
+                if len(tokens) != 4 or tokens[:2] != ['python3', '-B'] or tokens[3] != '--help' or not tokens[2].startswith('{pack_dir}/'):
+                    raise ValueError('doctor_checks chưa hỗ trợ hoặc không an toàn')
+                relative = tokens[2].removeprefix('{pack_dir}/')
+                script = safe_path(directory, relative)
+                if script.suffix != '.py' or not script.is_file():
+                    raise ValueError('Thiếu script doctor_checks')
+                if script.relative_to(home).as_posix() not in tracked:
+                    raise ValueError('Script doctor_checks chưa được quản lý')
+                expected = state['managed_files'][script.relative_to(home).as_posix()]
+                if sha(script.read_bytes()) != expected:
+                    raise ValueError('Script doctor_checks có chỉnh sửa chưa xác minh')
+                result = subprocess.run([sys.executable, '-B', str(script), '--help'], capture_output=True,
+                                        encoding='utf-8', timeout=15)
+                if result.returncode:
+                    raise ValueError('doctor_checks --help thất bại')
+        except (OSError, ValueError, subprocess.SubprocessError) as exc:
+            failures.append('Pack ' + name + ': ' + str(exc))
+    return failures
+
+
 def doctor(home):
     environment = check_environment(home)
     failures = canary(home)
+    failures.extend(pack_doctor(home))
     for check in environment['checks']:
         print(('OK' if check['ok'] else 'TÙY CHỌN' if check['optional'] else 'LỖI') + ': ' + check['message'])
         if not check['ok'] and not check['optional']:
@@ -425,6 +534,7 @@ def main(argv=None):
         sub.add_argument('--verbose', action='store_true', default=argparse.SUPPRESS)
         if name == 'init':
             sub.add_argument('--defaults', action='store_true')
+            sub.add_argument('--upgrade-profile', action='store_true')
         if name == 'sync':
             sub.add_argument('--dry-run', action='store_true')
             sub.add_argument('--rollback', action='store_true')
@@ -435,7 +545,7 @@ def main(argv=None):
         if home.is_symlink():
             raise ValueError('HOME phải là thư mục thực')
         if args.command == 'init':
-            init(repo)
+            init(repo, args.upgrade_profile)
         elif args.command == 'doctor':
             return doctor(home)
         elif args.rollback:

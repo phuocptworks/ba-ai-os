@@ -7,7 +7,9 @@ kiểm hợp đồng pack/adapter; `safety-floor.md` là nguồn block Safety Fl
 ### Quy trình và giới hạn
 
 `python3 setup.py init --defaults` tạo profile khi thiếu, giữ nguyên dự án mẫu và
-chỉ bổ sung `issues.csv` nếu chưa có. `sync --dry-run` xem kế hoạch; `sync` copy các
+chỉ bổ sung `issues.csv` nếu chưa có. `init --upgrade-profile` bổ sung đủ năm
+pack từ `DEFAULTS` theo thứ tự, giữ runtime/sync_mode và pack người dùng đã chọn.
+Profile có khóa ngoài schema được giữ nguyên và báo lỗi để tránh mất cấu hình. `sync --dry-run` xem kế hoạch; `sync` copy các
 file, lưu SHA-256 và snapshot; `sync --rollback` trở lại snapshot gần nhất có thay đổi.
 Dùng `--repo` và `--home` để kiểm trong thư mục riêng; không cần cài package.
 
@@ -19,9 +21,21 @@ Chỉnh sửa file đã quản lý làm bỏ qua toàn skill khi không có `--f
 
 File cũ không còn trong nguồn chỉ bị xóa khi SHA vẫn khớp; file có user edit được
 giữ lại. Snapshot chỉ bao gồm target sắp thay đổi và settings/state; rollback
-xác minh toàn bộ blob trước khi ghi và bảo vệ mọi skill đã bị sửa sau sync.
-Rollback phần safety-floor và settings giữ hợp đồng P1: khôi phục byte snapshot,
-kể cả chỉnh sửa sau sync. Snapshot không phải cơ chế merge settings.
+xác minh toàn bộ blob trước khi ghi. State `post_hashes` ghi SHA-256 thực của mọi
+file đã quản lý và toàn bộ `.claude/settings.json` ngay sau sync; rollback từ chối
+nếu bất kỳ file nào bị sửa/xóa sau đó, kể cả file ngoài snapshot gần nhất. File
+đã bị sync xóa nhưng người dùng tạo lại cũng được bảo vệ. State cũ chưa có
+`post_hashes` dùng `managed_files` làm fallback; byte settings sau sync được tái
+dựng từ snapshot trước sync và `managed_settings_keys`, theo đúng quy tắc ghi
+của engine. Nếu thiếu dữ kiện tái dựng, rollback từ chối trước khi ghi. Vì vậy
+key settings riêng và cả thay đổi whitespace sau sync cũ cũng được bảo vệ.
+
+Rollback khôi phục một bước theo snapshot của lần sync gần nhất có thay đổi và
+cần chạy engine khớp `ba_ai_os_version` của state; không dùng snapshot làm cơ chế
+merge settings. Trước khi rollback cần tự hợp nhất hoặc lưu thay đổi riêng và
+khôi phục baseline hash. Không có `--force` cho rollback. Khi skill root vừa
+thành symlink, sync giữ hash trước đó, không đọc xuyên symlink; rollback từ chối
+cho tới khi cây thật được khôi phục.
 
 Canary kiểm mọi hash đã quản lý và yêu cầu đủ năm SKILL.md trong state; chỉ
 collision/symlink được miễn điều kiện hiện diện. Skill riêng ngoài danh sách không
@@ -31,3 +45,13 @@ prune, nhưng không xóa `.claude/skills` hoặc skill anh em của người d�
 ```sh
 python3 -m unittest tests.test_setup_sync tests.test_p2_skills -v
 ```
+
+### Doctor và pack mặc định
+
+Phiên bản `1.1.0` mặc định gồm `local-memory`, `test-data-factory`,
+`csv-json-tracker`, `office-docs`, `spec-validators`; `CORE_SKILLS` vẫn đúng năm
+skill. Sync cảnh báo profile cũ thiếu pack và nhắc `setup.py init --upgrade-profile`.
+Doctor kiểm canary, schema pack/adapter, các file pack theo SHA-256 và metadata
+`doctor_checks`. Ngoài `manifest`/`sha256`, chỉ chấp nhận grammar
+`python3 -B {pack_dir}/script.py --help`, chạy bằng interpreter hiện tại không qua
+shell, timeout 15 giây. Pack có file đã sửa không được thực thi doctor command.
