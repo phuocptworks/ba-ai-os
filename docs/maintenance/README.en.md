@@ -1,28 +1,74 @@
 **English** | [Tiếng Việt](README.md)
 
-# Maintainer Guide for `ba-ai-os` (Upstream MIT)
+# Maintaining ba-ai-os
 
-This guide is for maintainers of the open-source `ba-ai-os` core. New users only need [README.en.md](../../README.en.md) and [sample-project/README.md](../../sample-project/README.md).
+This guide records the contracts that source changes must preserve. New users
+can start with the [README](../../README.en.md) and [sample walkthrough](../../sample-project/README.md).
 
----
+### Sync and tools
 
-### 1. Sync Ownership, Guards, and Rollback
+`CORE_SKILLS` in `core/engine.py` owns the nine-skill list. Sync manages those
+folders and enabled packs, merging only `ba_ai_os_managed` in settings.json.
+Manual edits, collisions and symlinks are protected; rollback verifies hashes first.
 
-- `sync` copies tools into `.claude/ba-ai-os/` and the exact five `CORE_SKILLS` into `.claude/skills/`, merging only the `ba_ai_os_managed` key inside `.claude/settings.json`.
-- Manually edited files are protected (core skills skip atomically unless `--force` is passed; collisions with unmanaged skills are always refused). `sync --rollback` restores the prior snapshot.
-- The default adapter sets `supports_hooks: false`, downgrading write-guarded packs fail-closed to read-only. See [core/README.md](../../core/README.md) for details.
+`SKILL_PACKS` lists workflow tool needs. Doctor checks missing enabled packs and
+reports deliberate pack disabling with a Markdown fallback. Adapter hook support
+is pack-specific; write-guarded packs become read-only without hook support.
 
-### 2. Tests, Evals, and Clean-Room Gates
+The office-docs Convert-Before-Read hook is adapter metadata, not an automatic
+top-level settings change. See [hook setup and conversion contracts](../../packs/tools/office-docs/README.md).
+`.ba-os/converted/` is a local cache and stays out of Git and the allowlist.
+
+### Runtime and provenance
+
+The default runtime uses Python 3.11+ stdlib only. MarkItDown is detected on PATH
+or as a module, invoked without a shell and limited to 60 seconds; it is not
+vendored. `check_env.py` treats it as optional and provides a non-Admin install hint.
+
+Keep new source and skills original MIT and add SPDX headers to new Python files.
+Do not add Office/PDF/ZIP binaries, private paths, credentials or organization data.
+Create binary fixtures in TemporaryDirectory and inspect actual output.
+
+### Verification
 
 ```sh
-python -m unittest discover -s tests -v
-python evals/routing_eval.py --offline-check
-python evals/spec_lock.py --self-check
-python scripts/clean_room_scan.py --commits
-python scripts/allowlist_tool.py --verify
-python scripts/install_git_hooks.py
+python3 -B -m unittest discover -s tests -v
+python3 -B evals/routing_eval.py --offline-check
+python3 -B evals/spec_lock.py --self-check
+python3 -B scripts/clean_room_scan.py
+python3 -B scripts/allowlist_tool.py --verify
 ```
 
-- After changing source files, run `git add .`, regenerate `allowlist.toml` with `python scripts/allowlist_tool.py --generate`, and stage `allowlist.toml` before committing.
-- External denylists can be passed via `--denylist FILE` or `CLEANROOM_DENYLIST_FILE`. See [evals/README.md](../../evals/README.md) for routing evals and Spec-Lock details.
-- Original code uses the [MIT License](../../LICENSE); third-party provenance policy lives in [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md).
+Routing has 72 dev and 60 held-out prompts. The harness derives distributions
+from CORE_SKILLS, requiring at least 6/5 positives per skill for dev/held_out and
+negative examples. Gates need at least 2 repeats, ≥90% overall, ≥80% per skill,
+≤10% negative false positives and zero INVALID. Pilots cannot pass. Offline/mock
+results validate the harness; see [live eval](../../evals/README.md) for model measurements.
+
+### Allowlist without changing the real index
+
+The helper reads tracked paths from the selected Git index. A Worker can include
+new files through a temporary index without committing or accessing remotes:
+
+```sh
+task_index=$(mktemp)
+rm "$task_index"
+task_objects=$(mktemp -d)
+export GIT_INDEX_FILE="$task_index"
+export GIT_OBJECT_DIRECTORY="$task_objects"
+export GIT_ALTERNATE_OBJECT_DIRECTORIES="$(git rev-parse --absolute-git-dir)/objects"
+git read-tree HEAD
+git add -A -- .
+python3 -B scripts/allowlist_tool.py --generate
+git add -- allowlist.toml
+python3 -B scripts/allowlist_tool.py --verify
+python3 -B -m unittest discover -s tests -v
+rm "$task_index"
+unset GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
+rm -r "$task_objects"
+```
+
+Keep the same index/object environment for license tests so inventory includes
+new files. The temporary object directory lets git add work with a read-only .git/.
+Pass a private external denylist with `--denylist FILE` or `CLEANROOM_DENYLIST_FILE`.
+See [notices](../../THIRD_PARTY_NOTICES.md) and the [MIT license](../../LICENSE).

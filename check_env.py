@@ -1,5 +1,8 @@
 # SPDX-License-Identifier: MIT
 """Preflight chỉ đọc; không cài package hoặc tạo thư mục cấu hình."""
+import sys
+sys.dont_write_bytecode = True
+
 import argparse
 import importlib.util
 import json
@@ -46,6 +49,9 @@ def check_environment(home=None):
          'message': 'Hệ điều hành: ' + system, 'fix': 'python check_env.py --json'},
         {'name': 'config_write', 'ok': all(writable(home / x) for x in ['.claude', '.ai-os']), 'optional': False,
          'message': 'Quyền ghi thư mục cấu hình', 'fix': command},
+        {'name': 'markitdown', 'ok': bool(shutil.which('markitdown')) or importlib.util.find_spec('markitdown') is not None, 'optional': True,
+         'message': 'MarkItDown tùy chọn; thiếu vẫn chuyển OOXML/HTML/CSV/JSON bằng stdlib',
+         'fix': 'pip install --user "markitdown[pdf,docx,xlsx,pptx]"'},
         {'name': 'faker', 'ok': importlib.util.find_spec('faker') is not None, 'optional': True,
          'message': 'Faker tùy chọn; thiếu vẫn dùng bộ sinh vi_VN stdlib', 'fix': 'python packs/tools/test-data-factory/factory.py --help'},
     ]

@@ -48,3 +48,18 @@ class LicenseTests(unittest.TestCase):
             path.write_text(path.read_text() + '# changed\n')
             with self.assertRaises(ValueError):
                 verify(root)
+
+    def test_w2_optional_converter_notice_and_original_python(self):
+        text = (ROOT / 'THIRD_PARTY_NOTICES.md').read_text(encoding='utf-8')
+        for token in ['microsoft/markitdown', 'https://github.com/microsoft/markitdown',
+                      'MIT', 'optional runtime', 'không vendored']:
+            self.assertIn(token, text)
+        for name in ['packs/tools/office-docs/to_markdown.py',
+                     'packs/tools/office-docs/pre_read_guard.py', 'tests/test_to_markdown.py']:
+            self.assertTrue((ROOT / name).read_text().startswith('# SPDX-License-Identifier: MIT'))
+
+    def test_w2_humanized_main_guides(self):
+        for name in ['README.md', 'README.en.md', 'docs/maintenance/README.md', 'docs/maintenance/README.en.md']:
+            text = (ROOT / name).read_text(encoding='utf-8')
+            for phrase in ['—', 'Thay vì', 'Instead of', 'purpose-built', 'enforces disciplined']:
+                self.assertNotIn(phrase, text, name)

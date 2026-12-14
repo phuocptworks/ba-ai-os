@@ -20,11 +20,13 @@ from docx_writer import write_docx, parse_markdown
 from xlsx_writer import write_xlsx, build_audit_workbook_spec
 from pptx_writer import write_pptx
 from verifier import verify_office, _content_text
+from to_markdown import convert, add_arguments, MissingConverter
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description='Office OOXML đọc, ghi, kiểm tra bằng Python stdlib')
     commands = parser.add_subparsers(dest='command', required=True)
+    add_arguments(commands.add_parser('to-md'))
     read = commands.add_parser('read')
     read.add_argument('file', type=Path)
     read.add_argument('--format', choices=['json', 'markdown'], default='json')
@@ -49,7 +51,9 @@ def main(argv=None):
     verify.add_argument('--spec-lock-source', type=Path)
     args = parser.parse_args(argv)
     try:
-        if args.command == 'read':
+        if args.command == 'to-md':
+            result = convert(args.file, args.out_dir, args.max_rows, args.stdlib_only, args.force)
+        elif args.command == 'read':
             result = read_office(args.file)
             if args.format == 'markdown':
                 result = {'status': 'ok', 'markdown': _content_text(result), 'warnings': result['warnings']}
@@ -88,7 +92,7 @@ def main(argv=None):
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return int(result.get('status') in {'fail', 'error'})
     except Exception as exc:
-        print(json.dumps({'status': 'error', 'message': str(exc)}, ensure_ascii=False))
+        print(json.dumps({'status': 'missing_converter' if isinstance(exc, MissingConverter) else 'error', 'message': str(exc)}, ensure_ascii=False))
         return 1
 
 

@@ -1,66 +1,94 @@
 **English** | [Tiếng Việt](README.md)
 
-# ba-ai-os (v1.0, MIT)
+# ba-ai-os (MIT)
 
-`ba-ai-os` is an open-source harness for **Claude Code** (Windows 10/11 and Linux). It bundles **5 core BA skills**, the **BA Safety Floor** rules, and **3 local Python tools** for IT BAs, POs, and PMs.
+`ba-ai-os` provides 9 BA skills for Claude Code, the BA Safety Floor and 5 local
+tool packs. IT BAs, POs and PMs can prepare requirements, inspect backlog quality,
+plan verification and deliver developer handoffs from one open-source repository.
 
-Four problems show up constantly when BAs rely on AI: invented SLAs on vague requests, false "clean backlog" reports when columns are missing or pages are truncated, softened acceptance criteria after prose edits, and dummy demo data with broken foreign keys. The v1.0 core uses **Python 3.11+ standard library only** (no third-party skills, no Node.js, Rust, Docker, or Admin rights).
+The default runtime uses only the Python 3.11+ standard library on Windows 10/11
+and Linux. Core CLIs need no pip packages, Node, Rust, Chromium or Admin rights.
 
----
+### Choose by requested output
 
-### 1. What Is Included?
+| Skill | Owned deliverable |
+| --- | --- |
+| `ba-requirement-spec` | SRS/BRD, User Stories, AC, 12-dimension edge-case matrix; Word spec export. |
+| `ba-work-item-intake` | One bug/feature ticket, evidence, duplicate candidates and approval-ready payload. |
+| `ba-backlog-audit` | Per-ID owner/AC, aging and coverage findings; Excel audit export. |
+| `ba-verify-and-demo` | Test Cases, RTM, FK-checked demo data and multi-sheet Excel export. |
+| `ba-weekly-status` | Weekly/sprint progress, STATUS, Word brief or PPTX Weekly Deck. |
+| `ba-discovery-and-options` | Unapproved solution options, trade-offs, recommendation and proposed ADR. |
+| `ba-meeting-to-action` | Meeting minutes, agreed decisions, action items and open questions; Word MOM export. |
+| `ba-change-impact` | CR against a baseline, eight impact dimensions and Go/No-Go/Split recommendation. |
+| `ba-api-ui-blueprint` | OpenAPI JSON, UI/API/DB field map, HTML wireframe and offline diagram preview. |
 
-#### A. Base Rules (`BA Safety Floor`)
-- **No invented details:** Leave missing owners, deadlines, SLAs, severity, or root causes in `Open Questions` instead of guessing.
-- **Separate Read/Plan from Write:** Require explicit human approval before changing external state.
-- **Verify actual files and outputs** after acting, and separate **Facts, Assumptions, and Recommendations**.
-- **Spec-Lock during edits:** Keep `MUST`, `SHALL`, `phải`, `không được`, numbers, operators, IDs, enums, and field names untouched when polishing prose.
+Export format keeps the owning skill: an Excel RTM belongs to `ba-verify-and-demo`;
+an Excel backlog audit belongs to `ba-backlog-audit`. Skills label unknown facts
+and require scoped human approval before changing external systems.
 
-#### B. Five Core BA Skills (`core/skills/`, 100% Original MIT)
+### Local tools
 
-| Skill | When to Use It | Primary Output |
-|---|---|---|
-| **`ba-requirement-spec`** | You need to turn a rough request into a structured spec | In/Out Scope, Actors, Business Rules, User Stories + measurable AC, Mermaid text, Open Questions; Spec-Lock prose polish |
-| **`ba-work-item-intake`** | You have a bug report or support note and need one ticket | Work Item draft (`observations-first`), duplicate check, approval-gated payload |
-| **`ba-backlog-audit`** | You want to check a backlog for missing owners, missing AC, or stale items | Per-ID findings and coverage status (report-only; missing columns report **Unassessable**) |
-| **`ba-verify-and-demo`** | You need Testcases/RTM and clean data for Desk Check or Demo | Traceable Testcase/RTM plus FK-verified `.sql`, UTF-8 BOM `.csv` *(Windows Excel ready)*, and `.json` |
-| **`ba-weekly-status`** | You need a weekly update and durable project notes | Concise weekly report plus `./.ba-os/` (`STATUS.md`, `facts.md`, `decisions/ADR-NNN.md`) updates |
+| Pack | Capability |
+| --- | --- |
+| `local-memory` | STATUS, facts and ADR files under `./.ba-os/`, with path containment. |
+| `csv-json-tracker` | Read, search and audit CSV/JSON with coverage and unassessable-field reporting. |
+| `test-data-factory` | SQL, UTF-8 BOM CSV and JSON generation with SQLite CHECK/FK validation. |
+| `office-docs` | Read, write and verify DOCX/XLSX/PPTX; cached Markdown conversion. |
+| `spec-validators` | OpenAPI JSON checks, field maps, Mermaid lint and offline prototypes. |
 
-#### C. Three Local Tool Packs (`packs/tools/`, Python Stdlib Only)
+### Install and check
 
-| Tool | What It Does | Output |
-|---|---|---|
-| **`local-memory`** | Keeps project notes strictly inside `./.ba-os/` (blocks path traversal) | `STATUS.md`, `facts.md`, `decisions/ADR-NNN.md` |
-| **`test-data-factory`** | Generates offline `vi_VN` sample data and validates foreign keys with SQLite `PRAGMA foreign_keys = ON` | `.sql`, UTF-8 BOM `.csv`, `.json` |
-| **`csv-json-tracker`** | Reads, searches, and audits `.csv`/`.json` exports under Semantic Contract v1 (`--require`, `--as-of YYYY-MM-DD`) | Standard `status` / `audit_ready` / `unassessable_fields` envelope |
-
-#### D. Sample Project & Pitfalls (No API Token Needed)
-- **10-Minute Walkthrough ([sample-project/README.md](sample-project/README.md)):** Synthetic *HomeCare Booking* project with a raw request, bug report, backlog CSVs (including deliberate missing-column and owner traps), and `schema.sql`.
-- **10 BA AI Pitfalls ([docs/ba-ai-pitfalls.md](docs/ba-ai-pitfalls.md)):** Ten synthetic failure cases showing which check prevents each mistake.
-
----
-
-### 2. Quickstart
-
-Run from the repository root (use `python3` on Linux, or `py -3` on Windows if `python3` opens the Microsoft Store):
+Run from the repository root. Use `python3` on Linux or `py -3` on Windows.
 
 ```sh
-python check_env.py
-python setup.py init --defaults
-python setup.py sync --dry-run
-python setup.py sync
-python setup.py doctor
+python3 -B check_env.py
+python3 -B setup.py init --defaults
+python3 -B setup.py sync --dry-run
+python3 -B setup.py sync
+python3 -B setup.py doctor
 ```
 
-- `init` writes `local/profile.toml` while leaving `sample-project/` intact. Pass `--repo DIR` or `--home DIR` (`BA_AI_OS_HOME`) for isolated setups.
-- `sync` copies tools to `.claude/ba-ai-os/` and 5 skills to `.claude/skills/`, merges only the `ba_ai_os_managed` key in `.claude/settings.json`, and leaves personal skills and other settings alone. Edited files are skipped (core skills skip as a whole unless `--force` is passed; collisions with unmanaged skills are always refused). `sync --rollback` restores the prior snapshot.
-- `doctor` checks the managed manifest and ignores unrelated user skills. See [core/README.md](core/README.md) for details.
+`init` creates `local/profile.toml` and preserves existing sample inputs. For an
+older profile, `python3 -B setup.py init --upgrade-profile` appends missing defaults.
+`sync` copies tools to `~/.claude/ba-ai-os/` and nine skills to `~/.claude/skills/`,
+protecting manual edits and private skills. `sync --rollback` restores the prior snapshot.
 
----
+Doctor checks managed files, enabled packs and skill tool availability. A skill
+falls back to Markdown when `office-docs` or `spec-validators` is disabled, clearly
+labeling unexecuted exports/checks. See [sync details](core/README.md).
 
-### 3. Privacy & Maintainer Docs
+### Convert before reading
 
-- **Local setup needs no external tracker, Node.js, pip, or Admin rights.** Install Python >= 3.11 and Claude Code via IT-approved channels; `check_env.py` is read-only and prints an IT request template if anything is missing.
-- **Claude Code sends prompts to Anthropic cloud.** Local setup does not change that boundary, so only paste data approved for sharing.
-- **Never touches your personal `~/.claude/CLAUDE.md`:** Turn on the Safety Floor per project with `@~/.claude/ba-ai-os/safety-floor.md` inside the project's `CLAUDE.md` (see `sample-project/CLAUDE.md`).
-- **For maintainers:** See sync/rollback internals, test suites, evals, and clean-room gates in [docs/maintenance/README.en.md](docs/maintenance/README.en.md). Licensed under [MIT](LICENSE).
+```sh
+python3 -B packs/tools/office-docs/office_docs.py to-md input.docx
+python3 -B packs/tools/office-docs/office_docs.py to-md backlog.xlsx --stdlib-only --max-rows 200
+```
+
+The JSON receipt points to `.ba-os/converted/<stem>-<sha8>.md`. Read that file to
+save tokens. Matching SHA-256 and options reuse the cache. Native stdlib formats
+are DOCX, XLSX, PPTX, HTML, CSV, TSV and JSON; full audits require the complete data.
+
+[Microsoft MarkItDown](https://github.com/microsoft/markitdown) is an optional MIT
+converter, detected when installed separately. The non-Admin install command is:
+
+```sh
+pip install --user "markitdown[pdf,docx,xlsx,pptx]"
+```
+
+Native formats fall back to stdlib when MarkItDown is unavailable or fails. PDF
+can also try an existing `pdftotext`; extended formats need an appropriate converter.
+The Read guard is opt-in; see [office-docs setup and raw-source exceptions](packs/tools/office-docs/README.md).
+
+### Examples and maintenance
+
+[HomeCare Booking](sample-project/README.md) covers all nine skills without a
+tracker token. [Ten BA pitfalls](docs/ba-ai-pitfalls.md) illustrate common failures.
+
+Python CLIs process files locally. Claude Code prompts still use cloud inference;
+provide only data you may share. Setup leaves personal CLAUDE.md files alone.
+A project can import `@~/.claude/ba-ai-os/safety-floor.md` in its own CLAUDE.md.
+
+Original code and skills use [MIT](LICENSE), with no bundled third-party skills.
+See the [maintainer guide](docs/maintenance/README.en.md), [eval guide](evals/README.md)
+and [optional component notices](THIRD_PARTY_NOTICES.md).

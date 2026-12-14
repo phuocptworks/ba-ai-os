@@ -1,6 +1,6 @@
 # Core setup và Safe Skill Sync
 
-`engine.py` quản lý `.claude/ba-ai-os/`, đúng năm tên trong `CORE_SKILLS` dưới
+`engine.py` quản lý `.claude/ba-ai-os/`, đúng chín tên trong `CORE_SKILLS` dưới
 `.claude/skills/`, một key settings và `.ai-os/managed-state.json`. `pack_schema.py`
 kiểm hợp đồng pack/adapter; `safety-floor.md` là nguồn block Safety Floor nhúng.
 
@@ -37,7 +37,7 @@ khôi phục baseline hash. Không có `--force` cho rollback. Khi skill root v�
 thành symlink, sync giữ hash trước đó, không đọc xuyên symlink; rollback từ chối
 cho tới khi cây thật được khôi phục.
 
-Canary kiểm mọi hash đã quản lý và yêu cầu đủ năm SKILL.md trong state; chỉ
+Canary kiểm mọi hash đã quản lý và yêu cầu đủ chín SKILL.md trong state; chỉ
 collision/symlink được miễn điều kiện hiện diện. Skill riêng ngoài danh sách không
 được claim qua state, kể cả tên bắt đầu bằng `ba-`. Các thư mục rỗng do quản lý được
 prune, nhưng không xóa `.claude/skills` hoặc skill anh em của người dùng.
@@ -49,9 +49,13 @@ python3 -m unittest tests.test_setup_sync tests.test_p2_skills -v
 ### Doctor và pack mặc định
 
 Phiên bản `1.1.0` mặc định gồm `local-memory`, `test-data-factory`,
-`csv-json-tracker`, `office-docs`, `spec-validators`; `CORE_SKILLS` vẫn đúng năm
-skill. Sync cảnh báo profile cũ thiếu pack và nhắc `setup.py init --upgrade-profile`.
+`csv-json-tracker`, `office-docs`, `spec-validators`; `CORE_SKILLS` gồm chín skill. Sync cảnh báo profile cũ thiếu pack và nhắc `setup.py init --upgrade-profile`.
 Doctor kiểm canary, schema pack/adapter, các file pack theo SHA-256 và metadata
 `doctor_checks`. Ngoài `manifest`/`sha256`, chỉ chấp nhận grammar
 `python3 -B {pack_dir}/script.py --help`, chạy bằng interpreter hiện tại không qua
 shell, timeout 15 giây. Pack có file đã sửa không được thực thi doctor command.
+
+`SKILL_PACKS` ánh xạ skill sang pack cần cho workflow. Doctor báo lỗi khi pack
+đã bật nhưng thiếu file; pack chủ động tắt được cảnh báo và skill dùng Markdown.
+Hook Read trong adapter office-docs chỉ là metadata opt-in, không được cài vào
+top-level hooks của settings.json. Xem [office-docs](../packs/tools/office-docs/README.md).

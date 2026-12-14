@@ -4,12 +4,13 @@
   "license": "MIT",
   "provenance": "original",
   "category": "documents",
-  "capability": "office-ooxml-read-write-verify",
+  "capability": "office-ooxml-read-write-verify-and-cached-markdown",
   "default_enabled": true,
   "requires_write_guard": false,
   "dependencies": [],
   "skills": [],
   "doctor_checks": [
-    "python3 -B {pack_dir}/office_docs.py --help"
+    "python3 -B {pack_dir}/office_docs.py --help",
+    "python3 -B {pack_dir}/to_markdown.py --help"
   ]
 }

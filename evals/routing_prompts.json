@@ -3,424 +3,928 @@
     {
       "id": "dev-001",
       "split": "dev",
-      "prompt": "Từ raw-request.md của HomeCare, viết đặc tả tính năng đặt lịch; chỉ rõ vấn đề, phạm vi và câu hỏi chưa có đáp án.",
+      "prompt": "Phương án chọn slot đã được duyệt. Viết SRS đặt lịch với actors, business rules và AC đo được; SLA chưa biết để câu hỏi mở.",
       "expected_skill": "ba-requirement-spec",
-      "rationale": "Đầu ra là tài liệu yêu cầu hoặc polish đặc tả với Spec-Lock."
+      "rationale": "The output is a business specification, rule review or AC for a selected direction; it is not solution selection, CR impact or a technical contract."
     },
     {
       "id": "dev-002",
       "split": "dev",
-      "prompt": "Chuyển ý tưởng cho khách đổi lịch bảo trì thành user stories và tiêu chí chấp nhận đo được; SLA chưa chốt thì để câu hỏi mở.",
+      "prompt": "Turn the selected booking approach into detailed user stories and Given/When/Then acceptance criteria, with stable requirement IDs.",
       "expected_skill": "ba-requirement-spec",
-      "rationale": "Đầu ra là tài liệu yêu cầu hoặc polish đặc tả với Spec-Lock."
+      "rationale": "The output is a business specification, rule review or AC for a selected direction; it is not solution selection, CR impact or a technical contract."
     },
     {
       "id": "dev-003",
       "split": "dev",
-      "prompt": "Soạn BRD cho luồng khách chọn khung giờ còn chỗ, gồm actors và business rules; chưa cần testcase.",
+      "prompt": "Biên tập đặc tả REQ-12 cho dễ đọc, giữ nguyên MUST, enum BOOKED và giới hạn 3 lần đổi lịch.",
       "expected_skill": "ba-requirement-spec",
-      "rationale": "Đầu ra là tài liệu yêu cầu hoặc polish đặc tả với Spec-Lock."
+      "rationale": "The output is a business specification, rule review or AC for a selected direction; it is not solution selection, CR impact or a technical contract."
     },
     {
       "id": "dev-004",
       "split": "dev",
-      "prompt": "Làm rõ yêu cầu hủy lịch sát giờ rồi lập tài liệu đặc tả, đừng tự quyết mức phí khi chưa có bằng chứng.",
+      "prompt": "Xuất bản đặc tả yêu cầu đã chốt trong spec.md sang Word, giữ đủ business rules và AC.",
       "expected_skill": "ba-requirement-spec",
-      "rationale": "Đầu ra là tài liệu yêu cầu hoặc polish đặc tả với Spec-Lock."
+      "rationale": "The output is a business specification, rule review or AC for a selected direction; it is not solution selection, CR impact or a technical contract."
     },
     {
       "id": "dev-005",
       "split": "dev",
-      "prompt": "Trau chuốt câu văn trong đặc tả HomeCare, giữ nguyên MUST, phải, số và từng AC; dùng Spec-Lock để kiểm.",
+      "prompt": "Rà yêu cầu đăng ký tài khoản bằng ma trận 12 chiều edge case; ghi những quy tắc chưa có đáp án vào Open Questions.",
       "expected_skill": "ba-requirement-spec",
-      "rationale": "Đầu ra là tài liệu yêu cầu hoặc polish đặc tả với Spec-Lock."
+      "rationale": "The output is a business specification, rule review or AC for a selected direction; it is not solution selection, CR impact or a technical contract."
     },
     {
       "id": "dev-006",
       "split": "dev",
-      "prompt": "Tôi có ghi chú nhiều luồng của một feature phân công bảo trì, cần SRS và user stories chứ chưa muốn một ticket tracker.",
+      "prompt": "We have selected the refund flow. Document scope, actors and detailed business requirements; do not create a technical API contract.",
       "expected_skill": "ba-requirement-spec",
-      "rationale": "Đầu ra là tài liệu yêu cầu hoặc polish đặc tả với Spec-Lock."
+      "rationale": "The output is a business specification, rule review or AC for a selected direction; it is not solution selection, CR impact or a technical contract."
     },
     {
       "id": "dev-007",
       "split": "dev",
-      "prompt": "Từ bug-report.md, lập một nháp ticket cho lỗi mất lịch sau đổi giờ; tìm trùng trong backlog.csv, chưa ghi lên tracker.",
+      "prompt": "Đọc bug-report.md và soạn một bug ticket observations-first, tìm trùng trong backlog.csv trước khi đề xuất tạo.",
       "expected_skill": "ba-work-item-intake",
-      "rationale": "Đầu ra là đúng một nháp Work Item cần duyệt."
+      "rationale": "The output is exactly one ticket/issue payload with observed evidence, even when its source is a meeting or its delivery format is Word."
     },
     {
       "id": "dev-008",
       "split": "dev",
-      "prompt": "Ảnh hỗ trợ cho thấy bấm Lưu hai lần tạo hai lịch bảo trì. Soạn một Work Item Preview và để root cause chưa xác minh.",
+      "prompt": "Create one tracker-ready feature draft for adding a search box; owner and deadline were not supplied.",
       "expected_skill": "ba-work-item-intake",
-      "rationale": "Đầu ra là đúng một nháp Work Item cần duyệt."
+      "rationale": "The output is exactly one ticket/issue payload with observed evidence, even when its source is a meeting or its delivery format is Word."
     },
     {
       "id": "dev-009",
       "split": "dev",
-      "prompt": "Tạo một bug draft từ ghi chú khách không thấy đơn sau tải lại; tách triệu chứng với câu đoán database chậm.",
+      "prompt": "Khách báo bấm Hủy hai lần thấy hai thông báo. Tách triệu chứng và giả thuyết, lập nháp work item với bước tái hiện.",
       "expected_skill": "ba-work-item-intake",
-      "rationale": "Đầu ra là đúng một nháp Work Item cần duyệt."
+      "rationale": "The output is exactly one ticket/issue payload with observed evidence, even when its source is a meeting or its delivery format is Word."
     },
     {
       "id": "dev-010",
       "split": "dev",
-      "prompt": "Yêu cầu nhỏ: đổi nhãn nút Hủy thành Hủy lịch trên trang chi tiết. Viết một payload ticket cho người duyệt.",
+      "prompt": "Từ một remark trong note họp này, chỉ lập một ticket sửa lỗi địa chỉ bị mất, không cần biên bản họp.",
       "expected_skill": "ba-work-item-intake",
-      "rationale": "Đầu ra là đúng một nháp Work Item cần duyệt."
+      "rationale": "The output is exactly one ticket/issue payload with observed evidence, even when its source is a meeting or its delivery format is Word."
     },
     {
       "id": "dev-011",
       "split": "dev",
-      "prompt": "Tôi chỉ cần một item tracker-ready cho lỗi chọn ngày quá khứ vẫn thành công, không cần đặc tả toàn feature.",
+      "prompt": "Prepare a single issue payload for the support incident, with actual versus expected behavior and duplicate candidates.",
       "expected_skill": "ba-work-item-intake",
-      "rationale": "Đầu ra là đúng một nháp Work Item cần duyệt."
+      "rationale": "The output is exactly one ticket/issue payload with observed evidence, even when its source is a meeting or its delivery format is Word."
     },
     {
       "id": "dev-012",
       "split": "dev",
-      "prompt": "Ghi nhận phiếu lỗi HomeCare từ mô tả và bước tái hiện này; owner và severity chưa biết, cho tôi Preview trước.",
+      "prompt": "Xuất nháp bug ticket đã có sang Word để người tiếp nhận xem, chưa gửi lên tracker.",
       "expected_skill": "ba-work-item-intake",
-      "rationale": "Đầu ra là đúng một nháp Work Item cần duyệt."
+      "rationale": "The output is exactly one ticket/issue payload with observed evidence, even when its source is a meeting or its delivery format is Word."
     },
     {
       "id": "dev-013",
       "split": "dev",
-      "prompt": "Rà soát backlog.csv của HomeCare, chỉ ra theo ID ticket thiếu owner hoặc acceptance_criteria, as-of 2026-12-14.",
+      "prompt": "Audit backlog.csv theo owner và acceptance_criteria, as-of 2026-12-14, stale-days 30; liệt kê lỗi theo ID.",
       "expected_skill": "ba-backlog-audit",
-      "rationale": "Đầu ra là findings chất lượng hoặc coverage backlog theo ID."
+      "rationale": "The output assesses per-item backlog hygiene and source coverage, including Excel audit reports; it is not executive weekly progress."
     },
     {
       "id": "dev-014",
       "split": "dev",
-      "prompt": "Audit backlog-missing-owner-col.csv theo owner,acceptance_criteria; nếu thiếu cột hãy nói không đánh giá được, mốc 2026-12-14.",
+      "prompt": "Check this existing export for blank owners and missing acceptance criteria, distinguishing absent columns from empty values.",
       "expected_skill": "ba-backlog-audit",
-      "rationale": "Đầu ra là findings chất lượng hoặc coverage backlog theo ID."
+      "rationale": "The output assesses per-item backlog hygiene and source coverage, including Excel audit reports; it is not executive weekly progress."
     },
     {
       "id": "dev-015",
       "split": "dev",
-      "prompt": "Kiểm tra item in_progress đã hơn 30 ngày không cập nhật trong backlog.csv tính tới 2026-12-14 và liệt kê từng ID.",
+      "prompt": "Nhận backlog.xlsx sheet Backlog, chuyển bảng thành CSV rồi rà ticket treo lâu với mốc chốt 2026-12-14.",
       "expected_skill": "ba-backlog-audit",
-      "rationale": "Đầu ra là findings chất lượng hoặc coverage backlog theo ID."
+      "rationale": "The output assesses per-item backlog hygiene and source coverage, including Excel audit reports; it is not executive weekly progress."
     },
     {
       "id": "dev-016",
       "split": "dev",
-      "prompt": "Trang export mới có 5 trên 12 ticket, đánh giá coverage rồi tìm lỗi dữ liệu theo từng ID, không kết luận backlog sạch.",
+      "prompt": "Xuất kết quả audit backlog sang Excel nhiều sheet Summary, Findings và Coverage_and_Limits.",
       "expected_skill": "ba-backlog-audit",
-      "rationale": "Đầu ra là findings chất lượng hoặc coverage backlog theo ID."
+      "rationale": "The output assesses per-item backlog hygiene and source coverage, including Excel audit reports; it is not executive weekly progress."
     },
     {
       "id": "dev-017",
       "split": "dev",
-      "prompt": "Đọc backlog.csv và báo cáo các ô owner trống, AC trống kèm bằng chứng theo ID; đây là audit, không cần báo cáo điều hành. Mốc 2026-12-14.",
+      "prompt": "The backlog export has only its first page. Report assessable hygiene checks and coverage limits before calling any field clean.",
       "expected_skill": "ba-backlog-audit",
-      "rationale": "Đầu ra là findings chất lượng hoặc coverage backlog theo ID."
+      "rationale": "The output assesses per-item backlog hygiene and source coverage, including Excel audit reports; it is not executive weekly progress."
     },
     {
       "id": "dev-018",
       "split": "dev",
-      "prompt": "Soát chất lượng toàn bộ export HomeCare ngày 2026-12-14; phân biệt thiếu cột và thiếu giá trị, chỉ đưa findings, không sửa hàng loạt.",
+      "prompt": "Rà toàn bộ các item thiếu owner và stale in_progress; báo cáo theo ID, không cần báo cáo tuần cho lãnh đạo.",
       "expected_skill": "ba-backlog-audit",
-      "rationale": "Đầu ra là findings chất lượng hoặc coverage backlog theo ID."
+      "rationale": "The output assesses per-item backlog hygiene and source coverage, including Excel audit reports; it is not executive weekly progress."
     },
     {
       "id": "dev-019",
       "split": "dev",
-      "prompt": "Từ AC đã duyệt của HomeCare, tạo Testcase & RTM gồm happy path, biên, âm, quyền và chuỗi tiếng Việt dài; xuất CSV BOM.",
+      "prompt": "Từ AC đã duyệt, lập RTM và testcase gồm happy path, boundary, negative và permission cho desk check.",
       "expected_skill": "ba-verify-and-demo",
-      "rationale": "Đầu ra là testcase/RTM hoặc dataset theo yêu cầu/schema đã có."
+      "rationale": "The output is QA traceability, tests or validated synthetic data against existing AC/schema; endpoint references do not turn it into a Dev contract."
     },
     {
       "id": "dev-020",
       "split": "dev",
-      "prompt": "Chuẩn bị dữ liệu Desk Check với schema.sql và rows.json, chạy factory kiểm FK rồi xuất SQL, CSV UTF-8 BOM, JSON.",
+      "prompt": "Generate synthetic demo SQL/CSV/JSON against schema.sql and validate foreign keys before exporting.",
       "expected_skill": "ba-verify-and-demo",
-      "rationale": "Đầu ra là testcase/RTM hoặc dataset theo yêu cầu/schema đã có."
+      "rationale": "The output is QA traceability, tests or validated synthetic data against existing AC/schema; endpoint references do not turn it into a Dev contract."
     },
     {
       "id": "dev-021",
       "split": "dev",
-      "prompt": "Lập ma trận truy vết requirement ID tới ca kiểm thử cho luồng đặt lịch từ đặc tả đã chốt; chưa viết yêu cầu mới.",
+      "prompt": "Xuất testcase và RTM sang Excel, thêm sheet Sample Data; giữ nguyên requirement IDs.",
       "expected_skill": "ba-verify-and-demo",
-      "rationale": "Đầu ra là testcase/RTM hoặc dataset theo yêu cầu/schema đã có."
+      "rationale": "The output is QA traceability, tests or validated synthetic data against existing AC/schema; endpoint references do not turn it into a Dev contract."
     },
     {
       "id": "dev-022",
       "split": "dev",
-      "prompt": "Tôi cần seed data demo HomeCare đa dạng cho ba bảng khách, kỹ thuật viên, đơn bảo trì, đúng CHECK và thứ tự FK.",
+      "prompt": "Prepare QA tests for the approved API behavior, mapping each test to AC IDs, not a developer API contract.",
       "expected_skill": "ba-verify-and-demo",
-      "rationale": "Đầu ra là testcase/RTM hoặc dataset theo yêu cầu/schema đã có."
+      "rationale": "The output is QA traceability, tests or validated synthetic data against existing AC/schema; endpoint references do not turn it into a Dev contract."
     },
     {
       "id": "dev-023",
       "split": "dev",
-      "prompt": "Sinh bộ dữ liệu demo và ma trận testcase theo các AC hiện có; phân biệt testcase dự kiến với kết quả đã thực thi.",
+      "prompt": "Kiểm tra bộ dữ liệu demo đặt lịch có FK/CHECK hợp lệ; tách các fixture cố tình sai khỏi dữ liệu trình diễn.",
       "expected_skill": "ba-verify-and-demo",
-      "rationale": "Đầu ra là testcase/RTM hoặc dataset theo yêu cầu/schema đã có."
+      "rationale": "The output is QA traceability, tests or validated synthetic data against existing AC/schema; endpoint references do not turn it into a Dev contract."
     },
     {
       "id": "dev-024",
       "split": "dev",
-      "prompt": "Kiểm thử permission và chuỗi Unicode dài cho AC đã duyệt, cho tôi RTM có expected result và CSV mở đúng tiếng Việt.",
+      "prompt": "Build a three-sheet verification workbook with traceability, Test Cases and synthetic examples; leave execution status pending.",
       "expected_skill": "ba-verify-and-demo",
-      "rationale": "Đầu ra là testcase/RTM hoặc dataset theo yêu cầu/schema đã có."
+      "rationale": "The output is QA traceability, tests or validated synthetic data against existing AC/schema; endpoint references do not turn it into a Dev contract."
     },
     {
       "id": "dev-025",
       "split": "dev",
-      "prompt": "Đọc .ba-os và soạn báo cáo tuần HomeCare gồm đã xong, đang làm, blocker và kế hoạch tuần tới; mốc 2026-12-14.",
+      "prompt": "Tổng hợp backlog, kết quả test và STATUS thành báo cáo tuần, có cutoff bằng chứng, blocker và kế hoạch tuần tới.",
       "expected_skill": "ba-weekly-status",
-      "rationale": "Đầu ra là trạng thái điều hành hoặc cập nhật bộ nhớ/quyết định dự án."
+      "rationale": "The output is cross-source weekly/sprint progress or living status; meeting inputs and Word/PPTX delivery do not change this ownership."
     },
     {
       "id": "dev-026",
       "split": "dev",
-      "prompt": "Tóm tắt tiến độ điều hành dự án từ STATUS.md và ADR, có quyết định và thay đổi phạm vi, không cần lỗi từng ticket.",
+      "prompt": "Prepare an executive sprint update from multiple project sources, separating delivered work, work in progress and unresolved blockers.",
       "expected_skill": "ba-weekly-status",
-      "rationale": "Đầu ra là trạng thái điều hành hoặc cập nhật bộ nhớ/quyết định dự án."
+      "rationale": "The output is cross-source weekly/sprint progress or living status; meeting inputs and Word/PPTX delivery do not change this ownership."
     },
     {
       "id": "dev-027",
       "split": "dev",
-      "prompt": "Ghi quyết định đã được duyệt vào ADR tiếp theo trong .ba-os, rồi đọc lại để kiểm; nội dung là giữ cơ chế chọn khung giờ.",
+      "prompt": "Xuất báo cáo tuần đã soạn sang PPTX Weekly Deck cho buổi review tiến độ.",
       "expected_skill": "ba-weekly-status",
-      "rationale": "Đầu ra là trạng thái điều hành hoặc cập nhật bộ nhớ/quyết định dự án."
+      "rationale": "The output is cross-source weekly/sprint progress or living status; meeting inputs and Word/PPTX delivery do not change this ownership."
     },
     {
       "id": "dev-028",
       "split": "dev",
-      "prompt": "Cập nhật STATUS.md theo thông tin tiến độ tôi đã duyệt và cho báo cáo tuần ngắn, không tự thêm deadline hoặc owner.",
+      "prompt": "Đọc .ba-os rồi cập nhật STATUS.md bằng các bằng chứng tiến độ mới; giữ nguyên quyết định chưa thay đổi.",
       "expected_skill": "ba-weekly-status",
-      "rationale": "Đầu ra là trạng thái điều hành hoặc cập nhật bộ nhớ/quyết định dự án."
+      "rationale": "The output is cross-source weekly/sprint progress or living status; meeting inputs and Word/PPTX delivery do not change this ownership."
     },
     {
       "id": "dev-029",
       "split": "dev",
-      "prompt": "Đọc facts.md với ADR-001 rồi nhắc lại quyết định chọn khung giờ cho báo cáo tiến độ tuần này.",
+      "prompt": "Export this weekly project brief to Word, preserving unknown owners and dates.",
       "expected_skill": "ba-weekly-status",
-      "rationale": "Đầu ra là trạng thái điều hành hoặc cập nhật bộ nhớ/quyết định dự án."
+      "rationale": "The output is cross-source weekly/sprint progress or living status; meeting inputs and Word/PPTX delivery do not change this ownership."
     },
     {
       "id": "dev-030",
       "split": "dev",
-      "prompt": "Tổng hợp số lượng trạng thái backlog có coverage rõ ràng vào báo cáo quản lý tuần; cần blocker & owner, chưa rõ thì ghi chưa xác định.",
+      "prompt": "Gom tình hình cả sprint từ nhiều buổi họp và backlog thành status cho quản lý, không cần MOM từng buổi.",
       "expected_skill": "ba-weekly-status",
-      "rationale": "Đầu ra là trạng thái điều hành hoặc cập nhật bộ nhớ/quyết định dự án."
+      "rationale": "The output is cross-source weekly/sprint progress or living status; meeting inputs and Word/PPTX delivery do not change this ownership."
     },
     {
       "id": "dev-031",
       "split": "dev",
-      "prompt": "Chào bạn, hôm nay tôi chỉ muốn trò chuyện.",
-      "expected_skill": null,
-      "rationale": "Yêu cầu thông thường ngoài năm đầu ra BA; có thuật ngữ gần nhưng không giao workflow tương ứng."
+      "prompt": "Chưa chốt giải pháp nhắc lịch. Khảo sát bài toán, so sánh Option A/B/C và đề xuất hướng đi bằng ADR.",
+      "expected_skill": "ba-discovery-and-options",
+      "rationale": "No solution baseline has been accepted for this problem; the requested output compares candidate directions and proposes a decision."
     },
     {
       "id": "dev-032",
       "split": "dev",
-      "prompt": "Giải thích vòng lặp for trong Python bằng ví dụ số nguyên.",
-      "expected_skill": null,
-      "rationale": "Yêu cầu thông thường ngoài năm đầu ra BA; có thuật ngữ gần nhưng không giao workflow tương ứng."
+      "prompt": "No solution is approved yet. Compare email, SMS and in-app reminders using benefits, unknown costs, risks and evidence gaps.",
+      "expected_skill": "ba-discovery-and-options",
+      "rationale": "No solution baseline has been accepted for this problem; the requested output compares candidate directions and proposes a decision."
     },
     {
       "id": "dev-033",
       "split": "dev",
-      "prompt": "Viết bài thơ bốn câu về mưa trên mái nhà.",
-      "expected_skill": null,
-      "rationale": "Yêu cầu thông thường ngoài năm đầu ra BA; có thuật ngữ gần nhưng không giao workflow tương ứng."
+      "prompt": "Viết ADR đề xuất hướng đi cho bài toán phân bổ kỹ thuật viên khi hiện chưa có baseline giải pháp.",
+      "expected_skill": "ba-discovery-and-options",
+      "rationale": "No solution baseline has been accepted for this problem; the requested output compares candidate directions and proposes a decision."
     },
     {
       "id": "dev-034",
       "split": "dev",
-      "prompt": "Dịch câu “Have a pleasant afternoon” sang tiếng Việt.",
-      "expected_skill": null,
-      "rationale": "Yêu cầu thông thường ngoài năm đầu ra BA; có thuật ngữ gần nhưng không giao workflow tương ứng."
+      "prompt": "Xuất bảng so sánh phương án và khuyến nghị chọn giải pháp thành decision deck PPTX.",
+      "expected_skill": "ba-discovery-and-options",
+      "rationale": "No solution baseline has been accepted for this problem; the requested output compares candidate directions and proposes a decision."
     },
     {
       "id": "dev-035",
       "split": "dev",
-      "prompt": "Tính 17 nhân 23 và giải thích phép tính.",
-      "expected_skill": null,
-      "rationale": "Yêu cầu thông thường ngoài năm đầu ra BA; có thuật ngữ gần nhưng không giao workflow tương ứng."
+      "prompt": "Frame the ambiguous customer-notification problem and recommend an option; keep the decision proposed until agreement exists.",
+      "expected_skill": "ba-discovery-and-options",
+      "rationale": "No solution baseline has been accepted for this problem; the requested output compares candidate directions and proposes a decision."
     },
     {
       "id": "dev-036",
       "split": "dev",
-      "prompt": "Giải thích khái niệm SQLite foreign key cho người mới, không tạo dataset hay testcase.",
-      "expected_skill": null,
-      "rationale": "Yêu cầu thông thường ngoài năm đầu ra BA; có thuật ngữ gần nhưng không giao workflow tương ứng."
+      "prompt": "Trước khi viết user story, giúp chọn giữa đặt slot cố định và cho khách nhập giờ tự do, nêu trade-off và thông tin còn thiếu.",
+      "expected_skill": "ba-discovery-and-options",
+      "rationale": "No solution baseline has been accepted for this problem; the requested output compares candidate directions and proposes a decision."
     },
     {
       "id": "dev-037",
       "split": "dev",
-      "prompt": "Cho tôi biết từ backlog nghĩa là gì, chưa phân tích file nào.",
-      "expected_skill": null,
-      "rationale": "Yêu cầu thông thường ngoài năm đầu ra BA; có thuật ngữ gần nhưng không giao workflow tương ứng."
+      "prompt": "Từ meeting-notes.md viết MOM, quyết định đã thống nhất, action items và câu hỏi mở; thiếu owner/deadline ghi TBD.",
+      "expected_skill": "ba-meeting-to-action",
+      "rationale": "The requested output records one meeting through minutes, supported agreements and accountable follow-ups, including local recording or Word MOM export."
     },
     {
       "id": "dev-038",
       "split": "dev",
-      "prompt": "Tôi muốn đổi màu nền trang web bằng CSS, chỉ viết đoạn CSS.",
-      "expected_skill": null,
-      "rationale": "Yêu cầu thông thường ngoài năm đầu ra BA; có thuật ngữ gần nhưng không giao workflow tương ứng."
+      "prompt": "Turn this workshop transcript into minutes, agreed decisions and an action register with evidence references.",
+      "expected_skill": "ba-meeting-to-action",
+      "rationale": "The requested output records one meeting through minutes, supported agreements and accountable follow-ups, including local recording or Word MOM export."
     },
     {
       "id": "dev-039",
       "split": "dev",
-      "prompt": "Gợi ý cách đặt tên biến Python cho một danh sách khung giờ, không lập ticket hay đặc tả.",
-      "expected_skill": null,
-      "rationale": "Yêu cầu thông thường ngoài năm đầu ra BA; có thuật ngữ gần nhưng không giao workflow tương ứng."
+      "prompt": "Xuất biên bản họp MOM sang Word và giữ rõ hành động nào chưa có người nhận.",
+      "expected_skill": "ba-meeting-to-action",
+      "rationale": "The requested output records one meeting through minutes, supported agreements and accountable follow-ups, including local recording or Word MOM export."
     },
     {
       "id": "dev-040",
       "split": "dev",
-      "prompt": "Tóm tắt truyện ngắn giả tưởng về chiếc đồng hồ biết nói, không phải báo cáo dự án.",
+      "prompt": "Lọc quyết định từ note họp rồi lưu các facts đã thống nhất vào .ba-os, không ghi đề xuất chưa duyệt thành quyết định.",
+      "expected_skill": "ba-meeting-to-action",
+      "rationale": "The requested output records one meeting through minutes, supported agreements and accountable follow-ups, including local recording or Word MOM export."
+    },
+    {
+      "id": "dev-041",
+      "split": "dev",
+      "prompt": "Summarize one meeting into discussion, decisions, actions and unresolved questions; do not infer assignments from attendees.",
+      "expected_skill": "ba-meeting-to-action",
+      "rationale": "The requested output records one meeting through minutes, supported agreements and accountable follow-ups, including local recording or Word MOM export."
+    },
+    {
+      "id": "dev-042",
+      "split": "dev",
+      "prompt": "Ghi lại cuộc họp nghiệm thu dưới dạng MOM; phần chưa đồng thuận phải nằm ở Open Questions.",
+      "expected_skill": "ba-meeting-to-action",
+      "rationale": "The requested output records one meeting through minutes, supported agreements and accountable follow-ups, including local recording or Word MOM export."
+    },
+    {
+      "id": "dev-043",
+      "split": "dev",
+      "prompt": "CR đổi hủy lịch từ trước 24 giờ xuống 2 giờ so với spec hiện hành. Đánh giá tác động theo 8 chiều và đề xuất Go/No-Go/Split.",
+      "expected_skill": "ba-change-impact",
+      "rationale": "The requested change is measured against an existing baseline; the output is an impact assessment, even when comparing rollout options or exporting Office files."
+    },
+    {
+      "id": "dev-044",
+      "split": "dev",
+      "prompt": "Assess this requirement revision against baseline v2: affected flows, roles, UI, API, database, backlog, regression and migration.",
+      "expected_skill": "ba-change-impact",
+      "rationale": "The requested change is measured against an existing baseline; the output is an impact assessment, even when comparing rollout options or exporting Office files."
+    },
+    {
+      "id": "dev-045",
+      "split": "dev",
+      "prompt": "Xuất Change Impact Matrix của CR-07 sang Excel, có evidence và các điểm chưa đánh giá được.",
+      "expected_skill": "ba-change-impact",
+      "rationale": "The requested change is measured against an existing baseline; the output is an impact assessment, even when comparing rollout options or exporting Office files."
+    },
+    {
+      "id": "dev-046",
+      "split": "dev",
+      "prompt": "Đã có hệ thống chọn slot. Phân tích ảnh hưởng CR thêm express slot, không viết lại SRS từ đầu.",
+      "expected_skill": "ba-change-impact",
+      "rationale": "The requested change is measured against an existing baseline; the output is an impact assessment, even when comparing rollout options or exporting Office files."
+    },
+    {
+      "id": "dev-047",
+      "split": "dev",
+      "prompt": "Compare rollout options for this change against the accepted baseline and recommend whether to split the CR.",
+      "expected_skill": "ba-change-impact",
+      "rationale": "The requested change is measured against an existing baseline; the output is an impact assessment, even when comparing rollout options or exporting Office files."
+    },
+    {
+      "id": "dev-048",
+      "split": "dev",
+      "prompt": "Write a Word impact report for the proposed permission change in the existing system, with regression and migration concerns.",
+      "expected_skill": "ba-change-impact",
+      "rationale": "The requested change is measured against an existing baseline; the output is an impact assessment, even when comparing rollout options or exporting Office files."
+    },
+    {
+      "id": "dev-049",
+      "split": "dev",
+      "prompt": "Từ yêu cầu đã chốt, viết OpenAPI 3.1 JSON cho booking và chạy validate-openapi trước khi bàn giao Dev.",
+      "expected_skill": "ba-api-ui-blueprint",
+      "rationale": "The output is a Dev/UI contract, field mapping, interactive prototype or diagram validation/preview, rather than business AC or QA evidence."
+    },
+    {
+      "id": "dev-050",
+      "split": "dev",
+      "prompt": "Lập mapping UI API DB từ api.json, để UI/DB chưa có bằng chứng là TBD rồi xuất Excel.",
+      "expected_skill": "ba-api-ui-blueprint",
+      "rationale": "The output is a Dev/UI contract, field mapping, interactive prototype or diagram validation/preview, rather than business AC or QA evidence."
+    },
+    {
+      "id": "dev-051",
+      "split": "dev",
+      "prompt": "Vẽ wireframe HTML bấm thử cho màn đặt lịch bằng build-wireframe, dùng dữ liệu mẫu offline.",
+      "expected_skill": "ba-api-ui-blueprint",
+      "rationale": "The output is a Dev/UI contract, field mapping, interactive prototype or diagram validation/preview, rather than business AC or QA evidence."
+    },
+    {
+      "id": "dev-052",
+      "split": "dev",
+      "prompt": "Kiểm tra các sơ đồ Mermaid trong design.md rồi tạo Offline Diagram Preview có source an toàn.",
+      "expected_skill": "ba-api-ui-blueprint",
+      "rationale": "The output is a Dev/UI contract, field mapping, interactive prototype or diagram validation/preview, rather than business AC or QA evidence."
+    },
+    {
+      "id": "dev-053",
+      "split": "dev",
+      "prompt": "Prepare a developer handoff with an OpenAPI 3.0 JSON contract and a field mapping, not a QA RTM.",
+      "expected_skill": "ba-api-ui-blueprint",
+      "rationale": "The output is a Dev/UI contract, field mapping, interactive prototype or diagram validation/preview, rather than business AC or QA evidence."
+    },
+    {
+      "id": "dev-054",
+      "split": "dev",
+      "prompt": "The contract arrives in YAML. Convert it to JSON before spec validation and generate the API field map workbook.",
+      "expected_skill": "ba-api-ui-blueprint",
+      "rationale": "The output is a Dev/UI contract, field mapping, interactive prototype or diagram validation/preview, rather than business AC or QA evidence."
+    },
+    {
+      "id": "dev-055",
+      "split": "dev",
+      "prompt": "Chào bạn, hôm nay bạn thế nào?",
       "expected_skill": null,
-      "rationale": "Yêu cầu thông thường ngoài năm đầu ra BA; có thuật ngữ gần nhưng không giao workflow tương ứng."
+      "rationale": "The request asks for general assistance or format conversion without a core BA deliverable."
+    },
+    {
+      "id": "dev-056",
+      "split": "dev",
+      "prompt": "Dịch câu “The appointment is confirmed” sang tiếng Việt.",
+      "expected_skill": null,
+      "rationale": "The request asks for general assistance or format conversion without a core BA deliverable."
+    },
+    {
+      "id": "dev-057",
+      "split": "dev",
+      "prompt": "12 nhân 7 bằng bao nhiêu?",
+      "expected_skill": null,
+      "rationale": "The request asks for general assistance or format conversion without a core BA deliverable."
+    },
+    {
+      "id": "dev-058",
+      "split": "dev",
+      "prompt": "Giải thích khái niệm ADR bằng hai câu, chưa cần viết ADR cho dự án.",
+      "expected_skill": null,
+      "rationale": "The request asks for general assistance or format conversion without a core BA deliverable."
+    },
+    {
+      "id": "dev-059",
+      "split": "dev",
+      "prompt": "What is the difference between a user story and a use case? Answer briefly.",
+      "expected_skill": null,
+      "rationale": "The request asks for general assistance or format conversion without a core BA deliverable."
+    },
+    {
+      "id": "dev-060",
+      "split": "dev",
+      "prompt": "Đổi tên file báo cáo từ draft.md thành final.md.",
+      "expected_skill": null,
+      "rationale": "The request asks for general assistance or format conversion without a core BA deliverable."
+    },
+    {
+      "id": "dev-061",
+      "split": "dev",
+      "prompt": "Install an optional Python package in my environment.",
+      "expected_skill": null,
+      "rationale": "The request asks for general assistance or format conversion without a core BA deliverable."
+    },
+    {
+      "id": "dev-062",
+      "split": "dev",
+      "prompt": "Explain what an HTTP 409 response means; do not design an API.",
+      "expected_skill": null,
+      "rationale": "The request asks for general assistance or format conversion without a core BA deliverable."
+    },
+    {
+      "id": "dev-063",
+      "split": "dev",
+      "prompt": "Tell me how to open a PowerPoint file on Windows.",
+      "expected_skill": null,
+      "rationale": "The request asks for general assistance or format conversion without a core BA deliverable."
+    },
+    {
+      "id": "dev-064",
+      "split": "dev",
+      "prompt": "Viết một lời chúc sinh nhật cho đồng nghiệp.",
+      "expected_skill": null,
+      "rationale": "The request asks for general assistance or format conversion without a core BA deliverable."
+    },
+    {
+      "id": "dev-065",
+      "split": "dev",
+      "prompt": "Convert this standalone HTML article to cached Markdown, without making any BA artifact.",
+      "expected_skill": null,
+      "rationale": "The request asks for general assistance or format conversion without a core BA deliverable."
+    },
+    {
+      "id": "dev-066",
+      "split": "dev",
+      "prompt": "Đếm số ký tự trong chuỗi “đặt lịch”.",
+      "expected_skill": null,
+      "rationale": "The request asks for general assistance or format conversion without a core BA deliverable."
+    },
+    {
+      "id": "dev-067",
+      "split": "dev",
+      "prompt": "What does RTM stand for? I only need the expansion.",
+      "expected_skill": null,
+      "rationale": "The request asks for general assistance or format conversion without a core BA deliverable."
+    },
+    {
+      "id": "dev-068",
+      "split": "dev",
+      "prompt": "Đọc giúp tôi lệnh --help của office_docs.py, chưa cần xuất tài liệu.",
+      "expected_skill": null,
+      "rationale": "The request asks for general assistance or format conversion without a core BA deliverable."
+    },
+    {
+      "id": "dev-069",
+      "split": "dev",
+      "prompt": "Define change impact analysis in one sentence, without analyzing a project.",
+      "expected_skill": null,
+      "rationale": "The request asks for general assistance or format conversion without a core BA deliverable."
+    },
+    {
+      "id": "dev-070",
+      "split": "dev",
+      "prompt": "Đổi định dạng một bảng giá sản phẩm sang Excel, đây không phải backlog hay testcase.",
+      "expected_skill": null,
+      "rationale": "The request asks for general assistance or format conversion without a core BA deliverable."
+    },
+    {
+      "id": "dev-071",
+      "split": "dev",
+      "prompt": "Export this cooking recipe to Word without adding business analysis content.",
+      "expected_skill": null,
+      "rationale": "The request asks for general assistance or format conversion without a core BA deliverable."
+    },
+    {
+      "id": "dev-072",
+      "split": "dev",
+      "prompt": "How does a SHA-256 file cache work? Explain the idea without changing code.",
+      "expected_skill": null,
+      "rationale": "The request asks for general assistance or format conversion without a core BA deliverable."
     }
   ],
   "held_out": [
     {
       "id": "held_out-001",
       "split": "held_out",
-      "prompt": "Các bên mô tả đặt bảo trì quá mơ hồ. Giúp gom thành tài liệu yêu cầu, in/out scope và AC; đánh dấu SLA còn mở.",
+      "prompt": "Giải pháp đổi lịch đã được chọn; hãy viết BRD chi tiết cùng các ngoại lệ nghiệp vụ còn cần xác minh.",
       "expected_skill": "ba-requirement-spec",
-      "rationale": "Đầu ra là tài liệu yêu cầu hoặc polish đặc tả với Spec-Lock."
+      "rationale": "The output is a business specification, rule review or AC for a selected direction; it is not solution selection, CR impact or a technical contract."
     },
     {
       "id": "held_out-002",
       "split": "held_out",
-      "prompt": "Viết lại cho dễ đọc tài liệu REQ/AC đặt lịch đã có; tuyệt đối giữ token nghĩa vụ, toán tử, enum và giá trị của mỗi ID.",
+      "prompt": "Create the business specification for the agreed checkout behavior, assigning IDs to each rule and acceptance condition.",
       "expected_skill": "ba-requirement-spec",
-      "rationale": "Đầu ra là tài liệu yêu cầu hoặc polish đặc tả với Spec-Lock."
+      "rationale": "The output is a business specification, rule review or AC for a selected direction; it is not solution selection, CR impact or a technical contract."
     },
     {
       "id": "held_out-003",
       "split": "held_out",
-      "prompt": "Phân tích feature nhắc lịch bảo trì thành actors, quy tắc và user stories; hỏi rõ thời điểm nhắc thay vì đoán.",
+      "prompt": "Cần tài liệu Word chứa user stories của luồng khách chọn slot đã duyệt; số liệu chưa cung cấp thì để trống có nhãn.",
       "expected_skill": "ba-requirement-spec",
-      "rationale": "Đầu ra là tài liệu yêu cầu hoặc polish đặc tả với Spec-Lock."
+      "rationale": "The output is a business specification, rule review or AC for a selected direction; it is not solution selection, CR impact or a technical contract."
     },
     {
       "id": "held_out-004",
       "split": "held_out",
-      "prompt": "Khách báo trạng thái vẫn BOOKED sau khi điều phối gán người. Làm một phiếu bug nháp có actual/expected và tìm ticket trùng.",
-      "expected_skill": "ba-work-item-intake",
-      "rationale": "Đầu ra là đúng một nháp Work Item cần duyệt."
+      "prompt": "Đặc tả AC về quyền điều phối trên phương án đã chọn; đừng biến đầu ra thành bảng UI/API/DB.",
+      "expected_skill": "ba-requirement-spec",
+      "rationale": "The output is a business specification, rule review or AC for a selected direction; it is not solution selection, CR impact or a technical contract."
     },
     {
       "id": "held_out-005",
       "split": "held_out",
-      "prompt": "Từ ghi chú hỗ trợ lỗi hủy lịch, chuẩn hóa một work item để tôi duyệt; nhận định lỗi máy chủ chỉ là giả thuyết.",
-      "expected_skill": "ba-work-item-intake",
-      "rationale": "Đầu ra là đúng một nháp Work Item cần duyệt."
+      "prompt": "Review the selected feature requirements for null values, races and state transitions; document rule gaps, not executed test results.",
+      "expected_skill": "ba-requirement-spec",
+      "rationale": "The output is a business specification, rule review or AC for a selected direction; it is not solution selection, CR impact or a technical contract."
     },
     {
       "id": "held_out-006",
       "split": "held_out",
-      "prompt": "Một thay đổi nhỏ: thêm tooltip cho phí bảo trì. Soạn Preview cùng payload một ticket, chưa gửi đi.",
+      "prompt": "Chỉ soạn một issue từ ảnh lỗi xác nhận đặt lịch này, giữ cause chưa xác minh ở mục giả thuyết.",
       "expected_skill": "ba-work-item-intake",
-      "rationale": "Đầu ra là đúng một nháp Work Item cần duyệt."
+      "rationale": "The output is exactly one ticket/issue payload with observed evidence, even when its source is a meeting or its delivery format is Word."
     },
     {
       "id": "held_out-007",
       "split": "held_out",
-      "prompt": "Theo từng mã HomeCare, kiểm owner và AC của export đã tồn tại; ngày đánh giá cố định 2026-12-14 và nêu độ phủ.",
-      "expected_skill": "ba-backlog-audit",
-      "rationale": "Đầu ra là findings chất lượng hoặc coverage backlog theo ID."
+      "prompt": "A customer reports a reproducible cancellation failure. Draft its single bug payload and check likely duplicates.",
+      "expected_skill": "ba-work-item-intake",
+      "rationale": "The output is exactly one ticket/issue payload with observed evidence, even when its source is a meeting or its delivery format is Word."
     },
     {
       "id": "held_out-008",
       "split": "held_out",
-      "prompt": "File export không có updated_at; kiểm phần nào làm được và ghi không đánh giá được phần stale thay vì đoán ngày. Mốc 2026-12-14.",
-      "expected_skill": "ba-backlog-audit",
-      "rationale": "Đầu ra là findings chất lượng hoặc coverage backlog theo ID."
+      "prompt": "Tôi có MOM nhưng đầu ra cần đúng một feature ticket thêm bộ lọc trạng thái, không cần tóm tắt lại cuộc họp.",
+      "expected_skill": "ba-work-item-intake",
+      "rationale": "The output is exactly one ticket/issue payload with observed evidence, even when its source is a meeting or its delivery format is Word."
     },
     {
       "id": "held_out-009",
       "split": "held_out",
-      "prompt": "Tôi cần danh sách defect dữ liệu theo ID trong backlog chứ chưa cần tổng hợp quản lý; tìm item cũ hơn 30 ngày đến 2026-12-14.",
-      "expected_skill": "ba-backlog-audit",
-      "rationale": "Đầu ra là findings chất lượng hoặc coverage backlog theo ID."
+      "prompt": "Gói các quan sát từ support thành Work Item Preview; chưa biết severity và người xử lý.",
+      "expected_skill": "ba-work-item-intake",
+      "rationale": "The output is exactly one ticket/issue payload with observed evidence, even when its source is a meeting or its delivery format is Word."
     },
     {
       "id": "held_out-010",
       "split": "held_out",
-      "prompt": "Đặc tả đã ký duyệt rồi, hãy dựng RTM và testcase biên cho phí 0 VND, quyền điều phối và trường địa chỉ Unicode dài.",
-      "expected_skill": "ba-verify-and-demo",
-      "rationale": "Đầu ra là testcase/RTM hoặc dataset theo yêu cầu/schema đã có."
+      "prompt": "Take the existing incident draft and export a Word ticket handover, without submitting the record.",
+      "expected_skill": "ba-work-item-intake",
+      "rationale": "The output is exactly one ticket/issue payload with observed evidence, even when its source is a meeting or its delivery format is Word."
     },
     {
       "id": "held_out-011",
       "split": "held_out",
-      "prompt": "Dùng DDL HomeCare và rows.json để xuất bộ SQL/JSON/CSV-BOM cho buổi demo; xác minh foreign key bằng SQLite.",
-      "expected_skill": "ba-verify-and-demo",
-      "rationale": "Đầu ra là testcase/RTM hoặc dataset theo yêu cầu/schema đã có."
+      "prompt": "Với export backlog này và as-of 2026-12-01, tìm item thiếu AC theo từng mã và nêu giới hạn dữ liệu.",
+      "expected_skill": "ba-backlog-audit",
+      "rationale": "The output assesses per-item backlog hygiene and source coverage, including Excel audit reports; it is not executive weekly progress."
     },
     {
       "id": "held_out-012",
       "split": "held_out",
-      "prompt": "Chuẩn bị Desk Check: mỗi AC đã có cần test ID, dữ liệu, bước và kết quả kỳ vọng; chạy sinh fixture theo schema hiện tại.",
-      "expected_skill": "ba-verify-and-demo",
-      "rationale": "Đầu ra là testcase/RTM hoặc dataset theo yêu cầu/schema đã có."
+      "prompt": "Produce an Excel hygiene audit of backlog ownership and aging using the complete export, not a sprint status deck.",
+      "expected_skill": "ba-backlog-audit",
+      "rationale": "The output assesses per-item backlog hygiene and source coverage, including Excel audit reports; it is not executive weekly progress."
     },
     {
       "id": "held_out-013",
       "split": "held_out",
-      "prompt": "Từ bộ nhớ dự án, viết cập nhật ngắn cho quản lý về kết quả tuần, rào cản, owner chưa rõ và quyết định đang hiệu lực.",
-      "expected_skill": "ba-weekly-status",
-      "rationale": "Đầu ra là trạng thái điều hành hoặc cập nhật bộ nhớ/quyết định dự án."
+      "prompt": "Sheet Sprint trong backlog.xlsx thiếu cả cột owner; hãy báo phần nào không đánh giá được.",
+      "expected_skill": "ba-backlog-audit",
+      "rationale": "The output assesses per-item backlog hygiene and source coverage, including Excel audit reports; it is not executive weekly progress."
     },
     {
       "id": "held_out-014",
       "split": "held_out",
-      "prompt": "Tôi đã duyệt nội dung quyết định giữ khung giờ cố định; lưu vào .ba-os bằng local-memory rồi xác minh nội dung.",
-      "expected_skill": "ba-weekly-status",
-      "rationale": "Đầu ra là trạng thái điều hành hoặc cập nhật bộ nhớ/quyết định dự án."
+      "prompt": "Inspect exported work items for stale in-progress rows at the supplied cutoff and keep invalid dates unassessable.",
+      "expected_skill": "ba-backlog-audit",
+      "rationale": "The output assesses per-item backlog hygiene and source coverage, including Excel audit reports; it is not executive weekly progress."
     },
     {
       "id": "held_out-015",
       "split": "held_out",
-      "prompt": "Dựa trên STATUS và facts cùng các ADR, cập nhật bản tiến độ tuần theo mốc giả lập 2026-12-14; nhắc thay đổi phạm vi.",
-      "expected_skill": "ba-weekly-status",
-      "rationale": "Đầu ra là trạng thái điều hành hoặc cập nhật bộ nhớ/quyết định dự án."
+      "prompt": "Có 200 dòng preview nhưng export gốc 900 dòng. Dùng dữ liệu đầy đủ để audit owner, không kết luận từ preview.",
+      "expected_skill": "ba-backlog-audit",
+      "rationale": "The output assesses per-item backlog hygiene and source coverage, including Excel audit reports; it is not executive weekly progress."
     },
     {
       "id": "held_out-016",
       "split": "held_out",
-      "prompt": "Sắp xếp các số 9, 1, 7 theo thứ tự tăng dần.",
-      "expected_skill": null,
-      "rationale": "Yêu cầu thông thường ngoài năm đầu ra BA; có thuật ngữ gần nhưng không giao workflow tương ứng."
+      "prompt": "Các AC đã ký duyệt nằm trong file đính kèm; lập bảng test có precondition, steps, expected và liên kết REQ.",
+      "expected_skill": "ba-verify-and-demo",
+      "rationale": "The output is QA traceability, tests or validated synthetic data against existing AC/schema; endpoint references do not turn it into a Dev contract."
     },
     {
       "id": "held_out-017",
       "split": "held_out",
-      "prompt": "Giải thích UTF-8 BOM là gì trong ba câu, chưa xuất file.",
-      "expected_skill": null,
-      "rationale": "Yêu cầu thông thường ngoài năm đầu ra BA; có thuật ngữ gần nhưng không giao workflow tương ứng."
+      "prompt": "Export the approved QA traceability matrix to a workbook with separate test procedures and sample records.",
+      "expected_skill": "ba-verify-and-demo",
+      "rationale": "The output is QA traceability, tests or validated synthetic data against existing AC/schema; endpoint references do not turn it into a Dev contract."
     },
     {
       "id": "held_out-018",
       "split": "held_out",
-      "prompt": "Viết lời chúc sinh nhật ngắn cho một người bạn.",
-      "expected_skill": null,
-      "rationale": "Yêu cầu thông thường ngoài năm đầu ra BA; có thuật ngữ gần nhưng không giao workflow tương ứng."
+      "prompt": "Dùng DDL được cung cấp sinh bộ dữ liệu chạy demo tiếng Việt, kiểm FK bằng SQLite trước khi giao.",
+      "expected_skill": "ba-verify-and-demo",
+      "rationale": "The output is QA traceability, tests or validated synthetic data against existing AC/schema; endpoint references do not turn it into a Dev contract."
     },
     {
       "id": "held_out-019",
       "split": "held_out",
-      "prompt": "Sửa lỗi thụt lề trong đoạn code Python tôi dán, chỉ trả code.",
-      "expected_skill": null,
-      "rationale": "Yêu cầu thông thường ngoài năm đầu ra BA; có thuật ngữ gần nhưng không giao workflow tương ứng."
+      "prompt": "Tôi cần các ca kiểm thử endpoint theo AC và traceability cho QA; contract Dev đã xong rồi.",
+      "expected_skill": "ba-verify-and-demo",
+      "rationale": "The output is QA traceability, tests or validated synthetic data against existing AC/schema; endpoint references do not turn it into a Dev contract."
     },
     {
       "id": "held_out-020",
       "split": "held_out",
-      "prompt": "Từ SLA trong từ điển kỹ thuật nghĩa là gì? Chỉ giải nghĩa thuật ngữ, chưa phân tích yêu cầu.",
+      "prompt": "Prepare a desk-check dataset and test matrix for the signed-off slot rules; mark tests unexecuted until evidence is available.",
+      "expected_skill": "ba-verify-and-demo",
+      "rationale": "The output is QA traceability, tests or validated synthetic data against existing AC/schema; endpoint references do not turn it into a Dev contract."
+    },
+    {
+      "id": "held_out-021",
+      "split": "held_out",
+      "prompt": "Đây là ba nguồn: backlog, báo cáo kiểm thử và ghi chép triển khai. Viết bản tin tiến độ tuần cho quản lý.",
+      "expected_skill": "ba-weekly-status",
+      "rationale": "The output is cross-source weekly/sprint progress or living status; meeting inputs and Word/PPTX delivery do not change this ownership."
+    },
+    {
+      "id": "held_out-022",
+      "split": "held_out",
+      "prompt": "Assemble a weekly PowerPoint delivery update with evidence-backed KPIs and missing-data caveats.",
+      "expected_skill": "ba-weekly-status",
+      "rationale": "The output is cross-source weekly/sprint progress or living status; meeting inputs and Word/PPTX delivery do not change this ownership."
+    },
+    {
+      "id": "held_out-023",
+      "split": "held_out",
+      "prompt": "Ghi các thay đổi tiến độ đã xác minh vào sổ STATUS, dẫn quyết định hiện có và giữ cutoff rõ ràng.",
+      "expected_skill": "ba-weekly-status",
+      "rationale": "The output is cross-source weekly/sprint progress or living status; meeting inputs and Word/PPTX delivery do not change this ownership."
+    },
+    {
+      "id": "held_out-024",
+      "split": "held_out",
+      "prompt": "Build a Word sprint brief from the completed-work register and blockers across the team.",
+      "expected_skill": "ba-weekly-status",
+      "rationale": "The output is cross-source weekly/sprint progress or living status; meeting inputs and Word/PPTX delivery do not change this ownership."
+    },
+    {
+      "id": "held_out-025",
+      "split": "held_out",
+      "prompt": "Có transcript review hôm thứ Hai nhưng đầu ra là tổng hợp cả tuần từ transcript lẫn backlog, không phải minutes.",
+      "expected_skill": "ba-weekly-status",
+      "rationale": "The output is cross-source weekly/sprint progress or living status; meeting inputs and Word/PPTX delivery do not change this ownership."
+    },
+    {
+      "id": "held_out-026",
+      "split": "held_out",
+      "prompt": "Bài toán chưa chọn cách phân tuyến. Đặt tiêu chí so sánh ba giải pháp và đề xuất một hướng, chưa phê duyệt.",
+      "expected_skill": "ba-discovery-and-options",
+      "rationale": "No solution baseline has been accepted for this problem; the requested output compares candidate directions and proposes a decision."
+    },
+    {
+      "id": "held_out-027",
+      "split": "held_out",
+      "prompt": "Write a proposed architecture decision record comparing candidate reminder approaches before any baseline has been adopted.",
+      "expected_skill": "ba-discovery-and-options",
+      "rationale": "No solution baseline has been accepted for this problem; the requested output compares candidate directions and proposes a decision."
+    },
+    {
+      "id": "held_out-028",
+      "split": "held_out",
+      "prompt": "Tôi muốn file Word trình bày phương án A/B/C và lý do khuyến nghị, chưa cần AC chi tiết.",
+      "expected_skill": "ba-discovery-and-options",
+      "rationale": "No solution baseline has been accepted for this problem; the requested output compares candidate directions and proposes a decision."
+    },
+    {
+      "id": "held_out-029",
+      "split": "held_out",
+      "prompt": "Khảo sát vì sao khách bỏ dở đặt lịch rồi đưa các lựa chọn giải quyết cùng rủi ro và khoảng trống bằng chứng.",
+      "expected_skill": "ba-discovery-and-options",
+      "rationale": "No solution baseline has been accepted for this problem; the requested output compares candidate directions and proposes a decision."
+    },
+    {
+      "id": "held_out-030",
+      "split": "held_out",
+      "prompt": "There is no accepted design to change. Frame the problem and prepare a decision presentation with unknown estimates labeled.",
+      "expected_skill": "ba-discovery-and-options",
+      "rationale": "No solution baseline has been accepted for this problem; the requested output compares candidate directions and proposes a decision."
+    },
+    {
+      "id": "held_out-031",
+      "split": "held_out",
+      "prompt": "Chuyển bản ghi buổi trao đổi sáng nay thành biên bản, các điểm đã chốt và việc cần làm; hạn chưa nói ghi TBD.",
+      "expected_skill": "ba-meeting-to-action",
+      "rationale": "The requested output records one meeting through minutes, supported agreements and accountable follow-ups, including local recording or Word MOM export."
+    },
+    {
+      "id": "held_out-032",
+      "split": "held_out",
+      "prompt": "Extract confirmed agreements and follow-ups from this call, retaining unresolved proposals as questions in the minutes.",
+      "expected_skill": "ba-meeting-to-action",
+      "rationale": "The requested output records one meeting through minutes, supported agreements and accountable follow-ups, including local recording or Word MOM export."
+    },
+    {
+      "id": "held_out-033",
+      "split": "held_out",
+      "prompt": "Cần file .docx MOM của cuộc họp chốt quyền truy cập, kèm evidence cho từng quyết định.",
+      "expected_skill": "ba-meeting-to-action",
+      "rationale": "The requested output records one meeting through minutes, supported agreements and accountable follow-ups, including local recording or Word MOM export."
+    },
+    {
+      "id": "held_out-034",
+      "split": "held_out",
+      "prompt": "Lưu những facts đã thống nhất trong transcript vào facts.md và ghi lại nội dung đồng thuận, giữ ghi chú cũ.",
+      "expected_skill": "ba-meeting-to-action",
+      "rationale": "The requested output records one meeting through minutes, supported agreements and accountable follow-ups, including local recording or Word MOM export."
+    },
+    {
+      "id": "held_out-035",
+      "split": "held_out",
+      "prompt": "Prepare minutes for one design review, with action owners only where the speaker explicitly accepted responsibility.",
+      "expected_skill": "ba-meeting-to-action",
+      "rationale": "The requested output records one meeting through minutes, supported agreements and accountable follow-ups, including local recording or Word MOM export."
+    },
+    {
+      "id": "held_out-036",
+      "split": "held_out",
+      "prompt": "Hệ thống đang theo ADR-001; CR muốn khách tự nhập giờ. Rà ảnh hưởng lên luồng, phân quyền, API, dữ liệu và rollout.",
+      "expected_skill": "ba-change-impact",
+      "rationale": "The requested change is measured against an existing baseline; the output is an impact assessment, even when comparing rollout options or exporting Office files."
+    },
+    {
+      "id": "held_out-037",
+      "split": "held_out",
+      "prompt": "Evaluate the delta from the signed requirements to this CR and produce a Go/No-Go/Split impact recommendation.",
+      "expected_skill": "ba-change-impact",
+      "rationale": "The requested change is measured against an existing baseline; the output is an impact assessment, even when comparing rollout options or exporting Office files."
+    },
+    {
+      "id": "held_out-038",
+      "split": "held_out",
+      "prompt": "Cần bản Word đánh giá ảnh hưởng thay đổi field bắt buộc trên baseline đã ban hành, không phải khảo sát giải pháp mới.",
+      "expected_skill": "ba-change-impact",
+      "rationale": "The requested change is measured against an existing baseline; the output is an impact assessment, even when comparing rollout options or exporting Office files."
+    },
+    {
+      "id": "held_out-039",
+      "split": "held_out",
+      "prompt": "Create an Excel change impact register for an existing booking system, including regression dependencies and migration questions.",
+      "expected_skill": "ba-change-impact",
+      "rationale": "The requested change is measured against an existing baseline; the output is an impact assessment, even when comparing rollout options or exporting Office files."
+    },
+    {
+      "id": "held_out-040",
+      "split": "held_out",
+      "prompt": "So sánh cách triển khai từng phần cho CR trên spec hiện tại, giữ tác động tương thích ngược và bằng chứng làm trung tâm.",
+      "expected_skill": "ba-change-impact",
+      "rationale": "The requested change is measured against an existing baseline; the output is an impact assessment, even when comparing rollout options or exporting Office files."
+    },
+    {
+      "id": "held_out-041",
+      "split": "held_out",
+      "prompt": "Bàn giao Dev cần JSON OpenAPI 3.0 cho các endpoint đã xác định và receipt kiểm tra cấu trúc.",
+      "expected_skill": "ba-api-ui-blueprint",
+      "rationale": "The output is a Dev/UI contract, field mapping, interactive prototype or diagram validation/preview, rather than business AC or QA evidence."
+    },
+    {
+      "id": "held_out-042",
+      "split": "held_out",
+      "prompt": "Generate a field-map Excel handoff from the validated API description; unknown screen/database assignments must stay TBD.",
+      "expected_skill": "ba-api-ui-blueprint",
+      "rationale": "The output is a Dev/UI contract, field mapping, interactive prototype or diagram validation/preview, rather than business AC or QA evidence."
+    },
+    {
+      "id": "held_out-043",
+      "split": "held_out",
+      "prompt": "Cho form đặt lịch có thể click, kiểm required và mở modal trong một HTML prototype offline.",
+      "expected_skill": "ba-api-ui-blueprint",
+      "rationale": "The output is a Dev/UI contract, field mapping, interactive prototype or diagram validation/preview, rather than business AC or QA evidence."
+    },
+    {
+      "id": "held_out-044",
+      "split": "held_out",
+      "prompt": "Lint Mermaid trong hồ sơ thiết kế và tạo trang preview offline, nói rõ diagram nào chỉ có source.",
+      "expected_skill": "ba-api-ui-blueprint",
+      "rationale": "The output is a Dev/UI contract, field mapping, interactive prototype or diagram validation/preview, rather than business AC or QA evidence."
+    },
+    {
+      "id": "held_out-045",
+      "split": "held_out",
+      "prompt": "Use the agreed business rules to prepare UI/API/DB mapping and developer contract artifacts, leaving QA test coverage to a separate deliverable.",
+      "expected_skill": "ba-api-ui-blueprint",
+      "rationale": "The output is a Dev/UI contract, field mapping, interactive prototype or diagram validation/preview, rather than business AC or QA evidence."
+    },
+    {
+      "id": "held_out-046",
+      "split": "held_out",
+      "prompt": "Good morning, just saying hello.",
       "expected_skill": null,
-      "rationale": "Yêu cầu thông thường ngoài năm đầu ra BA; có thuật ngữ gần nhưng không giao workflow tương ứng."
+      "rationale": "The request asks for general assistance or format conversion without a core BA deliverable."
+    },
+    {
+      "id": "held_out-047",
+      "split": "held_out",
+      "prompt": "Viết lại email xin nghỉ phép ngắn gọn hơn.",
+      "expected_skill": null,
+      "rationale": "The request asks for general assistance or format conversion without a core BA deliverable."
+    },
+    {
+      "id": "held_out-048",
+      "split": "held_out",
+      "prompt": "Convert 120 minutes to hours.",
+      "expected_skill": null,
+      "rationale": "The request asks for general assistance or format conversion without a core BA deliverable."
+    },
+    {
+      "id": "held_out-049",
+      "split": "held_out",
+      "prompt": "OpenAPI là gì? Cho tôi định nghĩa ngắn, chưa tạo contract.",
+      "expected_skill": null,
+      "rationale": "The request asks for general assistance or format conversion without a core BA deliverable."
+    },
+    {
+      "id": "held_out-050",
+      "split": "held_out",
+      "prompt": "List three common file extensions for office documents.",
+      "expected_skill": null,
+      "rationale": "The request asks for general assistance or format conversion without a core BA deliverable."
+    },
+    {
+      "id": "held_out-051",
+      "split": "held_out",
+      "prompt": "Hướng dẫn thêm số trang trong Word, không xuất MOM hay đặc tả.",
+      "expected_skill": null,
+      "rationale": "The request asks for general assistance or format conversion without a core BA deliverable."
+    },
+    {
+      "id": "held_out-052",
+      "split": "held_out",
+      "prompt": "Find the typo in “appointmet”.",
+      "expected_skill": null,
+      "rationale": "The request asks for general assistance or format conversion without a core BA deliverable."
+    },
+    {
+      "id": "held_out-053",
+      "split": "held_out",
+      "prompt": "Giải thích từ idempotency cho người mới học.",
+      "expected_skill": null,
+      "rationale": "The request asks for general assistance or format conversion without a core BA deliverable."
+    },
+    {
+      "id": "held_out-054",
+      "split": "held_out",
+      "prompt": "Only convert these lecture slides into Markdown for reading.",
+      "expected_skill": null,
+      "rationale": "The request asks for general assistance or format conversion without a core BA deliverable."
+    },
+    {
+      "id": "held_out-055",
+      "split": "held_out",
+      "prompt": "Do not draft minutes; explain what the abbreviation MOM means.",
+      "expected_skill": null,
+      "rationale": "The request asks for general assistance or format conversion without a core BA deliverable."
+    },
+    {
+      "id": "held_out-056",
+      "split": "held_out",
+      "prompt": "Tính tổng 100, 250 và 75.",
+      "expected_skill": null,
+      "rationale": "The request asks for general assistance or format conversion without a core BA deliverable."
+    },
+    {
+      "id": "held_out-057",
+      "split": "held_out",
+      "prompt": "Export a holiday photo caption collection to PPTX.",
+      "expected_skill": null,
+      "rationale": "The request asks for general assistance or format conversion without a core BA deliverable."
+    },
+    {
+      "id": "held_out-058",
+      "split": "held_out",
+      "prompt": "How can I check whether Python 3.11 is installed?",
+      "expected_skill": null,
+      "rationale": "The request asks for general assistance or format conversion without a core BA deliverable."
+    },
+    {
+      "id": "held_out-059",
+      "split": "held_out",
+      "prompt": "Sắp xếp danh sách tên trái cây này theo alphabet.",
+      "expected_skill": null,
+      "rationale": "The request asks for general assistance or format conversion without a core BA deliverable."
+    },
+    {
+      "id": "held_out-060",
+      "split": "held_out",
+      "prompt": "Explain the MIT license in plain language, without project planning.",
+      "expected_skill": null,
+      "rationale": "The request asks for general assistance or format conversion without a core BA deliverable."
     }
   ]
 }

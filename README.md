@@ -1,66 +1,94 @@
 [English](README.en.md) | **Tiếng Việt**
 
-# ba-ai-os (v1.0, MIT)
+# ba-ai-os (MIT)
 
-`ba-ai-os` là bộ khung nguồn mở cho **Claude Code** (Windows 10/11 và Linux), gồm **5 skill BA cốt lõi**, bộ quy tắc **BA Safety Floor** và **3 công cụ kiểm tra cục bộ** viết riêng cho IT BA, PO và PM.
+`ba-ai-os` cung cấp 9 skill BA cho Claude Code, quy tắc BA Safety Floor và 5 pack
+công cụ cục bộ. IT BA, PO và PM có thể soạn đặc tả, rà backlog, chuẩn bị kiểm thử
+và bàn giao Dev từ cùng một bộ nguồn mở.
 
-Khi dùng AI làm tài liệu hay rà soát backlog, có 4 lỗi hay xảy ra nhất: AI tự bịa SLA khi đề bài còn hở, báo backlog "sạch" trên file thiếu cột hoặc bị cắt trang, tự đổi "phải" thành "nên" lúc chỉnh văn, và sinh dữ liệu mẫu lặp đi lặp lại bị gãy khóa ngoại. Toàn bộ lõi v1.0 chỉ dùng **Python 3.11+ standard library** (không kèm third-party skills, không cần Node.js, Rust, Docker hay quyền Admin).
+Runtime mặc định chỉ dùng Python 3.11+ standard library trên Windows 10/11 và
+Linux. Không cần pip, Node, Rust, Chromium hoặc quyền Admin để chạy các CLI cốt lõi.
 
----
+### Chọn skill theo đầu ra
 
-### 1. Trong bộ này có gì?
+| Skill | Đầu ra thuộc phạm vi |
+| --- | --- |
+| `ba-requirement-spec` | SRS/BRD, User Stories, AC, ma trận edge case 12 chiều; xuất đặc tả Word. |
+| `ba-work-item-intake` | Một ticket bug/feature, evidence, tìm trùng và payload chờ duyệt. |
+| `ba-backlog-audit` | Lỗi theo ID, thiếu owner/AC, stale và coverage; xuất audit Excel. |
+| `ba-verify-and-demo` | Test Cases, RTM, dữ liệu demo có kiểm FK; xuất Excel nhiều sheet. |
+| `ba-weekly-status` | Tổng hợp tiến độ tuần/sprint, STATUS, Word brief hoặc Weekly Deck PPTX. |
+| `ba-discovery-and-options` | Bài toán chưa chốt giải pháp, so sánh A/B/C, khuyến nghị và ADR Proposed. |
+| `ba-meeting-to-action` | MOM, quyết định đã thống nhất, action items và câu hỏi mở; xuất MOM Word. |
+| `ba-change-impact` | CR so với baseline, tác động 8 chiều và khuyến nghị Go/No-Go/Split. |
+| `ba-api-ui-blueprint` | OpenAPI JSON, mapping UI/API/DB, wireframe HTML và preview sơ đồ offline. |
 
-#### A. Quy tắc nền (`BA Safety Floor`)
-- **Không bịa thông tin:** Thiếu owner, deadline, SLA, độ ưu tiên hay nguyên nhân gốc thì ghi rõ `Open Questions`, không tự điền.
-- **Tách Đọc/Lập kế hoạch khỏi Ghi:** Luôn chờ người duyệt trước khi thay đổi trạng thái hệ thống bên ngoài.
-- **Kiểm tra lại đầu ra thực tế** trên file/hệ thống và tách riêng **Sự thật, Giả định, Đề xuất**.
-- **Khóa yêu cầu (`Spec-Lock`):** Lúc biên tập câu chữ, giữ nguyên `MUST`, `SHALL`, `phải`, `không được`, con số, toán tử, ID, enum và tên field.
+Định dạng xuất không đổi skill sở hữu nội dung: “xuất RTM Excel” vẫn là
+`ba-verify-and-demo`; “xuất audit Excel” vẫn là `ba-backlog-audit`. Các skill giữ
+thông tin thiếu ở trạng thái TBD và yêu cầu duyệt phạm vi trước khi ghi hệ thống ngoài.
 
-#### B. 5 Skill BA cốt lõi (`core/skills/`, tự viết mới 100% MIT)
+### Công cụ cục bộ
 
-| Skill | Dùng khi nào? | Đầu ra chính |
-|---|---|---|
-| **`ba-requirement-spec`** | Cần chuyển yêu cầu thô, còn mơ hồ thành đặc tả rõ ràng | Phạm vi In/Out, Actors, Business Rules, User Stories + AC đo được, Mermaid text, Open Questions; hỗ trợ chỉnh văn giữ Spec-Lock |
-| **`ba-work-item-intake`** | Cần chuyển báo lỗi hoặc ghi chú hỗ trợ thành 1 ticket gọn | Nháp Work Item (`observations-first`), check trùng backlog, payload chờ duyệt |
-| **`ba-backlog-audit`** | Cần rà backlog tìm thiếu owner, thiếu AC hoặc treo lâu | Danh sách lỗi theo từng ID và độ phủ dữ liệu (chỉ báo cáo; thiếu cột trả **Không đánh giá được**) |
-| **`ba-verify-and-demo`** | Cần bảng Testcase/RTM và dữ liệu sạch cho Desk Check/Demo | Bảng Testcase/RTM kèm `.sql`, `.csv` *(UTF-8 BOM mở chuẩn trên Excel Windows)* và `.json` đã kiểm khóa ngoại |
-| **`ba-weekly-status`** | Cần viết báo cáo tiến độ tuần và giữ sổ dự án | Báo cáo tuần ngắn gọn kèm cập nhật `STATUS.md`, `facts.md`, `decisions/ADR-NNN.md` |
+| Pack | Việc thực hiện |
+| --- | --- |
+| `local-memory` | Lưu STATUS, facts và ADR trong `./.ba-os/`, chặn path traversal. |
+| `csv-json-tracker` | Đọc/tìm/audit CSV và JSON, báo coverage và trường không đánh giá được. |
+| `test-data-factory` | Sinh SQL, CSV UTF-8 BOM và JSON; kiểm CHECK/FK bằng SQLite. |
+| `office-docs` | Đọc, ghi, verify DOCX/XLSX/PPTX và chuyển tài liệu sang Markdown có cache. |
+| `spec-validators` | Kiểm OpenAPI JSON, trích field map, lint Mermaid và dựng prototype offline. |
 
-#### C. 3 Công cụ cục bộ (`packs/tools/`, thuần Python stdlib)
+### Cài và kiểm tra
 
-| Công cụ | Việc nó làm | Đầu ra |
-|---|---|---|
-| **`local-memory`** | Lưu sổ dự án bên trong `./.ba-os/` (chặn ghi ra ngoài thư mục dự án) | `STATUS.md`, `facts.md`, `decisions/ADR-NNN.md` |
-| **`test-data-factory`** | Sinh dữ liệu `vi_VN` thực tế không cần mạng/`pip`, kiểm tra khóa ngoại bằng SQLite `PRAGMA foreign_keys = ON` | `.sql`, `.csv` (UTF-8 BOM), `.json` |
-| **`csv-json-tracker`** | Đọc, tìm và kiểm toán file backlog `.csv`/`.json` theo Semantic Contract v1 (`--require`, `--as-of YYYY-MM-DD`) | Envelope chuẩn `status` / `audit_ready` / `unassessable_fields` |
-
-#### D. Bộ mẫu thử ngay (chưa cần API token)
-- **Walkthrough 10 phút ([sample-project/README.md](sample-project/README.md)):** Dự án giả lập *HomeCare Booking* có sẵn yêu cầu thô, bug report, backlog có bẫy thiếu cột/owner và `schema.sql`.
-- **10 cạm bẫy AI của IT BA ([docs/ba-ai-pitfalls.md](docs/ba-ai-pitfalls.md)):** 10 tình huống lỗi giả lập cùng miền và lớp chặn tương ứng.
-
----
-
-### 2. Cài đặt nhanh
-
-Chạy tại gốc repository (trên Linux dùng `python3`; trên Windows dùng `py -3` nếu `python3` mở Microsoft Store):
+Chạy tại gốc repository. Trên Linux dùng `python3`; Windows có thể dùng `py -3`.
 
 ```sh
-python check_env.py
-python setup.py init --defaults
-python setup.py sync --dry-run
-python setup.py sync
-python setup.py doctor
+python3 -B check_env.py
+python3 -B setup.py init --defaults
+python3 -B setup.py sync --dry-run
+python3 -B setup.py sync
+python3 -B setup.py doctor
 ```
 
-- `init` tạo `local/profile.toml` và giữ nguyên `sample-project/`. Dùng `--repo DIR` hoặc `--home DIR` (`BA_AI_OS_HOME`) nếu muốn cài vào HOME riêng.
-- `sync` chép tools vào `.claude/ba-ai-os/` và 5 skill vào `.claude/skills/`, chỉ gộp key `ba_ai_os_managed` trong `.claude/settings.json` và giữ nguyên mọi skill hay cấu hình riêng. File đã sửa tay được bảo vệ (bỏ qua cả skill trừ khi có `--force`; không ghi đè skill trùng tên chưa quản lý). `sync --rollback` khôi phục lại snapshot trước đó.
-- `doctor` kiểm tra Canary theo manifest và bỏ qua skill riêng của người dùng. Chi tiết xem thêm tại [core/README.md](core/README.md).
+`init` tạo `local/profile.toml`, giữ nguyên dữ liệu mẫu đã có. Với profile cũ,
+`python3 -B setup.py init --upgrade-profile` bổ sung các pack mặc định còn thiếu.
+`sync` chép tools vào `~/.claude/ba-ai-os/` và 9 skill vào `~/.claude/skills/`;
+file sửa tay và skill riêng được bảo vệ. `sync --rollback` khôi phục snapshot trước đó.
 
----
+Doctor kiểm file được quản lý, pack đã bật và khả năng cung cấp công cụ cho skill.
+Nếu chủ động tắt `office-docs` hoặc `spec-validators`, skill dùng Markdown và ghi rõ
+phần export/validation chưa thực hiện. Xem [cơ chế sync](core/README.md).
 
-### 3. Quyền riêng tư & Tài liệu bảo trì
+### Chuyển trước khi đọc
 
-- **Cài đặt local không cần tracker, Node, pip hay quyền Admin.** Python >= 3.11 và Claude Code cần cài sẵn qua kênh IT; `check_env.py` chỉ đọc và in mẫu ticket IT nếu máy còn thiếu.
-- **Claude Code gửi prompt lên cloud Anthropic.** Cài local không đổi luồng dữ liệu này, nên chỉ đưa thông tin được phép chia sẻ vào khung chat.
-- **Không sửa `~/.claude/CLAUDE.md` cá nhân:** Để bật `Safety Floor` cho một dự án, import `@~/.claude/ba-ai-os/safety-floor.md` trong `CLAUDE.md` của dự án đó (xem `sample-project/CLAUDE.md`).
-- **Dành cho người bảo trì:** Xem cơ chế sync/rollback, bộ test, eval và cổng clean-room tại [docs/maintenance/README.md](docs/maintenance/README.md). Mã nguồn phát hành theo [MIT License](LICENSE).
+```sh
+python3 -B packs/tools/office-docs/office_docs.py to-md input.docx
+python3 -B packs/tools/office-docs/office_docs.py to-md backlog.xlsx --stdlib-only --max-rows 200
+```
+
+Lệnh trả JSON chứa đường dẫn `.ba-os/converted/<stem>-<sha8>.md`. Đọc file đó để
+giảm token; cùng SHA-256 và tùy chọn sẽ dùng cache. Stdlib hỗ trợ DOCX, XLSX, PPTX,
+HTML, CSV, TSV và JSON; bảng lớn có preview giới hạn, audit cần dữ liệu đầy đủ.
+
+[Microsoft MarkItDown](https://github.com/microsoft/markitdown) là converter MIT
+tùy chọn, được tự phát hiện khi cài riêng. Cài không cần Admin bằng lệnh sau:
+
+```sh
+pip install --user "markitdown[pdf,docx,xlsx,pptx]"
+```
+
+Nếu MarkItDown thiếu hoặc lỗi, định dạng native dùng fallback stdlib. PDF có thể
+thử `pdftotext` nếu sẵn có; các định dạng mở rộng cần converter tương ứng. Hook
+Read là opt-in, cách bật và ngoại lệ raw source có trong [hướng dẫn office-docs](packs/tools/office-docs/README.md).
+
+### Thử và bảo trì
+
+[HomeCare Booking](sample-project/README.md) có ví dụ cho cả 9 skill, không cần
+tracker token. [10 cạm bẫy BA](docs/ba-ai-pitfalls.md) minh họa lỗi và lớp kiểm tra.
+
+CLI Python xử lý cục bộ. Khi gọi Claude Code, prompt vẫn đi qua cloud inference;
+chỉ cung cấp dữ liệu được phép chia sẻ. Repository không sửa CLAUDE.md cá nhân;
+có thể import `@~/.claude/ba-ai-os/safety-floor.md` trong CLAUDE.md của dự án.
+
+Mã và skill gốc dùng [MIT](LICENSE), không kèm third-party skills. Xem
+[tài liệu bảo trì](docs/maintenance/README.md), [eval](evals/README.md) và
+[thông báo thành phần tùy chọn](THIRD_PARTY_NOTICES.md).

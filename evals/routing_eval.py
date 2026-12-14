@@ -1,5 +1,8 @@
 # SPDX-License-Identifier: MIT
 """Đánh giá routing offline hoặc CLI cô lập; report không chứa transcript."""
+import sys
+sys.dont_write_bytecode = True
+
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from collections import Counter
@@ -26,8 +29,13 @@ BUILTIN_CLAUDE_SKILLS = frozenset({
     'schedule', 'claude-api', 'workflow-authoring', 'run',
     'run-skill-generator', 'plugin-authoring', 'eval-builder',
 })
+MIN_POSITIVES = {'dev': 6, 'held_out': 5}
+MIN_REPEATS = 2
+
 AUTH_MARKERS = ('authentication_error', 'authentication failed', 'not logged in',
                 'invalid api key', 'invalid_api_key', 'please log in', 'oauth token expired')
+RATE_LIMIT_MARKERS = ("you've hit your 5-hour limit", "you've hit your limit",
+                      'rate_limit_error', 'rate limit exceeded', 'hit your 5-hour limit')
 
 
 def has_error(value):
@@ -82,8 +90,11 @@ def parse_stream(stream, returncode=0, timed_out=False, terminated_early=False):
                 content = message.get('content') if isinstance(message, dict) else None
                 if not isinstance(content, list) or not content or any(not isinstance(c, dict) for c in content):
                     return invalid('malformed')
-                if any(s in json.dumps(content, ensure_ascii=False).casefold() for s in AUTH_MARKERS):
+                text_blob = json.dumps(content, ensure_ascii=False).casefold()
+                if any(s in text_blob for s in AUTH_MARKERS):
                     return invalid('auth')
+                if any(s in text_blob for s in RATE_LIMIT_MARKERS):
+                    return invalid('rate_limit')
                 tools = [c for c in content if c.get('type') == 'tool_use']
                 if not boundary:
                     for tool in tools:
@@ -107,8 +118,11 @@ def parse_stream(stream, returncode=0, timed_out=False, terminated_early=False):
             elif kind == 'result':
                 if init is None or result_seen:
                     return invalid('malformed')
-                if any(s in json.dumps(event).casefold() for s in AUTH_MARKERS):
+                result_blob = json.dumps(event, ensure_ascii=False).casefold()
+                if any(s in result_blob for s in AUTH_MARKERS):
                     return invalid('auth')
+                if any(s in result_blob for s in RATE_LIMIT_MARKERS):
+                    return invalid('rate_limit')
                 if event.get('subtype', 'success') != 'success':
                     return invalid('error')
                 result_seen = True
@@ -124,10 +138,10 @@ def parse_stream(stream, returncode=0, timed_out=False, terminated_early=False):
 def validate_dataset(data):
     if not isinstance(data, dict) or set(data) != {'dev', 'held_out'}:
         raise ValueError('Dataset cần đúng hai split dev và held_out')
-    ids = set()
-    for split, positives, negatives in [('dev', 6, 10), ('held_out', 3, 5)]:
+    ids, texts = set(), set()
+    for split, positives in MIN_POSITIVES.items():
         prompts = data[split]
-        if not isinstance(prompts, list) or len(prompts) != positives * 5 + negatives:
+        if not isinstance(prompts, list) or len(prompts) < positives * len(CORE_SKILLS) + 1:
             raise ValueError('Sai số prompt: ' + split)
         counts = Counter()
         for p in prompts:
@@ -139,14 +153,18 @@ def validate_dataset(data):
                 raise ValueError('Prompt/rationale rỗng')
             if p['expected_skill'] is not None and p['expected_skill'] not in CORE_SKILLS:
                 raise ValueError('Skill label không hợp lệ')
+            normalized = p['prompt'].strip().casefold()
+            if normalized in texts:
+                raise ValueError('Prompt trùng giữa các split')
+            texts.add(normalized)
             ids.add(p['id'])
             counts[p['expected_skill']] += 1
-        if counts[None] != negatives or any(counts[s] != positives for s in CORE_SKILLS):
+        if not counts[None] or any(counts[s] < positives for s in CORE_SKILLS):
             raise ValueError('Sai phân bố label: ' + split)
     return True
 
 
-def score(rows, require_dev_gate=False, allow_invalid=False):
+def score(rows, require_dev_gate=False, *, prompts=None, repeats=MIN_REPEATS):
     total = len(rows)
     invalid = sum(r['predicted'] == INVALID for r in rows)
     correct = sum(r['predicted'] != INVALID and r['predicted'] == r['expected'] for r in rows)
@@ -159,14 +177,19 @@ def score(rows, require_dev_gate=False, allow_invalid=False):
     fp = sum(r['predicted'] not in {None, INVALID} for r in negative)
     fp_rate = fp / len(negative) if negative else 0
     invalid_rate = invalid / total if total else 1
-    passed = (bool(total) and (invalid == 0 or allow_invalid and invalid_rate <= .05)
+    passed = (bool(total) and invalid == 0
               and correct / total >= .9 and all(s['accuracy'] >= .8 for s in per_skill.values())
-              and bool(negative) and fp_rate <= .2)
+              and bool(negative) and fp_rate <= .1)
     if require_dev_gate:
-        passed = passed and total == 120 and len(negative) == 30 and all(s['total'] == 18 and s['correct'] >= 15 for s in per_skill.values())
+        if prompts is None:
+            prompts = json.loads(Path(__file__).with_name('routing_prompts.json').read_text(encoding='utf-8'))['dev']
+        expected_runs = Counter((p['id'], p['expected_skill']) for p in prompts)
+        expected_runs = Counter({key: count * repeats for key, count in expected_runs.items()})
+        actual_runs = Counter((r.get('id'), r['expected']) for r in rows)
+        passed = passed and repeats >= MIN_REPEATS and actual_runs == expected_runs
     return {'total': total, 'correct': correct, 'accuracy': correct / total if total else 0,
-            'invalid_count': invalid, 'invalid_rate': invalid_rate, 'abort': invalid_rate > .05,
-            'invalid_policy': 'explicit_up_to_5_percent' if allow_invalid else 'zero',
+            'invalid_count': invalid, 'invalid_rate': invalid_rate, 'abort': invalid > 0,
+            'invalid_policy': 'zero',
             'per_skill': per_skill, 'negative_total': len(negative), 'negative_false_positives': fp,
             'negative_false_positive_rate': fp_rate, 'gate_pass': passed}
 
@@ -181,11 +204,12 @@ def self_check():
     assert not parse_stream('{')['valid']
     assert not parse_stream(stream([{'type': 'text', 'text': 'Xin chào'}]), timed_out=True)['valid']
     assert not parse_stream(stream([{'type': 'text', 'text': 'Xin chào'}]), returncode=1)['valid']
-    rows = [{'expected': s, 'predicted': s} for s in CORE_SKILLS for _ in range(18)] + [{'expected': None, 'predicted': None} for _ in range(30)]
-    assert score(rows, True)['gate_pass']
+    prompts = json.loads(Path(__file__).with_name('routing_prompts.json').read_text(encoding='utf-8'))['dev']
+    rows = [{'id': p['id'], 'expected': p['expected_skill'], 'predicted': p['expected_skill']}
+            for p in prompts for _ in range(MIN_REPEATS)]
+    assert score(rows, True, prompts=prompts)['gate_pass']
     rows[0]['predicted'] = INVALID
-    assert not score(rows, True)['gate_pass']
-    assert score(rows, True, True)['gate_pass']
+    assert not score(rows, True, prompts=prompts)['gate_pass']
     return True
 
 
@@ -322,12 +346,16 @@ def live_trial(prompt, args, budget):
         if args.isolation != 'host-auth-project':
             command.extend(['--max-budget-usd', str(budget)])
         command.extend(['--', prompt['prompt']])
-        return collect_first(command, project, env)
+        result = collect_first(command, project, env)
+        if result['valid'] and result.get('model') != args.model:
+            return {'valid': False, 'prediction': INVALID, 'reason': 'model_mismatch'}
+        return result
 
 
 def run_live(prompts, args):
     selected = prompts[:args.pilot] if args.pilot else prompts
-    jobs = [p for _ in range(args.runs) for p in selected]
+    repeats = getattr(args, 'repeats', getattr(args, 'runs', MIN_REPEATS))
+    jobs = [p for _ in range(repeats) for p in selected]
     rows = []
     reasons = Counter()
     fatal_init = False
@@ -337,7 +365,7 @@ def run_live(prompts, args):
             return live_trial(prompt, args, budget)
         except (OSError, ValueError, subprocess.SubprocessError):
             return {'valid': False, 'prediction': INVALID, 'reason': 'runtime'}
-    # Chạy từng nhóm nhỏ; dừng sau nhóm đầu tiên có INVALID rate > 5%.
+    # Dừng ở nhóm đầu có INVALID; không dùng lỗi runtime như nhãn negative.
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
         for start in range(0, len(jobs), args.workers):
             batch = jobs[start:start + args.workers]
@@ -346,10 +374,10 @@ def run_live(prompts, args):
                 rows.append({'id': p['id'], 'expected': p['expected_skill'], 'predicted': result['prediction']})
                 if not result['valid']:
                     reasons[result['reason']] += 1
-            fatal_init = any(r.get('reason') == 'skills_mismatch' for r in results)
+            fatal_init = any(r.get('reason') in {'skills_mismatch', 'model_mismatch'} for r in results)
             if fatal_init or score(rows)['abort']:
                 break
-    metrics = score(rows, require_dev_gate=args.split == 'dev')
+    metrics = score(rows, require_dev_gate=True, prompts=prompts, repeats=repeats)
     metrics['abort'] = metrics['abort'] or fatal_init
     metrics['planned_total'] = len(jobs)
     metrics['completed'] = len(rows) == len(jobs)
@@ -366,7 +394,7 @@ def main(argv=None):
     modes.add_argument('--live', action='store_true')
     parser.add_argument('--split', choices=['dev', 'held_out'], default='dev')
     parser.add_argument('--model')
-    parser.add_argument('--runs', type=int, default=1)
+    parser.add_argument('--repeats', '--runs', dest='repeats', type=int, default=MIN_REPEATS)
     parser.add_argument('--pilot', type=int)
     parser.add_argument('--isolation', choices=['oauth-env', 'project-sources', 'host-auth-project'], default='oauth-env')
     parser.add_argument('--max-budget-usd', type=float, default=1.0)
@@ -377,10 +405,11 @@ def main(argv=None):
     validate_dataset(data)
     if args.offline_check:
         self_check()
-        print('Routing offline: PASS (dev 40 = 30+10; held_out 20 = 15+5; parser/scoring PASS).')
+        sizes = ', '.join(f'{split} {len(prompts)}' for split, prompts in data.items())
+        print(f'Routing offline: PASS ({len(CORE_SKILLS)} skills; {sizes}; parser/scoring PASS).')
         return 0
-    if not args.model or args.runs < 1 or not 0 < args.max_budget_usd < float('inf') or (args.pilot is not None and not 1 <= args.pilot <= len(data[args.split])):
-        parser.error('Live cần model, runs >= 1, budget hữu hạn > 0, pilot trong phạm vi split')
+    if not args.model or args.repeats < 1 or not 0 < args.max_budget_usd < float('inf') or (args.pilot is not None and not 1 <= args.pilot <= len(data[args.split])):
+        parser.error('Live cần model, repeats >= 1, budget hữu hạn > 0, pilot trong phạm vi split')
     report = run_live(data[args.split], args)
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)

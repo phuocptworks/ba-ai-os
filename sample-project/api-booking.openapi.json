@@ -1,0 +1,49 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "HomeCare Booking: hợp đồng minh họa",
+    "version": "0.1.0",
+    "description": "Dữ liệu giả lập cho Dev handoff, chưa phải contract production được duyệt. UI/DB mapping chưa có bằng chứng phải giữ TBD."
+  },
+  "paths": {
+    "/bookings": {
+      "post": {
+        "summary": "Tạo yêu cầu đặt lịch mẫu",
+        "operationId": "createBooking",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {"schema": {"$ref": "#/components/schemas/BookingInput"}}
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Yêu cầu mẫu được ghi nhận",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BookingResult"}}}
+          },
+          "409": {"description": "Xung đột slot trong ví dụ, quy tắc xử lý cần duyệt"}
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "BookingInput": {
+        "type": "object",
+        "required": ["customer_id", "slot"],
+        "properties": {
+          "customer_id": {"type": "integer", "minimum": 1},
+          "slot": {"type": "string", "description": "Mã slot mẫu; format nghiệp vụ chưa chốt"}
+        }
+      },
+      "BookingResult": {
+        "type": "object",
+        "required": ["id", "status"],
+        "properties": {
+          "id": {"type": "integer"},
+          "status": {"type": "string", "enum": ["BOOKED", "ASSIGNED", "DONE", "CANCELLED"]}
+        }
+      }
+    }
+  }
+}

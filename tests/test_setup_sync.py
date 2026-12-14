@@ -239,7 +239,7 @@ class SetupTests(unittest.TestCase):
         self.assertEqual(self.settings.read_bytes(), self.original)
         self.assertFalse((self.home / '.ai-os').exists())
 
-    def test_p2_five_skills_and_exact_validator(self):
+    def test_p2_nine_skills_and_exact_validator(self):
         self.install()
         for name in engine.CORE_SKILLS:
             rel = f'.claude/skills/{name}/SKILL.md'
@@ -384,7 +384,7 @@ class SetupTests(unittest.TestCase):
         self.assertEqual(self.command('sync', '--rollback')[0], 0)
         self.assertTrue((self.home / '.claude/skills').is_symlink())
 
-    def test_p2_canary_requires_five_skills(self):
+    def test_p2_canary_requires_nine_skills(self):
         self.install()
         state = self.state()
         state['managed_files'].pop(f'.claude/skills/{engine.CORE_SKILLS[0]}/SKILL.md')
@@ -450,12 +450,12 @@ class SetupTests(unittest.TestCase):
         for name in engine.CORE_SKILLS:
             self.assertFalse((self.home / '.claude/skills' / name).exists())
 
-    def test_w1_five_default_packs_and_five_core_skills(self):
+    def test_w1_five_default_packs_and_nine_core_skills(self):
         self.initialize()
         profile = tomllib.loads((self.repo / 'local/profile.toml').read_text(encoding='utf-8'))
         self.assertEqual(profile['enabled_packs'], engine.DEFAULTS)
         self.assertEqual(len(profile['enabled_packs']), 5)
-        self.assertEqual(len(engine.CORE_SKILLS), 5)
+        self.assertEqual(len(engine.CORE_SKILLS), 9)
         self.assertEqual(engine.VERSION, '1.1.0')
 
     def test_w1_upgrade_profile_preserves_selection_runtime_and_sync_mode(self):
@@ -619,3 +619,35 @@ class SetupTests(unittest.TestCase):
         self.assertEqual(self.settings.read_bytes(), self.original)
         self.assertFalse((self.home / '.ai-os/managed-state.json').exists())
         self.assertFalse((self.home / '.claude/ba-ai-os/safety-floor.md').exists())
+
+    def test_w2_hook_is_metadata_only_and_nine_skill_packs_available(self):
+        self.install()
+        settings = json.loads(self.settings.read_text())
+        self.assertEqual(settings['hooks'], {'custom': []})
+        binding = settings['ba_ai_os_managed']['bindings']['office-docs']
+        self.assertEqual(binding['hooks']['PreToolUse'][0]['matcher'], 'Read')
+        self.assertEqual(set(engine.SKILL_PACKS), set(engine.CORE_SKILLS))
+        self.assertEqual(engine.skill_pack_doctor(self.home), [])
+        (self.home / '.claude/ba-ai-os/packs/office-docs/pack.json').unlink()
+        self.assertTrue(any('ba-requirement-spec' in f for f in engine.skill_pack_doctor(self.home)))
+
+    def test_w2_disabled_pack_is_nonblocking_with_markdown_fallback(self):
+        self.initialize()
+        profile = self.repo / 'local/profile.toml'
+        profile.write_text('runtime="claude-code"\nsync_mode="copy"\nenabled_packs=["local-memory"]\n')
+        self.assertEqual(self.command('sync')[0], 0)
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            failures = engine.skill_pack_doctor(self.home)
+        self.assertEqual(failures, [])
+        self.assertIn('Markdown', output.getvalue())
+        self.assertEqual(self.command('doctor')[0], 0)
+
+    def test_w2_optional_markitdown_preflight_missing_and_present(self):
+        for available in (None, '/synthetic/markitdown'):
+            with patch('check_env.shutil.which', return_value=available), patch('check_env.importlib.util.find_spec', return_value=None):
+                result = check_env.check_environment(self.home)
+            item = next(c for c in result['checks'] if c['name'] == 'markitdown')
+            self.assertTrue(item['optional'])
+            self.assertEqual(item['ok'], bool(available))
+            self.assertEqual(item['fix'], 'pip install --user "markitdown[pdf,docx,xlsx,pptx]"')
+            self.assertTrue(result['ok'])

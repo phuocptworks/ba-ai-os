@@ -4,7 +4,8 @@
   "read_only_tools": [
     "read",
     "read-table",
-    "verify"
+    "verify",
+    "to-md"
   ],
   "write_tools": [
     "write-docx",
@@ -13,6 +14,18 @@
     "audit-to-xlsx"
   ],
   "mcp_servers": {},
-  "hooks": {},
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Read",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -B ~/.claude/ba-ai-os/packs/office-docs/pre_read_guard.py"
+          }
+        ]
+      }
+    ]
+  },
   "rule_snippets": []
 }

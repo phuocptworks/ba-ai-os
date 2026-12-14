@@ -39,10 +39,10 @@ class SkillTests(unittest.TestCase):
             self.assertIn('Vietnamese', text)
             self.assertIn('~/.claude/ba-ai-os/safety-floor.md', text)
 
-    def test_embedded_floor_is_six_lines_and_covers_core(self):
+    def test_embedded_floor_is_seven_lines_and_covers_core(self):
         core = (ROOT / 'core/safety-floor.md').read_text()
         block = core[core.index('## Safety Floor (Embedded)'):].strip()
-        self.assertEqual(len(block.splitlines()), 6)
+        self.assertEqual(len(block.splitlines()), 7)
         for name in CORE_SKILLS:
             text = (ROOT / 'core/skills' / name / 'SKILL.md').read_text()
             self.assertEqual(text[text.index('## Safety Floor (Embedded)'):].strip(), block)
@@ -161,3 +161,32 @@ class SkillTests(unittest.TestCase):
             self.assertIn('Hậu quả:', block)
             self.assertIn('Lớp chặn trong `ba-ai-os`:', block)
             self.assertTrue(5 <= len(block.strip().splitlines()) <= 7)
+
+    def test_w2_skill_count_edge_dimensions_and_pack_fallback(self):
+        self.assertEqual(len(CORE_SKILLS), 9)
+        self.assertLess(len((ROOT / 'core/safety-floor.md').read_bytes()), 2200)
+        spec = (ROOT / 'core/skills/ba-requirement-spec/SKILL.md').read_text()
+        for dimension in ['Empty/null', 'Boundary/limits', 'Format/encoding', 'Concurrency/race',
+                          'Idempotency/retry', 'Permissions/RBAC', 'State transitions',
+                          'Integration/timeout', 'Timezone/DST', 'Partial failure',
+                          'Migration/backward-compat', 'Audit/compliance']:
+            self.assertIn(dimension, spec)
+        for name in CORE_SKILLS:
+            text = (ROOT / 'core/skills' / name / 'SKILL.md').read_text()
+            self.assertTrue(45 <= len(text.splitlines()) <= 70, name)
+            for token in ['to-md', 'profile.toml', 'disabled', 'Markdown']:
+                self.assertIn(token, text)
+
+    def test_w2_sample_api_and_wireframe_validate(self):
+        validator = ROOT / 'packs/tools/spec-validators/spec_validators.py'
+        result = subprocess.run([sys.executable, '-B', str(validator), 'validate-openapi',
+                                 str(ROOT / 'sample-project/api-booking.openapi.json')], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(json.loads(result.stdout)['status'], 'valid')
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / 'wireframe.html'
+            result = subprocess.run([sys.executable, '-B', str(validator), 'build-wireframe',
+                                     '--input', str(ROOT / 'sample-project/wireframe-booking.json'),
+                                     '--output', str(target)], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn('HomeCare', target.read_text())

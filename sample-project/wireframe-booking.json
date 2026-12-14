@@ -1,0 +1,27 @@
+{
+  "title": "HomeCare Booking: prototype dữ liệu giả lập",
+  "screens": [
+    {
+      "id": "booking",
+      "title": "Đặt lịch minh họa",
+      "components": [
+        {"type": "badge", "label": "Dữ liệu mẫu, chưa chốt quy tắc", "status": "warning"},
+        {"type": "nav", "items": [{"label": "Đặt lịch", "screen": "booking"}, {"label": "Lịch mẫu", "screen": "schedule"}]},
+        {"type": "form", "submit_label": "Kiểm tra dữ liệu mẫu", "fields": [
+          {"name": "customer_id", "label": "Mã khách hàng giả lập", "type": "number", "required": true},
+          {"name": "slot", "label": "Slot minh họa", "type": "select", "options": ["SAMPLE-AM", "SAMPLE-PM"], "required": true}
+        ]},
+        {"type": "modal", "title": "Giới hạn prototype", "body": "Form chỉ kiểm tra cục bộ, không gọi API hoặc lưu đặt lịch.", "button_label": "Xem giới hạn"}
+      ]
+    },
+    {
+      "id": "schedule",
+      "title": "Lịch mẫu",
+      "components": [
+        {"type": "nav", "items": [{"label": "Quay lại", "screen": "booking"}]},
+        {"type": "filter", "fields": [{"name": "query", "label": "Tìm dữ liệu mẫu"}]},
+        {"type": "table", "headers": ["ID", "Slot", "Status"], "rows": [["SAMPLE-001", "SAMPLE-AM", "BOOKED"], ["SAMPLE-002", "SAMPLE-PM", "ASSIGNED"]]}
+      ]
+    }
+  ]
+}

@@ -39,15 +39,15 @@ class RoutingTests(unittest.TestCase):
     def test_dataset_exact_counts_and_unique_prompts(self):
         data = self.data()
         self.assertTrue(routing.validate_dataset(data))
-        self.assertEqual(len(data['dev']), 40)
-        self.assertEqual(len(data['held_out']), 20)
-        self.assertEqual(sum(p['expected_skill'] is None for p in data['dev']), 10)
-        self.assertEqual(sum(p['expected_skill'] is None for p in data['held_out']), 5)
-        self.assertEqual(len({p['prompt'] for rows in data.values() for p in rows}), 60)
+        self.assertEqual(len(data['dev']), 72)
+        self.assertEqual(len(data['held_out']), 60)
+        self.assertEqual(sum(p['expected_skill'] is None for p in data['dev']), 18)
+        self.assertEqual(sum(p['expected_skill'] is None for p in data['held_out']), 15)
+        self.assertEqual(len({p['prompt'] for rows in data.values() for p in rows}), 132)
 
     def test_dataset_bad_count_duplicate_id_and_unknown_label(self):
         data = self.data()
-        data['dev'].pop()
+        data['dev'].pop(0)
         with self.assertRaises(ValueError):
             routing.validate_dataset(data)
         data = self.data()
@@ -59,7 +59,7 @@ class RoutingTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             routing.validate_dataset(data)
 
-    def test_init_exact_five_and_extract_metadata(self):
+    def test_init_exact_core_and_extract_metadata(self):
         for skills in [list(reversed(CORE_SKILLS)), [{'name': s} for s in CORE_SKILLS],
                        list(CORE_SKILLS) + ['debug', 'doctor']]:
             parsed = routing.parse_stream(stream(init_event(skills=skills), assistant([call()])))
@@ -68,7 +68,7 @@ class RoutingTests(unittest.TestCase):
             self.assertEqual(parsed['apiKeySource'], 'env')
         for skills in [list(CORE_SKILLS)[:-1], list(CORE_SKILLS) + ['ba-user-own'],
                        list(CORE_SKILLS) + ['custom-leaked-skill'],
-                       [CORE_SKILLS[0]] * 5, None, 'not-a-list']:
+                       [CORE_SKILLS[0]] * len(CORE_SKILLS), None, 'not-a-list']:
             result = routing.parse_stream(stream(init_event(skills=skills), assistant([call()])))
             self.assertFalse(result['valid'])
             self.assertEqual(result['reason'], 'skills_mismatch')
@@ -109,6 +109,13 @@ class RoutingTests(unittest.TestCase):
             self.assertEqual(result['prediction'], routing.INVALID)
             self.assertEqual(result['reason'], 'auth')
 
+    def test_rate_limit_messages_are_invalid_not_negative(self):
+        event = assistant([{'type': 'text', 'text': "You've hit your 5-hour limit · resets 6:30pm"}])
+        result = routing.parse_stream(stream(init_event(), event))
+        self.assertFalse(result['valid'])
+        self.assertEqual(result['prediction'], routing.INVALID)
+        self.assertEqual(result['reason'], 'rate_limit')
+
     def test_error_flags_timeout_and_nonzero_are_invalid(self):
         base = stream(init_event(), assistant([{'type': 'text', 'text': 'Xin chào'}]))
         for kwargs in [{'returncode': 2}, {'timed_out': True}]:
@@ -135,51 +142,56 @@ class RoutingTests(unittest.TestCase):
         self.assertEqual(result['prediction'], 'UNRECOGNIZED')
         self.assertNotIn('argument', json.dumps(result))
 
-    def rows(self):
-        return [{'id': 'synthetic', 'expected': s, 'predicted': s} for s in CORE_SKILLS for _ in range(18)] + [
-            {'id': 'synthetic-negative', 'expected': None, 'predicted': None} for _ in range(30)]
+    def rows(self, split='dev', repeats=2):
+        return [{'id': p['id'], 'expected': p['expected_skill'], 'predicted': p['expected_skill']}
+                for p in self.data()[split] for _ in range(repeats)]
 
-    def test_gate_108_of_120_exact_boundary(self):
+    def test_gate_overall_accuracy_boundary(self):
         rows = self.rows()
-        for start in [0, 18, 36, 54]:
-            for i in range(start, start + 3):
-                rows[i]['predicted'] = None
-        result = routing.score(rows, True)
-        self.assertEqual(result['correct'], 108)
-        self.assertTrue(result['gate_pass'])
-        rows[72]['predicted'] = None
-        self.assertFalse(routing.score(rows, True)['gate_pass'])
-
-    def test_gate_per_skill_threshold_15_of_18(self):
-        rows = self.rows()
-        for i in range(3):
-            rows[i]['predicted'] = None
+        # 14/144 errors are below 10%; distribute to preserve per-skill >=80%.
+        for skill in CORE_SKILLS[:7]:
+            subset = [r for r in rows if r['expected'] == skill]
+            for row in subset[:2]:
+                row['predicted'] = None
         self.assertTrue(routing.score(rows, True)['gate_pass'])
-        rows[3]['predicted'] = None
+        [r for r in rows if r['expected'] == CORE_SKILLS[7]][0]['predicted'] = None
         self.assertFalse(routing.score(rows, True)['gate_pass'])
 
-    def test_gate_negative_false_positives_6_of_30(self):
+    def test_gate_per_skill_eighty_percent(self):
         rows = self.rows()
-        for i in range(90, 96):
-            rows[i]['predicted'] = CORE_SKILLS[0]
+        for row in rows[:2]:
+            row['predicted'] = None
         self.assertTrue(routing.score(rows, True)['gate_pass'])
-        rows[96]['predicted'] = CORE_SKILLS[0]
+        rows[2]['predicted'] = None
         self.assertFalse(routing.score(rows, True)['gate_pass'])
 
-    def test_invalid_limit_and_explicit_allowance(self):
+    def test_gate_negative_false_positives_ten_percent(self):
         rows = self.rows()
-        for i in range(90, 96):
-            rows[i]['predicted'] = routing.INVALID
+        negative = [r for r in rows if r['expected'] is None]
+        for row in negative[:3]:
+            row['predicted'] = CORE_SKILLS[0]
+        self.assertTrue(routing.score(rows, True)['gate_pass'])
+        negative[3]['predicted'] = CORE_SKILLS[0]
+        self.assertFalse(routing.score(rows, True)['gate_pass'])
+
+    def test_any_invalid_prevents_gate_and_aborts(self):
+        rows = self.rows()
+        rows[-1]['predicted'] = routing.INVALID
         result = routing.score(rows, True)
-        self.assertEqual(result['invalid_rate'], .05)
+        self.assertEqual(result['invalid_count'], 1)
         self.assertFalse(result['gate_pass'])
-        self.assertFalse(result['abort'])
-        self.assertTrue(routing.score(rows, True, allow_invalid=True)['gate_pass'])
-        rows[96]['predicted'] = routing.INVALID
-        self.assertTrue(routing.score(rows, True, True)['abort'])
-        self.assertFalse(routing.score(rows, True, True)['gate_pass'])
+        self.assertTrue(result['abort'])
+        self.assertEqual(result['invalid_policy'], 'zero')
         self.assertFalse(routing.score([], True)['gate_pass'])
-        self.assertFalse(routing.score(rows[:-1], True)['gate_pass'])
+        self.assertFalse(routing.score(self.rows()[:-1], True)['gate_pass'])
+
+    def test_gate_requires_each_prompt_and_dynamic_repeats(self):
+        for split in self.data():
+            for repeats in (2, 3):
+                rows = self.rows(split, repeats)
+                self.assertTrue(routing.score(rows, True, prompts=self.data()[split], repeats=repeats)['gate_pass'])
+                rows[-1] = dict(rows[0])
+                self.assertFalse(routing.score(rows, True, prompts=self.data()[split], repeats=repeats)['gate_pass'])
 
     def test_stage_isolated_without_real_config(self):
         for isolation in ['oauth-env', 'project-sources']:
@@ -230,14 +242,14 @@ class RoutingTests(unittest.TestCase):
         self.assertEqual(set(report['results'][0]), {'id', 'expected', 'predicted'})
         self.assertNotIn('prompt', json.dumps(report))
 
-    def test_live_batch_mock_perfect_120(self):
+    def test_live_batch_mock_perfect_dynamic(self):
         args = argparse.Namespace(pilot=None, runs=3, workers=4, split='dev', max_budget_usd=1.2)
         def trial(p, args, budget):
-            self.assertAlmostEqual(budget, .01)
+            self.assertAlmostEqual(budget, 1.2 / (len(self.data()['dev']) * args.runs))
             return {'valid': True, 'prediction': p['expected_skill']}
         with patch.object(routing, 'live_trial', side_effect=trial):
             report = routing.run_live(self.data()['dev'], args)
-        self.assertEqual(report['metrics']['correct'], 120)
+        self.assertEqual(report['metrics']['correct'], len(self.data()['dev']) * args.runs)
         self.assertTrue(report['metrics']['gate_pass'])
 
     def test_offline_selfcheck_and_cli(self):
@@ -250,12 +262,12 @@ class RoutingTests(unittest.TestCase):
         args = argparse.Namespace(pilot=None, runs=1, workers=4, split='dev', max_budget_usd=1)
         with patch.object(routing, 'live_trial', side_effect=lambda p, a, b: {'valid': True, 'prediction': p['expected_skill']}):
             report = routing.run_live(self.data()['dev'], args)
-        self.assertEqual(report['metrics']['correct'], 40)
+        self.assertEqual(report['metrics']['correct'], len(self.data()['dev']))
         self.assertFalse(report['metrics']['gate_pass'])
-        args.runs, args.pilot = 3, 40
+        args.runs, args.pilot = 3, len(self.data()['dev'])
         with patch.object(routing, 'live_trial', side_effect=lambda p, a, b: {'valid': True, 'prediction': p['expected_skill']}):
             report = routing.run_live(self.data()['dev'], args)
-        self.assertEqual(report['metrics']['correct'], 120)
+        self.assertEqual(report['metrics']['correct'], len(self.data()['dev']) * args.runs)
         self.assertFalse(report['metrics']['gate_pass'])
 
     def test_init_mismatch_aborts_even_below_five_percent(self):
@@ -281,3 +293,38 @@ class RoutingTests(unittest.TestCase):
         self.assertEqual(report['metrics']['invalid_counts_by_reason'], {'runtime': 1})
         self.assertNotIn('sensitive', json.dumps(report))
         self.assertTrue(report['metrics']['abort'])
+
+    def test_w2_live_model_mismatch_is_invalid(self):
+        args = argparse.Namespace(isolation='oauth-env', model='requested-model')
+        prompt = self.data()['dev'][0]
+        for model, valid in [('requested-model', True), ('different-model', False)]:
+            parsed = {'valid': True, 'prediction': CORE_SKILLS[0], 'model': model}
+            with patch.object(routing, 'isolated_stage', return_value=(ROOT, {})), \
+                    patch.object(routing, 'auth_preflight', return_value=True), \
+                    patch.object(routing, 'collect_first', return_value=parsed):
+                result = routing.live_trial(prompt, args, .01)
+            self.assertEqual(result['valid'], valid)
+            if not valid:
+                self.assertEqual(result['reason'], 'model_mismatch')
+
+    def test_w2_dataset_minimums_and_prompt_uniqueness(self):
+        data = self.data()
+        data['held_out'][0]['prompt'] = data['dev'][0]['prompt']
+        with self.assertRaises(ValueError):
+            routing.validate_dataset(data)
+        data = self.data()
+        data['held_out'] = [p for p in data['held_out'] if p['expected_skill'] is not None]
+        with self.assertRaises(ValueError):
+            routing.validate_dataset(data)
+        with patch.object(routing, 'CORE_SKILLS', CORE_SKILLS + ('ba-extra-skill',)):
+            with self.assertRaises(ValueError):
+                routing.validate_dataset(self.data())
+
+    def test_w2_cli_repeats_alias_and_validation(self):
+        for flag in ('--repeats', '--runs'):
+            result = subprocess.run([sys.executable, '-B', str(ROOT / 'evals/routing_eval.py'),
+                                     '--offline-check', flag, '3'], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+        result = subprocess.run([sys.executable, '-B', str(ROOT / 'evals/routing_eval.py'),
+                                 '--live', '--model', 'synthetic', '--repeats', '0'], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 2)

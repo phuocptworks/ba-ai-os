@@ -1,5 +1,8 @@
 # SPDX-License-Identifier: MIT
 """Cài bằng copy, bảo vệ thay đổi của người dùng và rollback theo snapshot."""
+import sys
+sys.dont_write_bytecode = True
+
 import argparse
 import hashlib
 import json
@@ -20,7 +23,22 @@ VERSION = '1.1.0'
 DEFAULTS = ['local-memory', 'test-data-factory', 'csv-json-tracker', 'office-docs', 'spec-validators']
 MANAGED_KEY = 'ba_ai_os_managed'
 CORE_SKILLS = ('ba-requirement-spec', 'ba-work-item-intake', 'ba-backlog-audit',
-               'ba-verify-and-demo', 'ba-weekly-status')
+               'ba-verify-and-demo', 'ba-weekly-status',
+               'ba-discovery-and-options', 'ba-meeting-to-action',
+               'ba-change-impact', 'ba-api-ui-blueprint')
+
+
+SKILL_PACKS = {
+    'ba-requirement-spec': ('office-docs',),
+    'ba-work-item-intake': ('csv-json-tracker',),
+    'ba-backlog-audit': ('csv-json-tracker', 'office-docs'),
+    'ba-verify-and-demo': ('test-data-factory', 'office-docs'),
+    'ba-weekly-status': ('local-memory', 'office-docs'),
+    'ba-discovery-and-options': ('local-memory', 'office-docs'),
+    'ba-meeting-to-action': ('local-memory', 'office-docs'),
+    'ba-change-impact': ('office-docs',),
+    'ba-api-ui-blueprint': ('spec-validators', 'office-docs'),
+}
 
 
 def sha(data):
@@ -505,10 +523,24 @@ def pack_doctor(home):
     return failures
 
 
+def skill_pack_doctor(home):
+    state = load_json(safe_path(home, '.ai-os/managed-state.json'))
+    enabled = state.get('enabled_packs', [])
+    failures = []
+    for skill in CORE_SKILLS:
+        for pack in SKILL_PACKS[skill]:
+            if pack not in enabled:
+                print(f'TÙY CHỌN: {skill}: {pack} bị tắt; dùng Markdown, không gọi CLI chưa cài.')
+            elif not safe_path(home, f'.claude/ba-ai-os/packs/{pack}/pack.json').is_file():
+                failures.append(f'{skill}: thiếu pack bắt buộc đã bật {pack}')
+    return failures
+
+
 def doctor(home):
     environment = check_environment(home)
     failures = canary(home)
     failures.extend(pack_doctor(home))
+    failures.extend(skill_pack_doctor(home))
     for check in environment['checks']:
         print(('OK' if check['ok'] else 'TÙY CHỌN' if check['optional'] else 'LỖI') + ': ' + check['message'])
         if not check['ok'] and not check['optional']:

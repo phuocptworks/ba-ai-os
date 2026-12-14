@@ -1,8 +1,8 @@
-# Office documents — OOXML stdlib
+# Office documents: OOXML stdlib và Markdown cache
 
 Pack MIT/original phiên bản `1.1.0`, chạy bằng Python 3.11+ stdlib, không cần cài
-package, Office, trình duyệt hoặc binary ngoài. Pack đọc/ghi `.docx`, `.xlsx`,
-`.pptx`; không hỗ trợ `.doc`, `.xls`, `.ppt`, CFB hoặc file mã hóa.
+package, Office, trình duyệt hoặc binary ngoài. Writer/reader stdlib đọc/ghi `.docx`, `.xlsx`, `.pptx`; bridge `to-md` đọc thêm
+định dạng mở rộng khi có converter tùy chọn. Không chỉnh sửa legacy CFB hoặc file mã hóa.
 
 ### CLI và receipt
 
@@ -127,3 +127,80 @@ python3 packs/tools/office-docs/office_docs.py --help
 Entry point đặt `sys.dont_write_bytecode=True` trước import sibling, nên chạy
 không có `-B` vẫn không tạo `__pycache__` trong pack. Khi thay invariant, thêm cả
 positive/negative fixture bằng `TemporaryDirectory`; không lưu Office binary vào Git.
+
+### Convert-Before-Read: cache Markdown
+
+`to_markdown.py` thêm bridge hai tầng; các writer/readback OOXML ở trên vẫn giữ
+hợp đồng cũ. Định dạng legacy chỉ được đọc thông qua converter tùy chọn, không
+được các writer stdlib chỉnh sửa.
+
+```sh
+python3 -B packs/tools/office-docs/office_docs.py to-md input.docx
+python3 -B packs/tools/office-docs/office_docs.py to-md backlog.xlsx --max-rows 200 --stdlib-only
+python3 -B packs/tools/office-docs/to_markdown.py input.html --out-dir local/converted --force
+```
+
+CLI trả receipt JSON với status, converter, cached, source, output, source_bytes,
+output_bytes và warnings. `--out-dir` mặc định là `$PWD/.ba-os/converted`;
+`--force` chuyển lại dù có cache, `--max-rows` nhận 1..10000, mặc định 200.
+Đọc đường dẫn output trong receipt bằng Read; không đưa nguyên binary vào context.
+
+Tên cache có dạng `<stem>-<sha8>.md`, header chứa full source SHA-256 và converter.
+Cùng nội dung và tùy chọn dùng lại cache trước khi phát hiện converter. Đổi nội
+dung tạo tên mới; đổi giới hạn preview hoặc stdlib-only chuyển lại cùng đường dẫn.
+Metadata cảnh báo được giữ cả ở cache hit. Output phải nằm trong cache_dir,
+không ghi qua output symlink; ghi nguyên tử. Cache không phải cơ chế xác thực dữ
+liệu và không thay thế nguồn gốc audit.
+
+Tầng đầu tự phát hiện CLI `markitdown` hoặc module `markitdown`, chạy subprocess
+với UTF-8, env hiện có và timeout 60 giây. Cwd của converter là thư mục tạm
+được dọn sau lệnh để file phụ không rơi vào dự án; không dùng shell hoặc bật plugin/cloud
+converter tùy chọn. Không cài thêm gì tự động. Cài riêng khi cần:
+
+```sh
+pip install --user "markitdown[pdf,docx,xlsx,pptx]"
+```
+
+[Microsoft MarkItDown](https://github.com/microsoft/markitdown) dùng MIT, không
+được vendored trong repo. Khả năng đọc từng định dạng phụ thuộc extras/converter
+có trong bản cài. Receipt không đưa stderr của converter vào context.
+
+Tầng stdlib hỗ trợ `.docx`, `.xlsx`, `.pptx` qua reader.py, `.html`/`.htm` qua
+HTMLParser và `.csv`/`.tsv`/`.json`. Có headings, pipe tables, sheet/slide sections;
+script/style HTML bị bỏ, liên kết không được truy cập. Bảng preview tối đa max-rows
+hàng dữ liệu và 64 cột, kèm tổng hàng; XLSX giữ biểu thức formula thay cho cache
+chưa xác minh. Dùng read-table rồi tracker.py khi audit toàn bộ bảng.
+
+Các định dạng mở rộng là `.pdf`, `.doc`, `.xls`, `.xlsb`, `.ppt`, `.epub`, `.rtf`,
+`.odt`, `.msg`. Nếu PDF chưa chuyển được bằng MarkItDown, bridge thử `pdftotext`
+đã có trên PATH và ghi rõ fallback trong warnings; converter receipt là stdlib
+vì bridge điều phối fallback đó. Thiếu converter trả exit 1, status missing_converter
+và lệnh cài ở trên. PDF scan cần OCR riêng; không suy ra tài liệu rỗng là đọc thành công.
+`--stdlib-only` bỏ cả MarkItDown lẫn pdftotext để chạy đúng runtime stdlib.
+
+### Hook Read opt-in
+
+`pre_read_guard.py` đọc hook JSON từ stdin. Với Read tài liệu Office/PDF/HTML và
+các extension mở rộng, script trả hookSpecificOutput/PreToolUse, deny và hướng dẫn
+to-md trước; Markdown, text, code, JSON, ảnh và tool khác được cho qua ngay.
+Hook chỉ xét tool/extension, không chạy converter và không đọc nội dung tài liệu.
+Input JSON lỗi trả exit 1 cùng thông báo stderr; allow/deny hợp lệ đều exit 0.
+
+Metadata nằm trong `adapters/claude-code.json` dưới hooks. Sync lưu nó trong
+`ba_ai_os_managed.bindings`; Claude Code không tự thực thi metadata này. Muốn bật,
+gộp riêng đoạn dưới vào top-level `hooks` của settings.json đã sao lưu, giữ các
+hook hiện có. Đây là lựa chọn cài đặt, không phải bước sync bắt buộc.
+
+```json
+{"hooks":{"PreToolUse":[{"matcher":"Read","hooks":[{"type":"command","command":"python3 -B ~/.claude/ba-ai-os/packs/office-docs/pre_read_guard.py"}]}]}}
+```
+
+Trên Windows cần command phù hợp Python và shell của máy, dùng đường dẫn script
+đã sync. Nếu người dùng yêu cầu rõ raw binary/HTML source hoặc cần xem chính xác
+cell/formula/tracked changes, chỉ dùng ngoại lệ được người dùng cho phép: tạm bỏ
+riêng guard này qua cấu hình hook rồi khôi phục; script không tự suy ra ngoại lệ.
+Tham khảo [hợp đồng PreToolUse chính thức](https://code.claude.com/docs/en/hooks#pretooluse-decision-control).
+
+Kiểm tra bridge và guard bằng
+`python3 -B -m unittest tests.test_to_markdown tests.test_office_docs tests.test_pack_contract -v`.
+Chạy entrypoint không có -B vẫn phải giữ packs/ không có __pycache__.

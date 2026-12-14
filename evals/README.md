@@ -5,42 +5,35 @@ không gọi Claude hoặc mạng; live routing chỉ chạy khi truyền `--liv
 
 ### Dataset và parser routing
 
-`routing_prompts.json` có hai split riêng: dev 40 (6 positive mỗi skill và 10
-negative), held_out 20 (3 positive mỗi skill và 5 negative). ID là duy nhất giữa
-hai split. Chỉ dùng dev khi điều chỉnh mô tả; giữ held_out cho lần đánh giá độc lập.
+`routing_prompts.json` có dev 72 (6 positive mỗi skill, 18 negative) và held_out 60
+(5 positive mỗi skill, 15 negative). Giữ held_out độc lập khi chỉnh mô tả routing.
+ID và prompt phải duy nhất giữa các split. Validator lấy skill từ CORE_SKILLS,
+chấp nhận mở rộng dataset nếu vẫn đạt số positive tối thiểu và có negative.
 
-`parse_stream` là hàm thuần đọc stream-json JSONL, yêu cầu system/init có đúng năm
-core skill và model/apiKeySource. Nó lấy lần gọi Skill đầu tiên qua `skill` hoặc
-`command`; assistant đầu tiên không gọi tool là nhãn negative. Lỗi auth, is_error,
-stream sai, timeout, lỗi thực thi và exit lỗi không có result hợp lệ là INVALID, không phải Pass.
-Metadata init chỉ tồn tại trong bộ nhớ; report không ghi metadata hay transcript.
+`parse_stream` kiểm init với đủ core skills, cho phép các built-in skill trong
+allowlist, yêu cầu model/apiKeySource và từ chối skill ngoài danh sách. Nó lấy
+Skill tool_use đầu tiên qua skill/command; assistant có text mà không gọi tool
+là negative. Auth/error/timeout/stream sai là INVALID. Live kiểm model init khớp
+model ID yêu cầu; dùng ID đầy đủ, không dùng alias nếu CLI trả ID khác.
 
 ```sh
-python3 evals/routing_eval.py --offline-check
-python3 -m unittest tests.test_routing_eval -v
-python3 evals/routing_eval.py --live --split dev --model MODEL_ID --runs 3 --pilot 5 --isolation oauth-env --max-budget-usd 1 --workers 1 --out local/eval-reports/pilot.json
+python3 -B evals/routing_eval.py --offline-check
+python3 -B -m unittest tests.test_routing_eval -v
+python3 -B evals/routing_eval.py --live --split dev --model MODEL_ID --repeats 2 --pilot 5 --isolation oauth-env --max-budget-usd 1 --workers 1 --out local/eval-reports/pilot.json
 ```
 
-Live dựng HOME/config và sample-project trong thư mục tạm ngoài cwd repository;
-`oauth-env` cài skill vào HOME tạm, còn `project-sources` cài vào project tạm và
-chỉ bật project settings. Không đọc/copy profile thật. Cả hai cần credential đã
-cấp qua biến môi trường (OAuth token hoặc API key); OAuth lưu riêng trong profile
-thật không được mang vào. Preflight `claude auth status --json` trong đúng môi
-trường phải trả loggedIn=true trước mỗi trial. Không ghi credential vào report.
+`--repeats` (alias `--runs`) hỗ trợ 2 hoặc 3 lần; gate yêu cầu ít nhất 2 và đủ
+mọi ID theo số lần lặp. Gate tính từ split thực tế: overall ≥90%, từng skill ≥80%,
+negative false-positive ≤10%, INVALID=0. Pilot hoặc batch thiếu không đạt gate;
+runner dừng theo nhóm đầu có INVALID. Budget chia cho tổng trial dự kiến.
 
-Runner chỉ mở tool Skill, giới hạn một lượt, dùng subprocess timeout và terminate
-ngay khi thấy Skill tool_use hoặc assistant không có tool. Nó không dùng plan mode.
-Budget tổng được chia đều cho số trial dự kiến và truyền cap vào từng lời gọi CLI;
-workers 1..4 chạy theo nhóm. Batch dừng khi tỷ lệ INVALID tích lũy lớn hơn 5%.
-Report chỉ có metrics, ID, expected/predicted labels và INVALID counts; nhãn skill
-lạ được rút về UNRECOGNIZED để không echo nội dung tùy ý từ CLI.
-
-Gate dev yêu cầu 120 trial: tổng >=108 đúng, mỗi skill >=15/18, negative false
-positive <=6/30 và mặc định INVALID=0. Helper cho phép tối đa 5% INVALID khi được
-bật rõ `allow_invalid=True`, đồng thời ghi chính sách này trong metrics. Live mặc
-định dùng chính sách 0; pilot hoặc batch thiếu số lượng không đạt gate dev 120.
-Không coi kết quả mock/offline là bằng chứng về độ chính xác routing live. CLI
-flags/auth schema cần được Coordinator xác minh với phiên bản Claude Code thực tế.
+HOME/config/project được dựng tạm; không đọc/copy profile thật ở oauth-env và
+project-sources. Preflight auth phải thành công trong chính môi trường trial.
+`host-auth-project` dùng auth/settings của host, chỉ chọn khi đã cho phép rõ việc đó;
+mode này không truyền cap CLI, nên budget là kế hoạch, không phải giới hạn cưỡng chế.
+Runner chỉ mở tool Skill, terminate ở boundary đầu, không bật Read/Bash/MCP.
+Report chỉ ghi metrics, IDs, labels và lỗi đã phân loại; không ghi prompt/transcript,
+credential hay stderr. Offline/mock không đo độ chính xác routing model thật.
 
 ### Spec-Lock
 

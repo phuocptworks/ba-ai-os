@@ -54,7 +54,7 @@ Toàn bộ tình huống dưới đây là giả lập trong cổng đặt lịc
    Tình huống (HomeCare): Workspace HomeCare gom hơn 25 skill có mô tả chung chung.
    AI làm sai: AI gọi skill báo cáo tuần khi người dùng muốn audit từng ID.
    Hậu quả: Output sai loại dù nội dung nghe hợp lý.
-   Lớp chặn trong `ba-ai-os`: Core giữ đúng 5 skill có trigger và Not for; routing eval dùng dev/held_out và init exact-5.
+   Lớp chặn trong `ba-ai-os`: Core giữ đúng 9 skill có trigger và Not for; routing eval dùng dev/held_out và kiểm init theo CORE_SKILLS.
 
 10. **Nhầm cài local với inference local**
    Tình huống (HomeCare): HomeCare cài CLI Python và skill vào máy thử.
