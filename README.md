@@ -1,3 +1,5 @@
+[English](README.en.md) | **Tiếng Việt**
+
 # ba-ai-os v1.0
 
 License: MIT · Python 3.11+ · Windows 10/11 và Linux.
