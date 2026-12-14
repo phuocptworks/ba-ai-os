@@ -58,20 +58,9 @@ python setup.py doctor
 
 ---
 
-### 3. Môi trường, quyền riêng tư và kiểm thử
+### 3. Quyền riêng tư & Tài liệu bảo trì
 
 - **Cài đặt local không cần tracker, Node, pip hay quyền Admin.** Python >= 3.11 và Claude Code cần cài sẵn qua kênh IT; `check_env.py` chỉ đọc và in mẫu ticket IT nếu máy còn thiếu.
 - **Claude Code gửi prompt lên cloud Anthropic.** Cài local không đổi luồng dữ liệu này, nên chỉ đưa thông tin được phép chia sẻ vào khung chat.
-- **Không sửa `~/.claude/CLAUDE.md` cá nhân:** Để bật `Safety Floor` cho một dự án, import `@~/.claude/ba-ai-os/safety-floor.md` trong `CLAUDE.md` của dự án đó (xem `sample-project/CLAUDE.md`). Adapter mặc định đặt `supports_hooks: false` (tự hạ sang chỉ đọc).
-
-```sh
-# Chạy test offline, eval và cổng clean-room
-python -m unittest discover -s tests -v
-python evals/routing_eval.py --offline-check
-python evals/spec_lock.py --self-check
-python scripts/clean_room_scan.py --commits
-python scripts/allowlist_tool.py --verify
-python scripts/install_git_hooks.py
-```
-
-Chi tiết bộ đánh giá `dev`/`held_out` và Spec-Lock nằm tại [evals/README.md](evals/README.md). Mã nguồn phát hành theo [MIT License](LICENSE); chính sách thành phần ngoài tại [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- **Không sửa `~/.claude/CLAUDE.md` cá nhân:** Để bật `Safety Floor` cho một dự án, import `@~/.claude/ba-ai-os/safety-floor.md` trong `CLAUDE.md` của dự án đó (xem `sample-project/CLAUDE.md`).
+- **Dành cho người bảo trì:** Xem cơ chế sync/rollback, bộ test, eval và cổng clean-room tại [docs/maintenance/README.md](docs/maintenance/README.md). Mã nguồn phát hành theo [MIT License](LICENSE).

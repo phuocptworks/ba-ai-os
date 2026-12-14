@@ -58,20 +58,9 @@ python setup.py doctor
 
 ---
 
-### 3. Environment, Privacy, and Verification
+### 3. Privacy & Maintainer Docs
 
 - **Local setup needs no external tracker, Node.js, pip, or Admin rights.** Install Python >= 3.11 and Claude Code via IT-approved channels; `check_env.py` is read-only and prints an IT request template if anything is missing.
 - **Claude Code sends prompts to Anthropic cloud.** Local setup does not change that boundary, so only paste data approved for sharing.
-- **Never touches your personal `~/.claude/CLAUDE.md`:** Turn on the Safety Floor per project with `@~/.claude/ba-ai-os/safety-floor.md` inside the project's `CLAUDE.md` (see `sample-project/CLAUDE.md`). The default adapter sets `supports_hooks: false` (fail-closed read-only).
-
-```sh
-# Offline tests, eval self-checks, and clean-room gates
-python -m unittest discover -s tests -v
-python evals/routing_eval.py --offline-check
-python evals/spec_lock.py --self-check
-python scripts/clean_room_scan.py --commits
-python scripts/allowlist_tool.py --verify
-python scripts/install_git_hooks.py
-```
-
-See [evals/README.md](evals/README.md) for the `dev`/`held_out` routing eval and Spec-Lock harness. Original code uses the [MIT License](LICENSE); third-party policy lives in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- **Never touches your personal `~/.claude/CLAUDE.md`:** Turn on the Safety Floor per project with `@~/.claude/ba-ai-os/safety-floor.md` inside the project's `CLAUDE.md` (see `sample-project/CLAUDE.md`).
+- **For maintainers:** See sync/rollback internals, test suites, evals, and clean-room gates in [docs/maintenance/README.en.md](docs/maintenance/README.en.md). Licensed under [MIT](LICENSE).
