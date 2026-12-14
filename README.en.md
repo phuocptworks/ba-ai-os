@@ -2,44 +2,58 @@
 
 # ba-ai-os (MIT)
 
-`ba-ai-os` provides 9 BA skills for Claude Code, the BA Safety Floor and 5 local
-tool packs. IT BAs, POs and PMs can prepare requirements, inspect backlog quality,
-plan verification and deliver developer handoffs from one open-source repository.
+`ba-ai-os` is an open-source, full-lifecycle AI toolkit for **IT BAs, POs, and PMs** using **Claude Code** (Windows 10/11 and Linux). It combines 9 original MIT BA skills, a shared safety floor, Office document read/write tools, technical spec validators, and token-saving Markdown conversion.
 
-The default runtime uses only the Python 3.11+ standard library on Windows 10/11
-and Linux. Core CLIs need no pip packages, Node, Rust, Chromium or Admin rights.
+All core tools run on the **Python 3.11+ standard library** with no Admin rights, mandatory pip packages, Node.js, Rust, or Docker, and leave personal skills and settings untouched.
 
-### Choose by requested output
+---
 
-| Skill | Owned deliverable |
-| --- | --- |
-| `ba-requirement-spec` | SRS/BRD, User Stories, AC, 12-dimension edge-case matrix; Word spec export. |
-| `ba-work-item-intake` | One bug/feature ticket, evidence, duplicate candidates and approval-ready payload. |
-| `ba-backlog-audit` | Per-ID owner/AC, aging and coverage findings; Excel audit export. |
-| `ba-verify-and-demo` | Test Cases, RTM, FK-checked demo data and multi-sheet Excel export. |
-| `ba-weekly-status` | Weekly/sprint progress, STATUS, Word brief or PPTX Weekly Deck. |
-| `ba-discovery-and-options` | Unapproved solution options, trade-offs, recommendation and proposed ADR. |
-| `ba-meeting-to-action` | Meeting minutes, agreed decisions, action items and open questions; Word MOM export. |
-| `ba-change-impact` | CR against a baseline, eight impact dimensions and Go/No-Go/Split recommendation. |
-| `ba-api-ui-blueprint` | OpenAPI JSON, UI/API/DB field map, HTML wireframe and offline diagram preview. |
+### Features
 
-Export format keeps the owning skill: an Excel RTM belongs to `ba-verify-and-demo`;
-an Excel backlog audit belongs to `ba-backlog-audit`. Skills label unknown facts
-and require scoped human approval before changing external systems.
+#### 1. Full BA Lifecycle Coverage (9 Original MIT Skills)
 
-### Local tools
+| Stage | Skill | Deliverables |
+|---|---|---|
+| **Discovery & Options** | `ba-discovery-and-options` | Problem framing, Option A/B/C comparison with trade-offs, recommendation, and proposed ADR |
+| **Meetings & Actions** | `ba-meeting-to-action` | Minutes of Meeting (MOM), agreed decisions, action items with owners/deadlines, open questions; `.docx` export |
+| **Requirement Specs** | `ba-requirement-spec` | SRS/BRD with In/Out scope, actors, business rules, measurable User Stories + AC, 12-dimension edge-case matrix; `.docx` export |
+| **Change Impact** | `ba-change-impact` | 8-dimension Change Request impact analysis (Flow, Role, UI, API, DB, Backlog, Test, Rollout) with Go/No-Go/Split advice; `.docx`/`.xlsx` export |
+| **Dev & UI Handoff** | `ba-api-ui-blueprint` | OpenAPI JSON contract, UI/API/DB Field Mapping (`.xlsx`), clickable offline HTML wireframe, and offline Mermaid diagram preview |
+| **Work Item Intake** | `ba-work-item-intake` | Observations-first bug/feature draft, duplicate check against backlog, and approval-gated payload |
+| **Backlog Audit** | `ba-backlog-audit` | Per-ID audit for missing owners, missing AC, and stale items with explicit coverage status; multi-sheet `.xlsx` report |
+| **Verification & Demo** | `ba-verify-and-demo` | Multi-sheet Testcase/RTM workbook (`.xlsx`) plus FK-verified Vietnamese demo data (`.sql`, UTF-8 BOM `.csv`, `.json`) |
+| **Weekly Reporting** | `ba-weekly-status` | Weekly progress report (Markdown, `.docx`, or 16:9 `.pptx` deck) and `./.ba-os/` project memory updates |
 
-| Pack | Capability |
-| --- | --- |
-| `local-memory` | STATUS, facts and ADR files under `./.ba-os/`, with path containment. |
-| `csv-json-tracker` | Read, search and audit CSV/JSON with coverage and unassessable-field reporting. |
-| `test-data-factory` | SQL, UTF-8 BOM CSV and JSON generation with SQLite CHECK/FK validation. |
-| `office-docs` | Read, write and verify DOCX/XLSX/PPTX; cached Markdown conversion. |
-| `spec-validators` | OpenAPI JSON checks, field maps, Mermaid lint and offline prototypes. |
+#### 2. Office Documents & Token-Saving Reads
 
-### Install and check
+- **Direct Office export (`.docx`, `.xlsx`, `.pptx`):** Generates structured Word specs and MOMs with tables and page numbers, multi-sheet Excel workbooks with freeze panes, filters, formulas, and status fills, and 16:9 PowerPoint decks with automatic pagination and structural checks.
+- **Convert-Before-Read (`office-docs`):** Converts `.docx`, `.xlsx`, `.pptx`, `.html`, `.csv`, and `.json` into compact cached Markdown under `./.ba-os/converted/` before Claude reads them. Automatically detects [Microsoft MarkItDown](https://github.com/microsoft/markitdown) (MIT, optional non-Admin install via `pip install --user "markitdown[pdf,docx,xlsx,pptx]"`) for `.pdf`, `.doc`, `.xls`, and more, with an opt-in Read guard hook.
 
-Run from the repository root. Use `python3` on Linux or `py -3` on Windows.
+#### 3. Local Tool Packs
+
+- **Project memory (`local-memory`):** Stores `STATUS.md`, `facts.md`, and `decisions/ADR-NNN.md` inside each project's `./.ba-os/` folder.
+- **Test data generator (`test-data-factory`):** Creates realistic `vi_VN` datasets validated with SQLite `PRAGMA foreign_keys = ON` and exports `.sql`, UTF-8 BOM `.csv`, and `.json`.
+- **Backlog tracking (`csv-json-tracker`):** Reads, searches, and audits `.csv`/`.json` backlogs (plus `.xlsx` via `office-docs`) with explicit coverage reporting.
+- **Technical validators (`spec-validators`):** Validates OpenAPI 3.0/3.1 JSON, extracts Field Mapping tables, lints Mermaid diagrams with an offline preview, and builds self-contained interactive HTML wireframes.
+
+#### 4. Built-in Guardrails (`BA Safety Floor`)
+
+- **No invented details:** Unknown SLAs, owners, deadlines, priority, or root causes stay marked as `Open Questions` or `TBD`.
+- **Read and plan before writing:** External mutations always present a preview for explicit human approval.
+- **Spec-Lock on edits:** Keeps `MUST`, `SHALL`, `phải`, `không được`, numbers, operators, IDs, enums, and field names intact when editing prose.
+- **No false clean audits:** Flags truncated pages and missing columns as `Unassessable` instead of reporting zero issues.
+- **Facts, Assumptions, and Recommendations separated**, with readback checks on generated files.
+
+#### 5. Ready-to-Run Sample Project (No Token Needed)
+
+- **HomeCare Booking ([sample-project/README.md](sample-project/README.md)):** Sample fixtures for all 9 skills, runnable end-to-end in 10 minutes.
+- **10 BA AI Pitfalls ([docs/ba-ai-pitfalls.md](docs/ba-ai-pitfalls.md)):** Common AI failure modes in BA work and the check that catches each one.
+
+---
+
+### Quick Setup
+
+Run from the repository root *(use `python3` on Linux, or `py -3` on Windows)*:
 
 ```sh
 python3 -B check_env.py
@@ -49,46 +63,11 @@ python3 -B setup.py sync
 python3 -B setup.py doctor
 ```
 
-`init` creates `local/profile.toml` and preserves existing sample inputs. For an
-older profile, `python3 -B setup.py init --upgrade-profile` appends missing defaults.
-`sync` copies tools to `~/.claude/ba-ai-os/` and nine skills to `~/.claude/skills/`,
-protecting manual edits and private skills. `sync --rollback` restores the prior snapshot.
+To upgrade an existing profile, run `python3 -B setup.py init --upgrade-profile` then `sync`; use `sync --rollback` to restore the previous snapshot. See [core/README.md](core/README.md) and [packs/tools/office-docs/README.md](packs/tools/office-docs/README.md) for details.
 
-Doctor checks managed files, enabled packs and skill tool availability. A skill
-falls back to Markdown when `office-docs` or `spec-validators` is disabled, clearly
-labeling unexecuted exports/checks. See [sync details](core/README.md).
+---
 
-### Convert before reading
+### Notes & Maintenance
 
-```sh
-python3 -B packs/tools/office-docs/office_docs.py to-md input.docx
-python3 -B packs/tools/office-docs/office_docs.py to-md backlog.xlsx --stdlib-only --max-rows 200
-```
-
-The JSON receipt points to `.ba-os/converted/<stem>-<sha8>.md`. Read that file to
-save tokens. Matching SHA-256 and options reuse the cache. Native stdlib formats
-are DOCX, XLSX, PPTX, HTML, CSV, TSV and JSON; full audits require the complete data.
-
-[Microsoft MarkItDown](https://github.com/microsoft/markitdown) is an optional MIT
-converter, detected when installed separately. The non-Admin install command is:
-
-```sh
-pip install --user "markitdown[pdf,docx,xlsx,pptx]"
-```
-
-Native formats fall back to stdlib when MarkItDown is unavailable or fails. PDF
-can also try an existing `pdftotext`; extended formats need an appropriate converter.
-The Read guard is opt-in; see [office-docs setup and raw-source exceptions](packs/tools/office-docs/README.md).
-
-### Examples and maintenance
-
-[HomeCare Booking](sample-project/README.md) covers all nine skills without a
-tracker token. [Ten BA pitfalls](docs/ba-ai-pitfalls.md) illustrate common failures.
-
-Python CLIs process files locally. Claude Code prompts still use cloud inference;
-provide only data you may share. Setup leaves personal CLAUDE.md files alone.
-A project can import `@~/.claude/ba-ai-os/safety-floor.md` in its own CLAUDE.md.
-
-Original code and skills use [MIT](LICENSE), with no bundled third-party skills.
-See the [maintainer guide](docs/maintenance/README.en.md), [eval guide](evals/README.md)
-and [optional component notices](THIRD_PARTY_NOTICES.md).
+- **Data classification:** Local scripts process files on your machine, while Claude Code sends prompts to Anthropic cloud. Only share project data approved under your policy.
+- **License & maintenance:** Original code and skills are released under [MIT License](LICENSE) with no bundled third-party skills. See the [maintainer guide](docs/maintenance/README.en.md), [eval guide](evals/README.md), and [optional component notices](THIRD_PARTY_NOTICES.md).

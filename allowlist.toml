@@ -20,12 +20,12 @@ sha256 = "0f0bf7c109cb2531aabbf4be030e34bba35386e4ab4b56c8e6a3e58ac7a65b1b"
 [files."README.en.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "ce87662281f32d26b688158510bef52fb5f473bcff3460abf116c59da1dc25ad"
+sha256 = "819dd4314f906d63d6fd98c7df0d1b1889b5e967c9e0e5a797d0df8d2e45ae5b"
 
 [files."README.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "9771abdedf1a89ed59a801b45e5bb5a8c85b627279317a8e4ab8e2f83de53238"
+sha256 = "4e4b83a76803a79cde1dbc0f0e5cb9ed41e1303d492a58b4637fe22fea23755f"
 
 [files."THIRD_PARTY_NOTICES.md"]
 provenance = "original"
@@ -35,7 +35,7 @@ sha256 = "b4574d44703139a242b1b111120d9188b057f55e33df4ea7bc56ca2172a7ca72"
 [files."allowlist.toml"]
 provenance = "original"
 license = "MIT"
-sha256 = "a7384f47f8c9661fcd0b4bb4ca6bec552f4c33286aefe494436b8992f03d21bb"
+sha256 = "48b292a2698a7ccb6c106d6a794174bca3235cc751b5983d968f3557ab4dd821"
 
 [files."check_env.py"]
 provenance = "original"
