@@ -6,6 +6,7 @@ import importlib.util
 import json
 import sys
 from pathlib import Path
+from datetime import date, datetime
 
 # Import cục bộ hỗ trợ tên thư mục pack có dấu gạch nối qua importlib.
 _spec = importlib.util.spec_from_file_location('ba_tracker_contract', Path(__file__).with_name('contract.py'))
@@ -77,7 +78,9 @@ def get_item(source, item_id):
     return result.to_dict()
 
 
-def search_items(source, query):
+def search_items(source, query, limit=None, offset=0):
+    if type(offset) is not int or offset < 0 or (limit is not None and (type(limit) is not int or limit < 0)):
+        raise ValueError("limit/offset phải là số nguyên không âm")
     result = load(source)
     if result.status in {'ok', 'empty'}:
         result.items = [item for item in result.items if any(str(query).casefold() in str(v).casefold() for v in item.values())]
@@ -85,16 +88,79 @@ def search_items(source, query):
         result.total_known = result.fetched_count
         result.status = 'ok' if result.items else 'empty'
         result.coverage_note = 'Đã xét toàn bộ file cho truy vấn được yêu cầu.'
+        result.items = result.items[offset:] if limit is None else result.items[offset:offset + limit]
+        result.fetched_count = len(result.items)
+        result.pagination_complete = offset == 0 and result.fetched_count == result.total_known
+        if not result.pagination_complete:
+            result.status = 'partial'
+            result.coverage_note = 'Chỉ có một phần kết quả tìm kiếm.'
     return result.to_dict()
 
 
-def main():
+def audit_items(source, required_fields, as_of=None, stale_days=30, limit=None, offset=0):
+    if type(stale_days) is not int or stale_days < 0:
+        raise ValueError('stale-days phải là số nguyên không âm')
+    anchor = date.fromisoformat(as_of) if as_of else None
+    if anchor and anchor.isoformat() != as_of:
+        raise ValueError('--as-of phải là YYYY-MM-DD')
+    envelope = list_items(source, limit, offset, required_fields)
+    result = _contract.evaluate_audit_readiness(envelope, required_fields)
+    stale = {'as_of': as_of, 'stale_days': stale_days, 'stale_items': [], 'unassessable_ids': []}
+    if 'updated_at' not in result['available_fields']:
+        stale['assessment'] = 'Không đánh giá được (thiếu cột updated_at)'
+    elif anchor is None:
+        stale['assessment'] = 'Không đánh giá được (thiếu --as-of)'
+    else:
+        stale['assessment'] = 'Đã đánh giá trên các item được trả về'
+        for item in result['items']:
+            try:
+                raw_date = str(item.get('updated_at', ''))
+                updated = date.fromisoformat(raw_date) if len(raw_date) == 10 else datetime.fromisoformat(raw_date).date()
+                age = (anchor - updated).days
+                if age < 0:
+                    raise ValueError('Ngày cập nhật sau as-of')
+            except ValueError:
+                stale['unassessable_ids'].append(item.get('id'))
+                continue
+            if age > stale_days:
+                stale['stale_items'].append({'id': item.get('id'), 'age_days': age,
+                                             'status': item.get('status')})
+        if stale['unassessable_ids']:
+            stale['assessment'] = 'Không đánh giá được một số ngày updated_at'
+    result['stale_check'] = stale
+    return result
+
+
+def main(argv=None):
+    argv = list(sys.argv[1:] if argv is None else argv)
+    # Giữ cú pháp P1: tracker.py source [--limit N] [--offset N].
+    command = argv.pop(0) if argv and argv[0] in {'list', 'audit', 'search'} else 'list'
     parser = argparse.ArgumentParser()
     parser.add_argument('source')
     parser.add_argument('--limit', type=int)
     parser.add_argument('--offset', type=int, default=0)
-    args = parser.parse_args()
-    print(json.dumps(list_items(args.source, args.limit, args.offset), ensure_ascii=False, indent=2))
+    if command == 'audit':
+        parser.add_argument('--require', required=True)
+        parser.add_argument('--as-of')
+        parser.add_argument('--stale-days', type=int, default=30)
+    if command == 'search':
+        parser.add_argument('--query', required=True)
+    args = parser.parse_args(argv)
+    try:
+        if command == 'audit':
+            fields = [f.strip() for f in args.require.split(',') if f.strip()]
+            if not fields:
+                raise ValueError('--require cần ít nhất một trường')
+            value = audit_items(args.source, fields, args.as_of, args.stale_days, args.limit, args.offset)
+        elif command == 'search':
+            value = search_items(args.source, args.query, args.limit, args.offset)
+        else:
+            value = list_items(args.source, args.limit, args.offset)
+        print(json.dumps(value, ensure_ascii=False, indent=2))
+        return 0
+    except ValueError as exc:
+        parser.error(str(exc))
+
 
 if __name__ == '__main__':
-    main()
+    raise SystemExit(main())

@@ -116,3 +116,51 @@ class SemanticTests(unittest.TestCase):
         for kwargs in [{'offset': -1}, {'limit': -1}, {'limit': True}]:
             with self.assertRaises(ValueError):
                 tracker.list_items(self.source, **kwargs)
+
+    def test_complete_page_with_known_missing_rows_is_unknown(self):
+        result = tracker.list_items(self.source)
+        result['total_known'] = 12
+        assessed = self.assess(result)
+        self.assertEqual(assessed['status'], 'unknown')
+        self.assertFalse(assessed['audit_ready'])
+        self.assertIn('pagination_complete', assessed['coverage_note'])
+
+    def cli(self, *args):
+        import subprocess
+        import sys
+        result = subprocess.run([sys.executable, str(Path(tracker.__file__)), *map(str, args)],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return json.loads(result.stdout)
+
+    def test_cli_audit_require_as_of(self):
+        self.source.write_text('id,owner,acceptance_criteria,updated_at,status\n1,,Đủ,2026-10-01,in_progress\n2,An,,2026-12-01,todo\n', encoding='utf-8-sig')
+        result = self.cli('audit', self.source, '--require', 'owner,acceptance_criteria', '--as-of', '2026-12-14')
+        self.assertTrue(result['audit_ready'])
+        self.assertEqual(result['unassessable_fields'], [])
+        self.assertEqual(result['missing_values_by_field'], {'owner': 1, 'acceptance_criteria': 1})
+        self.assertEqual(result['stale_check']['stale_items'], [{'id': '1', 'age_days': 74, 'status': 'in_progress'}])
+        self.assertEqual(result, self.cli('audit', self.source, '--require', 'owner,acceptance_criteria', '--as-of', '2026-12-14'))
+        self.assertFalse(self.cli('audit', self.source, '--require', 'owner', '--limit', '1', '--as-of', '2026-12-14')['audit_ready'])
+
+    def test_cli_audit_missing_updated_at_and_anchor(self):
+        result = self.cli('audit', self.source, '--require', 'owner', '--as-of', '2026-12-14')
+        self.assertEqual(result['stale_check']['assessment'], 'Không đánh giá được (thiếu cột updated_at)')
+        self.source.write_text('id,updated_at\n1,2026-12-01\n')
+        self.assertEqual(self.cli('audit', self.source, '--require', 'id')['stale_check']['assessment'], 'Không đánh giá được (thiếu --as-of)')
+
+    def test_stale_boundary_invalid_future_and_no_clock(self):
+        self.source.write_text('id,updated_at\n1,2026-11-14\n2,2026-11-13\n3,invalid\n4,2026-12-15\n')
+        result = tracker.audit_items(self.source, ['id'], '2026-12-14')
+        self.assertEqual([r['id'] for r in result['stale_check']['stale_items']], ['2'])
+        self.assertEqual(result['stale_check']['unassessable_ids'], ['3', '4'])
+        with self.assertRaises(ValueError):
+            tracker.audit_items(self.source, ['id'], 'not-a-date')
+
+    def test_cli_search_and_legacy_list(self):
+        result = self.cli('search', self.source, '--query', 'đÁNH')
+        self.assertEqual(result['items'][0]['id'], '2')
+        self.assertEqual(result['total_known'], 1)
+        self.assertTrue(result['pagination_complete'])
+        self.assertEqual(self.cli(self.source), self.cli('list', self.source))
+        self.assertEqual(self.cli('search', self.source, '--query', '', '--limit', '1')['status'], 'partial')

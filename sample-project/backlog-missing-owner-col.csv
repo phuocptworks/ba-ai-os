@@ -1,0 +1,13 @@
+﻿id,title,status,acceptance_criteria,updated_at
+HC-001,Chọn khung giờ bảo trì,done,AC-01: Kết quả chọn khung giờ bảo trì hiển thị theo thao tác đã xác nhận.,2026-12-01
+HC-002,Đổi lịch vẫn giữ đơn,in_progress,AC-02: Kết quả đổi lịch vẫn giữ đơn hiển thị theo thao tác đã xác nhận.,2026-10-01
+HC-003,Phí hủy sát giờ,todo,,2026-11-20
+HC-004,Quyền xem địa chỉ của kỹ thuật viên,in_progress,AC-04: Kết quả quyền xem địa chỉ của kỹ thuật viên hiển thị theo thao tác đã xác nhận.,2026-10-15
+HC-005,Thông báo khi khung giờ hết chỗ,todo,AC-05: Kết quả thông báo khi khung giờ hết chỗ hiển thị theo thao tác đã xác nhận.,2026-11-30
+HC-006,Danh sách thiết bị gia dụng,done,AC-06: Kết quả danh sách thiết bị gia dụng hiển thị theo thao tác đã xác nhận.,2026-12-01
+HC-007,Nhắc lịch bảo trì,in_progress,,2026-11-01
+HC-008,Bộ lọc lịch theo thiết bị,todo,AC-08: Kết quả bộ lọc lịch theo thiết bị hiển thị theo thao tác đã xác nhận.,2026-11-25
+HC-009,Lịch sử thay đổi lịch,todo,AC-09: Kết quả lịch sử thay đổi lịch hiển thị theo thao tác đã xác nhận.,2026-11-28
+HC-010,Phân công kỹ thuật viên,in_progress,AC-10: Kết quả phân công kỹ thuật viên hiển thị theo thao tác đã xác nhận.,2026-10-20
+HC-011,Hiển thị phí trước xác nhận,todo,AC-11: Kết quả hiển thị phí trước xác nhận hiển thị theo thao tác đã xác nhận.,2026-11-29
+HC-012,Khôi phục lịch sau lỗi mạng,todo,,2026-12-01

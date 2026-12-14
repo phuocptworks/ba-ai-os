@@ -232,3 +232,214 @@ class SetupTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(self.settings.read_bytes(), self.original)
         self.assertFalse((self.home / '.ai-os').exists())
+
+    def test_p2_five_skills_and_exact_validator(self):
+        self.install()
+        for name in engine.CORE_SKILLS:
+            rel = f'.claude/skills/{name}/SKILL.md'
+            self.assertTrue(engine.is_managed_path(rel))
+            self.assertIn(rel, self.state()['managed_files'])
+            self.assertEqual((self.home / rel).read_bytes(), (self.repo / 'core/skills' / name / 'SKILL.md').read_bytes())
+        for rel in ['.claude/skills/ba-user-own/SKILL.md', '.claude/skills/ba-requirement-spec/../bad',
+                    '.claude/ba-ai-os//file', '.claude/ba-ai-os/./file', '.claude/ba-ai-os/',
+                    '/.claude/ba-ai-os/file', '.claude/skills/ba-requirement-spec', '.claude/ba-ai-os/C:bad']:
+            self.assertFalse(engine.is_managed_path(rel), rel)
+        self.assertEqual(engine.canary(self.home), [])
+
+    def test_p2_corrupt_ba_user_own_state_rejected(self):
+        self.install()
+        rel = '.claude/skills/ba-user-own/SKILL.md'
+        user = self.home / rel
+        user.parent.mkdir()
+        user.write_text('Nội dung riêng', encoding='utf-8')
+        state = self.state()
+        state['managed_files'][rel] = engine.sha(user.read_bytes())
+        (self.home / '.ai-os/managed-state.json').write_text(json.dumps(state))
+        for args in [('sync', '--force'), ('sync', '--rollback'), ('doctor',)]:
+            self.assertEqual(self.command(*args)[0], 1)
+        self.assertEqual(user.read_text(encoding='utf-8'), 'Nội dung riêng')
+
+    def test_p2_unmanaged_collision_even_force_atomic(self):
+        self.initialize()
+        name = engine.CORE_SKILLS[0]
+        target = self.home / '.claude/skills' / name
+        target.mkdir()
+        own = target / 'notes.md'
+        own.write_text('Người dùng sở hữu', encoding='utf-8')
+        for args in [('sync',), ('sync', '--force')]:
+            code, output = self.command(*args)
+            self.assertEqual(code, 0)
+            self.assertIn('bỏ qua toàn bộ skill', output)
+            self.assertEqual(list(target.iterdir()), [own])
+            self.assertEqual(self.state()['skipped_skills'][name], 'collision')
+            self.assertNotIn(f'.claude/skills/{name}/SKILL.md', self.state()['managed_files'])
+        self.assertEqual(engine.canary(self.home), [])
+
+    def test_p2_preexisting_empty_skill_directory_collision(self):
+        self.initialize()
+        name = engine.CORE_SKILLS[0]
+        target = self.home / '.claude/skills' / name
+        target.mkdir()
+        self.assertEqual(self.command('sync', '--force')[0], 0)
+        self.assertFalse((target / 'SKILL.md').exists())
+        self.assertEqual(self.state()['skipped_skills'][name], 'collision')
+
+    def test_p2_unmanaged_file_added_to_managed_skill_force_skips(self):
+        self.install()
+        name = engine.CORE_SKILLS[0]
+        target = self.home / '.claude/skills' / name
+        original = (target / 'SKILL.md').read_bytes()
+        (target / 'mine.md').write_text('Riêng')
+        (self.repo / 'core/skills' / name / 'SKILL.md').write_text('Nguồn mới')
+        self.assertEqual(self.command('sync', '--force')[0], 0)
+        self.assertEqual((target / 'SKILL.md').read_bytes(), original)
+        self.assertEqual(self.state()['skipped_skills'][name], 'collision')
+
+    def test_p2_user_edit_skips_entire_skill(self):
+        name = engine.CORE_SKILLS[0]
+        source = self.repo / 'core/skills' / name
+        (source / 'reference.md').write_text('Bản gốc')
+        self.install()
+        target = self.home / '.claude/skills' / name
+        (target / 'SKILL.md').write_text('Người dùng sửa')
+        (source / 'reference.md').write_text('Bản mới')
+        (source / 'new.md').write_text('Mới')
+        code, output = self.command('sync')
+        self.assertEqual(code, 0)
+        self.assertIn('bỏ qua toàn bộ skill', output)
+        self.assertEqual((target / 'reference.md').read_text(), 'Bản gốc')
+        self.assertFalse((target / 'new.md').exists())
+        self.assertEqual((target / 'SKILL.md').read_text(), 'Người dùng sửa')
+        self.assertEqual(self.command('sync', '--force')[0], 0)
+        self.assertEqual((target / 'reference.md').read_text(), 'Bản mới')
+
+    def test_p2_stale_cleanup_and_rollback(self):
+        name = engine.CORE_SKILLS[0]
+        source = self.repo / 'core/skills' / name / 'references/old.md'
+        source.parent.mkdir()
+        source.write_text('Tài liệu cũ')
+        self.install()
+        rel = f'.claude/skills/{name}/references/old.md'
+        source.unlink()
+        self.assertEqual(self.command('sync')[0], 0)
+        self.assertNotIn(rel, self.state()['managed_files'])
+        self.assertFalse((self.home / rel).parent.exists())
+        self.assertEqual(self.command('sync', '--rollback')[0], 0)
+        self.assertEqual((self.home / rel).read_text(), 'Tài liệu cũ')
+        self.assertIn(rel, self.state()['managed_files'])
+
+    def test_p2_stale_pack_cleanup_preserves_user_edits(self):
+        self.install()
+        state = self.state()
+        rel = '.claude/ba-ai-os/retired/nested/old.txt'
+        target = self.home / rel
+        target.parent.mkdir(parents=True)
+        target.write_text('Cũ')
+        state['managed_files'][rel] = engine.sha(target.read_bytes())
+        (self.home / '.ai-os/managed-state.json').write_text(json.dumps(state))
+        self.assertEqual(self.command('sync')[0], 0)
+        self.assertFalse(target.parent.parent.exists())
+        self.assertEqual(self.command('sync', '--rollback')[0], 0)
+        target.write_text('Đã sửa')
+        self.assertEqual(self.command('sync')[0], 0)
+        self.assertEqual(target.read_text(), 'Đã sửa')
+
+    def test_p2_rollback_protects_post_sync_skill_edit(self):
+        self.install()
+        target = self.home / '.claude/skills' / engine.CORE_SKILLS[0] / 'SKILL.md'
+        target.write_text('Sửa sau sync')
+        settings = self.settings.read_bytes()
+        with self.assertRaisesRegex(ValueError, 'người dùng sửa'):
+            engine.rollback(self.home)
+        self.assertEqual(target.read_text(), 'Sửa sau sync')
+        self.assertEqual(self.settings.read_bytes(), settings)
+
+    def test_p2_rollback_removes_only_empty_managed_skill_dirs(self):
+        self.install()
+        self.assertEqual(self.command('sync', '--rollback')[0], 0)
+        self.assertTrue((self.home / '.claude/skills').is_dir())
+        self.assertTrue(self.skill.is_file())
+        for name in engine.CORE_SKILLS:
+            self.assertFalse((self.home / '.claude/skills' / name).exists())
+
+    def test_p2_skills_symlink_skips_and_core_syncs(self):
+        self.initialize()
+        shutil.rmtree(self.home / '.claude/skills')
+        outside = self.root / 'outside'
+        outside.mkdir()
+        (self.home / '.claude/skills').symlink_to(outside, target_is_directory=True)
+        code, output = self.command('sync')
+        self.assertEqual(code, 0)
+        self.assertIn('symlink', output)
+        self.assertEqual(list(outside.iterdir()), [])
+        self.assertTrue((self.home / '.claude/ba-ai-os/safety-floor.md').is_file())
+        self.assertEqual(self.state()['skipped_skills'], dict.fromkeys(engine.CORE_SKILLS, 'symlink'))
+        self.assertEqual(engine.canary(self.home), [])
+        self.assertEqual(self.command('sync', '--rollback')[0], 0)
+        self.assertTrue((self.home / '.claude/skills').is_symlink())
+
+    def test_p2_canary_requires_five_skills(self):
+        self.install()
+        state = self.state()
+        state['managed_files'].pop(f'.claude/skills/{engine.CORE_SKILLS[0]}/SKILL.md')
+        (self.home / '.ai-os/managed-state.json').write_text(json.dumps(state))
+        self.assertTrue(any('Thiếu core skill' in f for f in engine.canary(self.home)))
+
+    def test_p2_init_preserves_existing_sample_and_adds_missing_issues(self):
+        sample = self.repo / 'sample-project'
+        sample.mkdir()
+        (sample / 'README.md').write_text('HomeCare hiện có')
+        self.initialize()
+        self.assertEqual((sample / 'README.md').read_text(), 'HomeCare hiện có')
+        self.assertTrue((sample / 'issues.csv').read_bytes().startswith(b'\xef\xbb\xbf'))
+
+    def test_p2_rollback_protects_unchanged_skill_outside_latest_snapshot(self):
+        self.install()
+        floor = self.repo / 'core/safety-floor.md'
+        floor.write_text(floor.read_text() + '\nThay đổi nguồn giả lập.\n')
+        self.assertEqual(self.command('sync')[0], 0)
+        target = self.home / '.claude/skills' / engine.CORE_SKILLS[0] / 'SKILL.md'
+        target.write_text('Sửa sau sync chỉ cập nhật floor')
+        with self.assertRaisesRegex(ValueError, 'người dùng sửa'):
+            engine.rollback(self.home)
+        self.assertEqual(target.read_text(), 'Sửa sau sync chỉ cập nhật floor')
+
+    def test_p2_stale_user_skill_file_kept_even_force(self):
+        name = engine.CORE_SKILLS[0]
+        source = self.repo / 'core/skills' / name / 'old.md'
+        source.write_text('Nguồn cũ')
+        self.install()
+        target = self.home / '.claude/skills' / name / 'old.md'
+        target.write_text('Người dùng sửa file cũ')
+        source.unlink()
+        self.assertEqual(self.command('sync', '--force')[0], 0)
+        self.assertEqual(target.read_text(), 'Người dùng sửa file cũ')
+        self.assertIn(f'.claude/skills/{name}/old.md', self.state()['managed_files'])
+
+    def test_p2_skills_become_symlink_after_install_core_still_syncs(self):
+        self.install()
+        shutil.move(self.home / '.claude/skills', self.root / 'moved-skills')
+        (self.home / '.claude/skills').symlink_to(self.root / 'moved-skills', target_is_directory=True)
+        floor = self.repo / 'core/safety-floor.md'
+        floor.write_text('Floor mới giả lập')
+        self.assertEqual(self.command('sync')[0], 0)
+        self.assertEqual((self.home / '.claude/ba-ai-os/safety-floor.md').read_text(), 'Floor mới giả lập')
+        self.assertEqual(self.state()['skipped_skills'], dict.fromkeys(engine.CORE_SKILLS, 'symlink'))
+
+    def test_p2_failure_mid_skill_sync_restores_snapshot(self):
+        self.initialize()
+        real_replace = os.replace
+        failed = False
+        def interrupted(source, target):
+            nonlocal failed
+            if Path(target).as_posix().endswith('/ba-backlog-audit/SKILL.md') and not failed:
+                failed = True
+                raise OSError('Gián đoạn giả lập giữa các skill')
+            return real_replace(source, target)
+        with patch('core.engine.os.replace', side_effect=interrupted):
+            self.assertEqual(self.command('sync')[0], 1)
+        self.assertTrue(failed)
+        self.assertEqual(self.settings.read_bytes(), self.original)
+        self.assertFalse((self.home / '.ai-os/managed-state.json').exists())
+        for name in engine.CORE_SKILLS:
+            self.assertFalse((self.home / '.claude/skills' / name).exists())

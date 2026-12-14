@@ -38,12 +38,16 @@ def evaluate_audit_readiness(envelope, required_fields):
     if valid:
         valid = (len(items) == count and not (set(fields) & set(missing))
                  and (value['total_known'] is None or count <= value['total_known'])
+                 and not (value['pagination_complete'] and value['total_known'] is not None
+                          and count < value['total_known'])
                  and all(set(item) <= set(fields) for item in items))
     if not valid:
         value['status'] = 'unknown'
         value['audit_ready'] = False
-        value['coverage_note'] = 'Envelope không hợp lệ hoặc fetched_count không khớp items.'
+        value['coverage_note'] = 'Envelope không nhất quán: fetched_count/items/total_known hoặc pagination_complete không khớp.'
         value['field_assessments'] = {}
+        value['unassessable_fields'] = required
+        value['missing_values_by_field'] = {}
         return value
     absent = [f for f in required if f not in fields or f in missing]
     value['missing_fields'] = list(dict.fromkeys(missing + absent))
@@ -56,6 +60,8 @@ def evaluate_audit_readiness(envelope, required_fields):
                         for item in items)
             assessments[name] = {'assessment': 'Đã đánh giá giá trị', 'missing_value_count': blank}
     value['field_assessments'] = assessments
+    value['unassessable_fields'] = absent
+    value['missing_values_by_field'] = {f: a['missing_value_count'] for f, a in assessments.items()}
     value['audit_ready'] = (value['status'] == 'ok' and value['pagination_complete'] is True
                             and len(items) == count and not absent)
     return value

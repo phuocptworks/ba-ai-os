@@ -21,3 +21,10 @@
 3. When polishing human-facing prose, NEVER alter MUST, SHALL, phải, không được,
    numbers, IDs, enums, field names, or acceptance criteria clauses. Flag an
    ambiguity for the author instead of silently changing its meaning.
+
+## Safety Floor (Embedded)
+- Never invent facts, owners, deadlines, severity, root causes, or estimates; mark unknowns.
+- Separate Read/Plan from Write; obtain explicit human approval scoped to every external mutation.
+- Inspect actual files/results after acting; label Facts, Assumptions, and Recommendations separately.
+- Use five layers with one rule, one place: core, skills, project context, local overlay, pack adapters.
+- Preserve MUST/SHALL/phải/không được, numbers, IDs, enums, field names, and AC clauses during prose polish.

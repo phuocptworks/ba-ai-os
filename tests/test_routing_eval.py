@@ -1,0 +1,283 @@
+# SPDX-License-Identifier: MIT
+import argparse
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from core.engine import CORE_SKILLS
+from tests.helpers import ROOT, module
+
+routing = module('ba_routing_eval', 'evals/routing_eval.py')
+
+
+def init_event(**changes):
+    return {'type': 'system', 'subtype': 'init', 'skills': list(CORE_SKILLS),
+            'model': 'synthetic-model', 'apiKeySource': 'env', **changes}
+
+
+def assistant(content):
+    return {'type': 'assistant', 'message': {'content': content}}
+
+
+def call(skill=None, key='skill'):
+    return {'type': 'tool_use', 'name': 'Skill', 'input': {key: skill or CORE_SKILLS[0]}}
+
+
+def stream(*events):
+    return '\n'.join(json.dumps(e, ensure_ascii=False) for e in events) + '\n'
+
+
+class RoutingTests(unittest.TestCase):
+    def data(self):
+        return json.loads((ROOT / 'evals/routing_prompts.json').read_text())
+
+    def test_dataset_exact_counts_and_unique_prompts(self):
+        data = self.data()
+        self.assertTrue(routing.validate_dataset(data))
+        self.assertEqual(len(data['dev']), 40)
+        self.assertEqual(len(data['held_out']), 20)
+        self.assertEqual(sum(p['expected_skill'] is None for p in data['dev']), 10)
+        self.assertEqual(sum(p['expected_skill'] is None for p in data['held_out']), 5)
+        self.assertEqual(len({p['prompt'] for rows in data.values() for p in rows}), 60)
+
+    def test_dataset_bad_count_duplicate_id_and_unknown_label(self):
+        data = self.data()
+        data['dev'].pop()
+        with self.assertRaises(ValueError):
+            routing.validate_dataset(data)
+        data = self.data()
+        data['held_out'][0]['id'] = data['dev'][0]['id']
+        with self.assertRaises(ValueError):
+            routing.validate_dataset(data)
+        data = self.data()
+        data['dev'][0]['expected_skill'] = 'unknown'
+        with self.assertRaises(ValueError):
+            routing.validate_dataset(data)
+
+    def test_init_exact_five_and_extract_metadata(self):
+        for skills in [list(reversed(CORE_SKILLS)), [{'name': s} for s in CORE_SKILLS],
+                       list(CORE_SKILLS) + ['debug', 'doctor']]:
+            parsed = routing.parse_stream(stream(init_event(skills=skills), assistant([call()])))
+            self.assertTrue(parsed['valid'])
+            self.assertEqual(parsed['model'], 'synthetic-model')
+            self.assertEqual(parsed['apiKeySource'], 'env')
+        for skills in [list(CORE_SKILLS)[:-1], list(CORE_SKILLS) + ['ba-user-own'],
+                       list(CORE_SKILLS) + ['custom-leaked-skill'],
+                       [CORE_SKILLS[0]] * 5, None, 'not-a-list']:
+            result = routing.parse_stream(stream(init_event(skills=skills), assistant([call()])))
+            self.assertFalse(result['valid'])
+            self.assertEqual(result['reason'], 'skills_mismatch')
+
+    def test_missing_init_metadata_is_invalid(self):
+        for changes in [{'model': ''}, {'apiKeySource': None}]:
+            self.assertFalse(routing.parse_stream(stream(init_event(**changes), assistant([call()])))['valid'])
+        self.assertFalse(routing.parse_stream(stream(assistant([call()])))['valid'])
+
+    def test_first_skill_supports_skill_and_command(self):
+        for key in ['skill', 'command']:
+            result = routing.parse_stream(stream(init_event(), assistant([
+                {'type': 'tool_use', 'name': 'Read', 'input': {}},
+                call(CORE_SKILLS[1], key), call(CORE_SKILLS[2])]),
+                assistant([call(CORE_SKILLS[3])])))
+            self.assertTrue(result['valid'])
+            self.assertEqual(result['prediction'], CORE_SKILLS[1])
+        result = routing.parse_stream(stream(init_event(), assistant([call('/' + CORE_SKILLS[1] + ' argument', 'command')])))
+        self.assertEqual(result['prediction'], CORE_SKILLS[1])
+
+    def test_negative_no_skill_and_first_message_boundary(self):
+        result = routing.parse_stream(stream(init_event(), assistant([{'type': 'text', 'text': 'Xin chào'}]), assistant([call()])))
+        self.assertTrue(result['valid'])
+        self.assertIsNone(result['prediction'])
+        thinking_then_skill = routing.parse_stream(stream(
+            init_event(),
+            assistant([{'type': 'thinking', 'thinking': 'checking skill'}]),
+            assistant([call(CORE_SKILLS[0])]),
+        ))
+        self.assertTrue(thinking_then_skill['valid'])
+        self.assertEqual(thinking_then_skill['prediction'], CORE_SKILLS[0])
+
+    def test_auth_errors_are_invalid(self):
+        for event in [{'type': 'result', 'is_error': True, 'result': 'authentication_error'},
+                      {'type': 'error', 'error': 'not logged in'},
+                      assistant([{'type': 'text', 'text': 'Invalid API key'}])]:
+            result = routing.parse_stream(stream(init_event(), event))
+            self.assertEqual(result['prediction'], routing.INVALID)
+            self.assertEqual(result['reason'], 'auth')
+
+    def test_error_flags_timeout_and_nonzero_are_invalid(self):
+        base = stream(init_event(), assistant([{'type': 'text', 'text': 'Xin chào'}]))
+        for kwargs in [{'returncode': 2}, {'timed_out': True}]:
+            self.assertEqual(routing.parse_stream(base, **kwargs)['prediction'], routing.INVALID)
+        for event in [{'type': 'result', 'is_error': True}, {'type': 'result', 'subtype': 'error_max_turns'},
+                      {'type': 'user', 'message': {'content': [{'type': 'tool_result', 'is_error': True}]}}]:
+            self.assertFalse(routing.parse_stream(base + stream(event))['valid'])
+        self.assertTrue(routing.parse_stream(base, returncode=-15, terminated_early=True)['valid'])
+        self.assertTrue(routing.parse_stream(base + stream({'type': 'result', 'subtype': 'success', 'is_error': False}), returncode=1)['valid'])
+
+    def test_malformed_stream_is_never_negative_pass(self):
+        for value in ['', '{', '[]', '{}', stream(init_event()), stream(init_event(), assistant([])),
+                      stream(init_event(), assistant([{'type': 'tool_use', 'name': 'Skill', 'input': {}}])),
+                      stream(init_event(), assistant([call()])) + 'malformed\n']:
+            result = routing.parse_stream(value)
+            self.assertEqual(result['prediction'], routing.INVALID, value)
+            self.assertFalse(result['valid'])
+        rows = [{'expected': None, 'predicted': routing.INVALID}]
+        self.assertEqual(routing.score(rows)['correct'], 0)
+        self.assertTrue(routing.score(rows)['abort'])
+
+    def test_unrecognized_label_never_echoes_raw_data(self):
+        result = routing.parse_stream(stream(init_event(), assistant([call('unrecognized-label argument')])))
+        self.assertEqual(result['prediction'], 'UNRECOGNIZED')
+        self.assertNotIn('argument', json.dumps(result))
+
+    def rows(self):
+        return [{'id': 'synthetic', 'expected': s, 'predicted': s} for s in CORE_SKILLS for _ in range(18)] + [
+            {'id': 'synthetic-negative', 'expected': None, 'predicted': None} for _ in range(30)]
+
+    def test_gate_108_of_120_exact_boundary(self):
+        rows = self.rows()
+        for start in [0, 18, 36, 54]:
+            for i in range(start, start + 3):
+                rows[i]['predicted'] = None
+        result = routing.score(rows, True)
+        self.assertEqual(result['correct'], 108)
+        self.assertTrue(result['gate_pass'])
+        rows[72]['predicted'] = None
+        self.assertFalse(routing.score(rows, True)['gate_pass'])
+
+    def test_gate_per_skill_threshold_15_of_18(self):
+        rows = self.rows()
+        for i in range(3):
+            rows[i]['predicted'] = None
+        self.assertTrue(routing.score(rows, True)['gate_pass'])
+        rows[3]['predicted'] = None
+        self.assertFalse(routing.score(rows, True)['gate_pass'])
+
+    def test_gate_negative_false_positives_6_of_30(self):
+        rows = self.rows()
+        for i in range(90, 96):
+            rows[i]['predicted'] = CORE_SKILLS[0]
+        self.assertTrue(routing.score(rows, True)['gate_pass'])
+        rows[96]['predicted'] = CORE_SKILLS[0]
+        self.assertFalse(routing.score(rows, True)['gate_pass'])
+
+    def test_invalid_limit_and_explicit_allowance(self):
+        rows = self.rows()
+        for i in range(90, 96):
+            rows[i]['predicted'] = routing.INVALID
+        result = routing.score(rows, True)
+        self.assertEqual(result['invalid_rate'], .05)
+        self.assertFalse(result['gate_pass'])
+        self.assertFalse(result['abort'])
+        self.assertTrue(routing.score(rows, True, allow_invalid=True)['gate_pass'])
+        rows[96]['predicted'] = routing.INVALID
+        self.assertTrue(routing.score(rows, True, True)['abort'])
+        self.assertFalse(routing.score(rows, True, True)['gate_pass'])
+        self.assertFalse(routing.score([], True)['gate_pass'])
+        self.assertFalse(routing.score(rows[:-1], True)['gate_pass'])
+
+    def test_stage_isolated_without_real_config(self):
+        for isolation in ['oauth-env', 'project-sources']:
+            with self.subTest(isolation=isolation), tempfile.TemporaryDirectory() as tmp:
+                base = Path(tmp)
+                with patch.dict(os.environ, {'CLAUDE_CONFIG_DIR': 'synthetic-real-config', 'CLAUDE_PLUGIN_ROOT': 'synthetic-plugin'}):
+                    project, env = routing.isolated_stage(base, isolation)
+                self.assertEqual(project.parent, base)
+                self.assertEqual(Path(env['HOME']), base / 'home')
+                self.assertNotEqual(env['CLAUDE_CONFIG_DIR'], 'synthetic-real-config')
+                self.assertNotIn('CLAUDE_PLUGIN_ROOT', env)
+                self.assertTrue((project / '.ba-os/STATUS.md').is_file())
+                skill_base = (project if isolation == 'project-sources' else base / 'home') / '.claude/skills'
+                self.assertEqual({p.name for p in skill_base.iterdir()}, set(CORE_SKILLS))
+
+    def test_preflight_never_returns_auth_payload(self):
+        for response, expected in [(subprocess.CompletedProcess([], 0, '{"loggedIn":true}'), True),
+                                   (subprocess.CompletedProcess([], 0, '{"loggedIn":false}'), False),
+                                   (subprocess.CompletedProcess([], 1, 'sensitive-output'), False),
+                                   (subprocess.CompletedProcess([], 0, 'malformed'), False)]:
+            with patch.object(routing.subprocess, 'run', return_value=response):
+                self.assertIs(routing.auth_preflight(ROOT, {}), expected)
+        with patch.object(routing.subprocess, 'run', side_effect=subprocess.TimeoutExpired('synthetic', 1)):
+            self.assertFalse(routing.auth_preflight(ROOT, {}))
+
+    def test_collect_stops_at_first_skill_offline_subprocess(self):
+        data = stream(init_event(), assistant([call(CORE_SKILLS[2])]))
+        code = 'import sys,time; sys.stdout.write(' + repr(data) + '); sys.stdout.flush(); time.sleep(10)'
+        result = routing.collect_first([sys.executable, '-u', '-c', code], ROOT, dict(os.environ), timeout=2)
+        self.assertTrue(result['valid'])
+        self.assertEqual(result['prediction'], CORE_SKILLS[2])
+
+    def test_collect_timeout_and_malformed_offline_subprocess(self):
+        result = routing.collect_first([sys.executable, '-c', 'import time; time.sleep(10)'], ROOT, dict(os.environ), timeout=.1)
+        self.assertEqual(result['reason'], 'timeout')
+        result = routing.collect_first([sys.executable, '-c', 'print("malformed")'], ROOT, dict(os.environ), timeout=2)
+        self.assertFalse(result['valid'])
+
+    def test_live_batch_mock_abort_and_report_allowlist(self):
+        args = argparse.Namespace(pilot=None, runs=3, workers=1, split='dev', max_budget_usd=1)
+        with patch.object(routing, 'live_trial', return_value={'valid': False, 'prediction': routing.INVALID, 'reason': 'auth'}):
+            report = routing.run_live(self.data()['dev'], args)
+        self.assertEqual(set(report), {'metrics', 'results'})
+        self.assertEqual(len(report['results']), 1)
+        self.assertEqual(report['metrics']['invalid_count'], 1)
+        self.assertTrue(report['metrics']['abort'])
+        self.assertFalse(report['metrics']['gate_pass'])
+        self.assertEqual(set(report['results'][0]), {'id', 'expected', 'predicted'})
+        self.assertNotIn('prompt', json.dumps(report))
+
+    def test_live_batch_mock_perfect_120(self):
+        args = argparse.Namespace(pilot=None, runs=3, workers=4, split='dev', max_budget_usd=1.2)
+        def trial(p, args, budget):
+            self.assertAlmostEqual(budget, .01)
+            return {'valid': True, 'prediction': p['expected_skill']}
+        with patch.object(routing, 'live_trial', side_effect=trial):
+            report = routing.run_live(self.data()['dev'], args)
+        self.assertEqual(report['metrics']['correct'], 120)
+        self.assertTrue(report['metrics']['gate_pass'])
+
+    def test_offline_selfcheck_and_cli(self):
+        self.assertTrue(routing.self_check())
+        result = subprocess.run([sys.executable, str(ROOT / 'evals/routing_eval.py'), '--offline-check'], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('PASS', result.stdout)
+
+    def test_dev_gate_incomplete_or_pilot_cannot_pass(self):
+        args = argparse.Namespace(pilot=None, runs=1, workers=4, split='dev', max_budget_usd=1)
+        with patch.object(routing, 'live_trial', side_effect=lambda p, a, b: {'valid': True, 'prediction': p['expected_skill']}):
+            report = routing.run_live(self.data()['dev'], args)
+        self.assertEqual(report['metrics']['correct'], 40)
+        self.assertFalse(report['metrics']['gate_pass'])
+        args.runs, args.pilot = 3, 40
+        with patch.object(routing, 'live_trial', side_effect=lambda p, a, b: {'valid': True, 'prediction': p['expected_skill']}):
+            report = routing.run_live(self.data()['dev'], args)
+        self.assertEqual(report['metrics']['correct'], 120)
+        self.assertFalse(report['metrics']['gate_pass'])
+
+    def test_init_mismatch_aborts_even_below_five_percent(self):
+        args = argparse.Namespace(pilot=None, runs=1, workers=1, split='dev', max_budget_usd=1)
+        count = 0
+        def trial(p, args, budget):
+            nonlocal count
+            count += 1
+            if count == 30:
+                return {'valid': False, 'prediction': routing.INVALID, 'reason': 'skills_mismatch'}
+            return {'valid': True, 'prediction': p['expected_skill']}
+        with patch.object(routing, 'live_trial', side_effect=trial):
+            report = routing.run_live(self.data()['dev'], args)
+        self.assertEqual(len(report['results']), 30)
+        self.assertLess(report['metrics']['invalid_rate'], .05)
+        self.assertTrue(report['metrics']['abort'])
+        self.assertFalse(report['metrics']['completed'])
+
+    def test_live_runtime_error_becomes_invalid_without_raw_exception(self):
+        args = argparse.Namespace(pilot=None, runs=1, workers=1, split='dev', max_budget_usd=1)
+        with patch.object(routing, 'live_trial', side_effect=OSError('sensitive synthetic runtime detail')):
+            report = routing.run_live(self.data()['dev'], args)
+        self.assertEqual(report['metrics']['invalid_counts_by_reason'], {'runtime': 1})
+        self.assertNotIn('sensitive', json.dumps(report))
+        self.assertTrue(report['metrics']['abort'])

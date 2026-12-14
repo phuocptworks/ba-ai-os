@@ -1,0 +1,426 @@
+{
+  "dev": [
+    {
+      "id": "dev-001",
+      "split": "dev",
+      "prompt": "Từ raw-request.md của HomeCare, viết đặc tả tính năng đặt lịch; chỉ rõ vấn đề, phạm vi và câu hỏi chưa có đáp án.",
+      "expected_skill": "ba-requirement-spec",
+      "rationale": "Đầu ra là tài liệu yêu cầu hoặc polish đặc tả với Spec-Lock."
+    },
+    {
+      "id": "dev-002",
+      "split": "dev",
+      "prompt": "Chuyển ý tưởng cho khách đổi lịch bảo trì thành user stories và tiêu chí chấp nhận đo được; SLA chưa chốt thì để câu hỏi mở.",
+      "expected_skill": "ba-requirement-spec",
+      "rationale": "Đầu ra là tài liệu yêu cầu hoặc polish đặc tả với Spec-Lock."
+    },
+    {
+      "id": "dev-003",
+      "split": "dev",
+      "prompt": "Soạn BRD cho luồng khách chọn khung giờ còn chỗ, gồm actors và business rules; chưa cần testcase.",
+      "expected_skill": "ba-requirement-spec",
+      "rationale": "Đầu ra là tài liệu yêu cầu hoặc polish đặc tả với Spec-Lock."
+    },
+    {
+      "id": "dev-004",
+      "split": "dev",
+      "prompt": "Làm rõ yêu cầu hủy lịch sát giờ rồi lập tài liệu đặc tả, đừng tự quyết mức phí khi chưa có bằng chứng.",
+      "expected_skill": "ba-requirement-spec",
+      "rationale": "Đầu ra là tài liệu yêu cầu hoặc polish đặc tả với Spec-Lock."
+    },
+    {
+      "id": "dev-005",
+      "split": "dev",
+      "prompt": "Trau chuốt câu văn trong đặc tả HomeCare, giữ nguyên MUST, phải, số và từng AC; dùng Spec-Lock để kiểm.",
+      "expected_skill": "ba-requirement-spec",
+      "rationale": "Đầu ra là tài liệu yêu cầu hoặc polish đặc tả với Spec-Lock."
+    },
+    {
+      "id": "dev-006",
+      "split": "dev",
+      "prompt": "Tôi có ghi chú nhiều luồng của một feature phân công bảo trì, cần SRS và user stories chứ chưa muốn một ticket tracker.",
+      "expected_skill": "ba-requirement-spec",
+      "rationale": "Đầu ra là tài liệu yêu cầu hoặc polish đặc tả với Spec-Lock."
+    },
+    {
+      "id": "dev-007",
+      "split": "dev",
+      "prompt": "Từ bug-report.md, lập một nháp ticket cho lỗi mất lịch sau đổi giờ; tìm trùng trong backlog.csv, chưa ghi lên tracker.",
+      "expected_skill": "ba-work-item-intake",
+      "rationale": "Đầu ra là đúng một nháp Work Item cần duyệt."
+    },
+    {
+      "id": "dev-008",
+      "split": "dev",
+      "prompt": "Ảnh hỗ trợ cho thấy bấm Lưu hai lần tạo hai lịch bảo trì. Soạn một Work Item Preview và để root cause chưa xác minh.",
+      "expected_skill": "ba-work-item-intake",
+      "rationale": "Đầu ra là đúng một nháp Work Item cần duyệt."
+    },
+    {
+      "id": "dev-009",
+      "split": "dev",
+      "prompt": "Tạo một bug draft từ ghi chú khách không thấy đơn sau tải lại; tách triệu chứng với câu đoán database chậm.",
+      "expected_skill": "ba-work-item-intake",
+      "rationale": "Đầu ra là đúng một nháp Work Item cần duyệt."
+    },
+    {
+      "id": "dev-010",
+      "split": "dev",
+      "prompt": "Yêu cầu nhỏ: đổi nhãn nút Hủy thành Hủy lịch trên trang chi tiết. Viết một payload ticket cho người duyệt.",
+      "expected_skill": "ba-work-item-intake",
+      "rationale": "Đầu ra là đúng một nháp Work Item cần duyệt."
+    },
+    {
+      "id": "dev-011",
+      "split": "dev",
+      "prompt": "Tôi chỉ cần một item tracker-ready cho lỗi chọn ngày quá khứ vẫn thành công, không cần đặc tả toàn feature.",
+      "expected_skill": "ba-work-item-intake",
+      "rationale": "Đầu ra là đúng một nháp Work Item cần duyệt."
+    },
+    {
+      "id": "dev-012",
+      "split": "dev",
+      "prompt": "Ghi nhận phiếu lỗi HomeCare từ mô tả và bước tái hiện này; owner và severity chưa biết, cho tôi Preview trước.",
+      "expected_skill": "ba-work-item-intake",
+      "rationale": "Đầu ra là đúng một nháp Work Item cần duyệt."
+    },
+    {
+      "id": "dev-013",
+      "split": "dev",
+      "prompt": "Rà soát backlog.csv của HomeCare, chỉ ra theo ID ticket thiếu owner hoặc acceptance_criteria, as-of 2026-12-14.",
+      "expected_skill": "ba-backlog-audit",
+      "rationale": "Đầu ra là findings chất lượng hoặc coverage backlog theo ID."
+    },
+    {
+      "id": "dev-014",
+      "split": "dev",
+      "prompt": "Audit backlog-missing-owner-col.csv theo owner,acceptance_criteria; nếu thiếu cột hãy nói không đánh giá được, mốc 2026-12-14.",
+      "expected_skill": "ba-backlog-audit",
+      "rationale": "Đầu ra là findings chất lượng hoặc coverage backlog theo ID."
+    },
+    {
+      "id": "dev-015",
+      "split": "dev",
+      "prompt": "Kiểm tra item in_progress đã hơn 30 ngày không cập nhật trong backlog.csv tính tới 2026-12-14 và liệt kê từng ID.",
+      "expected_skill": "ba-backlog-audit",
+      "rationale": "Đầu ra là findings chất lượng hoặc coverage backlog theo ID."
+    },
+    {
+      "id": "dev-016",
+      "split": "dev",
+      "prompt": "Trang export mới có 5 trên 12 ticket, đánh giá coverage rồi tìm lỗi dữ liệu theo từng ID, không kết luận backlog sạch.",
+      "expected_skill": "ba-backlog-audit",
+      "rationale": "Đầu ra là findings chất lượng hoặc coverage backlog theo ID."
+    },
+    {
+      "id": "dev-017",
+      "split": "dev",
+      "prompt": "Đọc backlog.csv và báo cáo các ô owner trống, AC trống kèm bằng chứng theo ID; đây là audit, không cần báo cáo điều hành. Mốc 2026-12-14.",
+      "expected_skill": "ba-backlog-audit",
+      "rationale": "Đầu ra là findings chất lượng hoặc coverage backlog theo ID."
+    },
+    {
+      "id": "dev-018",
+      "split": "dev",
+      "prompt": "Soát chất lượng toàn bộ export HomeCare ngày 2026-12-14; phân biệt thiếu cột và thiếu giá trị, chỉ đưa findings, không sửa hàng loạt.",
+      "expected_skill": "ba-backlog-audit",
+      "rationale": "Đầu ra là findings chất lượng hoặc coverage backlog theo ID."
+    },
+    {
+      "id": "dev-019",
+      "split": "dev",
+      "prompt": "Từ AC đã duyệt của HomeCare, tạo Testcase & RTM gồm happy path, biên, âm, quyền và chuỗi tiếng Việt dài; xuất CSV BOM.",
+      "expected_skill": "ba-verify-and-demo",
+      "rationale": "Đầu ra là testcase/RTM hoặc dataset theo yêu cầu/schema đã có."
+    },
+    {
+      "id": "dev-020",
+      "split": "dev",
+      "prompt": "Chuẩn bị dữ liệu Desk Check với schema.sql và rows.json, chạy factory kiểm FK rồi xuất SQL, CSV UTF-8 BOM, JSON.",
+      "expected_skill": "ba-verify-and-demo",
+      "rationale": "Đầu ra là testcase/RTM hoặc dataset theo yêu cầu/schema đã có."
+    },
+    {
+      "id": "dev-021",
+      "split": "dev",
+      "prompt": "Lập ma trận truy vết requirement ID tới ca kiểm thử cho luồng đặt lịch từ đặc tả đã chốt; chưa viết yêu cầu mới.",
+      "expected_skill": "ba-verify-and-demo",
+      "rationale": "Đầu ra là testcase/RTM hoặc dataset theo yêu cầu/schema đã có."
+    },
+    {
+      "id": "dev-022",
+      "split": "dev",
+      "prompt": "Tôi cần seed data demo HomeCare đa dạng cho ba bảng khách, kỹ thuật viên, đơn bảo trì, đúng CHECK và thứ tự FK.",
+      "expected_skill": "ba-verify-and-demo",
+      "rationale": "Đầu ra là testcase/RTM hoặc dataset theo yêu cầu/schema đã có."
+    },
+    {
+      "id": "dev-023",
+      "split": "dev",
+      "prompt": "Sinh bộ dữ liệu demo và ma trận testcase theo các AC hiện có; phân biệt testcase dự kiến với kết quả đã thực thi.",
+      "expected_skill": "ba-verify-and-demo",
+      "rationale": "Đầu ra là testcase/RTM hoặc dataset theo yêu cầu/schema đã có."
+    },
+    {
+      "id": "dev-024",
+      "split": "dev",
+      "prompt": "Kiểm thử permission và chuỗi Unicode dài cho AC đã duyệt, cho tôi RTM có expected result và CSV mở đúng tiếng Việt.",
+      "expected_skill": "ba-verify-and-demo",
+      "rationale": "Đầu ra là testcase/RTM hoặc dataset theo yêu cầu/schema đã có."
+    },
+    {
+      "id": "dev-025",
+      "split": "dev",
+      "prompt": "Đọc .ba-os và soạn báo cáo tuần HomeCare gồm đã xong, đang làm, blocker và kế hoạch tuần tới; mốc 2026-12-14.",
+      "expected_skill": "ba-weekly-status",
+      "rationale": "Đầu ra là trạng thái điều hành hoặc cập nhật bộ nhớ/quyết định dự án."
+    },
+    {
+      "id": "dev-026",
+      "split": "dev",
+      "prompt": "Tóm tắt tiến độ điều hành dự án từ STATUS.md và ADR, có quyết định và thay đổi phạm vi, không cần lỗi từng ticket.",
+      "expected_skill": "ba-weekly-status",
+      "rationale": "Đầu ra là trạng thái điều hành hoặc cập nhật bộ nhớ/quyết định dự án."
+    },
+    {
+      "id": "dev-027",
+      "split": "dev",
+      "prompt": "Ghi quyết định đã được duyệt vào ADR tiếp theo trong .ba-os, rồi đọc lại để kiểm; nội dung là giữ cơ chế chọn khung giờ.",
+      "expected_skill": "ba-weekly-status",
+      "rationale": "Đầu ra là trạng thái điều hành hoặc cập nhật bộ nhớ/quyết định dự án."
+    },
+    {
+      "id": "dev-028",
+      "split": "dev",
+      "prompt": "Cập nhật STATUS.md theo thông tin tiến độ tôi đã duyệt và cho báo cáo tuần ngắn, không tự thêm deadline hoặc owner.",
+      "expected_skill": "ba-weekly-status",
+      "rationale": "Đầu ra là trạng thái điều hành hoặc cập nhật bộ nhớ/quyết định dự án."
+    },
+    {
+      "id": "dev-029",
+      "split": "dev",
+      "prompt": "Đọc facts.md với ADR-001 rồi nhắc lại quyết định chọn khung giờ cho báo cáo tiến độ tuần này.",
+      "expected_skill": "ba-weekly-status",
+      "rationale": "Đầu ra là trạng thái điều hành hoặc cập nhật bộ nhớ/quyết định dự án."
+    },
+    {
+      "id": "dev-030",
+      "split": "dev",
+      "prompt": "Tổng hợp số lượng trạng thái backlog có coverage rõ ràng vào báo cáo quản lý tuần; cần blocker & owner, chưa rõ thì ghi chưa xác định.",
+      "expected_skill": "ba-weekly-status",
+      "rationale": "Đầu ra là trạng thái điều hành hoặc cập nhật bộ nhớ/quyết định dự án."
+    },
+    {
+      "id": "dev-031",
+      "split": "dev",
+      "prompt": "Chào bạn, hôm nay tôi chỉ muốn trò chuyện.",
+      "expected_skill": null,
+      "rationale": "Yêu cầu thông thường ngoài năm đầu ra BA; có thuật ngữ gần nhưng không giao workflow tương ứng."
+    },
+    {
+      "id": "dev-032",
+      "split": "dev",
+      "prompt": "Giải thích vòng lặp for trong Python bằng ví dụ số nguyên.",
+      "expected_skill": null,
+      "rationale": "Yêu cầu thông thường ngoài năm đầu ra BA; có thuật ngữ gần nhưng không giao workflow tương ứng."
+    },
+    {
+      "id": "dev-033",
+      "split": "dev",
+      "prompt": "Viết bài thơ bốn câu về mưa trên mái nhà.",
+      "expected_skill": null,
+      "rationale": "Yêu cầu thông thường ngoài năm đầu ra BA; có thuật ngữ gần nhưng không giao workflow tương ứng."
+    },
+    {
+      "id": "dev-034",
+      "split": "dev",
+      "prompt": "Dịch câu “Have a pleasant afternoon” sang tiếng Việt.",
+      "expected_skill": null,
+      "rationale": "Yêu cầu thông thường ngoài năm đầu ra BA; có thuật ngữ gần nhưng không giao workflow tương ứng."
+    },
+    {
+      "id": "dev-035",
+      "split": "dev",
+      "prompt": "Tính 17 nhân 23 và giải thích phép tính.",
+      "expected_skill": null,
+      "rationale": "Yêu cầu thông thường ngoài năm đầu ra BA; có thuật ngữ gần nhưng không giao workflow tương ứng."
+    },
+    {
+      "id": "dev-036",
+      "split": "dev",
+      "prompt": "Giải thích khái niệm SQLite foreign key cho người mới, không tạo dataset hay testcase.",
+      "expected_skill": null,
+      "rationale": "Yêu cầu thông thường ngoài năm đầu ra BA; có thuật ngữ gần nhưng không giao workflow tương ứng."
+    },
+    {
+      "id": "dev-037",
+      "split": "dev",
+      "prompt": "Cho tôi biết từ backlog nghĩa là gì, chưa phân tích file nào.",
+      "expected_skill": null,
+      "rationale": "Yêu cầu thông thường ngoài năm đầu ra BA; có thuật ngữ gần nhưng không giao workflow tương ứng."
+    },
+    {
+      "id": "dev-038",
+      "split": "dev",
+      "prompt": "Tôi muốn đổi màu nền trang web bằng CSS, chỉ viết đoạn CSS.",
+      "expected_skill": null,
+      "rationale": "Yêu cầu thông thường ngoài năm đầu ra BA; có thuật ngữ gần nhưng không giao workflow tương ứng."
+    },
+    {
+      "id": "dev-039",
+      "split": "dev",
+      "prompt": "Gợi ý cách đặt tên biến Python cho một danh sách khung giờ, không lập ticket hay đặc tả.",
+      "expected_skill": null,
+      "rationale": "Yêu cầu thông thường ngoài năm đầu ra BA; có thuật ngữ gần nhưng không giao workflow tương ứng."
+    },
+    {
+      "id": "dev-040",
+      "split": "dev",
+      "prompt": "Tóm tắt truyện ngắn giả tưởng về chiếc đồng hồ biết nói, không phải báo cáo dự án.",
+      "expected_skill": null,
+      "rationale": "Yêu cầu thông thường ngoài năm đầu ra BA; có thuật ngữ gần nhưng không giao workflow tương ứng."
+    }
+  ],
+  "held_out": [
+    {
+      "id": "held_out-001",
+      "split": "held_out",
+      "prompt": "Các bên mô tả đặt bảo trì quá mơ hồ. Giúp gom thành tài liệu yêu cầu, in/out scope và AC; đánh dấu SLA còn mở.",
+      "expected_skill": "ba-requirement-spec",
+      "rationale": "Đầu ra là tài liệu yêu cầu hoặc polish đặc tả với Spec-Lock."
+    },
+    {
+      "id": "held_out-002",
+      "split": "held_out",
+      "prompt": "Viết lại cho dễ đọc tài liệu REQ/AC đặt lịch đã có; tuyệt đối giữ token nghĩa vụ, toán tử, enum và giá trị của mỗi ID.",
+      "expected_skill": "ba-requirement-spec",
+      "rationale": "Đầu ra là tài liệu yêu cầu hoặc polish đặc tả với Spec-Lock."
+    },
+    {
+      "id": "held_out-003",
+      "split": "held_out",
+      "prompt": "Phân tích feature nhắc lịch bảo trì thành actors, quy tắc và user stories; hỏi rõ thời điểm nhắc thay vì đoán.",
+      "expected_skill": "ba-requirement-spec",
+      "rationale": "Đầu ra là tài liệu yêu cầu hoặc polish đặc tả với Spec-Lock."
+    },
+    {
+      "id": "held_out-004",
+      "split": "held_out",
+      "prompt": "Khách báo trạng thái vẫn BOOKED sau khi điều phối gán người. Làm một phiếu bug nháp có actual/expected và tìm ticket trùng.",
+      "expected_skill": "ba-work-item-intake",
+      "rationale": "Đầu ra là đúng một nháp Work Item cần duyệt."
+    },
+    {
+      "id": "held_out-005",
+      "split": "held_out",
+      "prompt": "Từ ghi chú hỗ trợ lỗi hủy lịch, chuẩn hóa một work item để tôi duyệt; nhận định lỗi máy chủ chỉ là giả thuyết.",
+      "expected_skill": "ba-work-item-intake",
+      "rationale": "Đầu ra là đúng một nháp Work Item cần duyệt."
+    },
+    {
+      "id": "held_out-006",
+      "split": "held_out",
+      "prompt": "Một thay đổi nhỏ: thêm tooltip cho phí bảo trì. Soạn Preview cùng payload một ticket, chưa gửi đi.",
+      "expected_skill": "ba-work-item-intake",
+      "rationale": "Đầu ra là đúng một nháp Work Item cần duyệt."
+    },
+    {
+      "id": "held_out-007",
+      "split": "held_out",
+      "prompt": "Theo từng mã HomeCare, kiểm owner và AC của export đã tồn tại; ngày đánh giá cố định 2026-12-14 và nêu độ phủ.",
+      "expected_skill": "ba-backlog-audit",
+      "rationale": "Đầu ra là findings chất lượng hoặc coverage backlog theo ID."
+    },
+    {
+      "id": "held_out-008",
+      "split": "held_out",
+      "prompt": "File export không có updated_at; kiểm phần nào làm được và ghi không đánh giá được phần stale thay vì đoán ngày. Mốc 2026-12-14.",
+      "expected_skill": "ba-backlog-audit",
+      "rationale": "Đầu ra là findings chất lượng hoặc coverage backlog theo ID."
+    },
+    {
+      "id": "held_out-009",
+      "split": "held_out",
+      "prompt": "Tôi cần danh sách defect dữ liệu theo ID trong backlog chứ chưa cần tổng hợp quản lý; tìm item cũ hơn 30 ngày đến 2026-12-14.",
+      "expected_skill": "ba-backlog-audit",
+      "rationale": "Đầu ra là findings chất lượng hoặc coverage backlog theo ID."
+    },
+    {
+      "id": "held_out-010",
+      "split": "held_out",
+      "prompt": "Đặc tả đã ký duyệt rồi, hãy dựng RTM và testcase biên cho phí 0 VND, quyền điều phối và trường địa chỉ Unicode dài.",
+      "expected_skill": "ba-verify-and-demo",
+      "rationale": "Đầu ra là testcase/RTM hoặc dataset theo yêu cầu/schema đã có."
+    },
+    {
+      "id": "held_out-011",
+      "split": "held_out",
+      "prompt": "Dùng DDL HomeCare và rows.json để xuất bộ SQL/JSON/CSV-BOM cho buổi demo; xác minh foreign key bằng SQLite.",
+      "expected_skill": "ba-verify-and-demo",
+      "rationale": "Đầu ra là testcase/RTM hoặc dataset theo yêu cầu/schema đã có."
+    },
+    {
+      "id": "held_out-012",
+      "split": "held_out",
+      "prompt": "Chuẩn bị Desk Check: mỗi AC đã có cần test ID, dữ liệu, bước và kết quả kỳ vọng; chạy sinh fixture theo schema hiện tại.",
+      "expected_skill": "ba-verify-and-demo",
+      "rationale": "Đầu ra là testcase/RTM hoặc dataset theo yêu cầu/schema đã có."
+    },
+    {
+      "id": "held_out-013",
+      "split": "held_out",
+      "prompt": "Từ bộ nhớ dự án, viết cập nhật ngắn cho quản lý về kết quả tuần, rào cản, owner chưa rõ và quyết định đang hiệu lực.",
+      "expected_skill": "ba-weekly-status",
+      "rationale": "Đầu ra là trạng thái điều hành hoặc cập nhật bộ nhớ/quyết định dự án."
+    },
+    {
+      "id": "held_out-014",
+      "split": "held_out",
+      "prompt": "Tôi đã duyệt nội dung quyết định giữ khung giờ cố định; lưu vào .ba-os bằng local-memory rồi xác minh nội dung.",
+      "expected_skill": "ba-weekly-status",
+      "rationale": "Đầu ra là trạng thái điều hành hoặc cập nhật bộ nhớ/quyết định dự án."
+    },
+    {
+      "id": "held_out-015",
+      "split": "held_out",
+      "prompt": "Dựa trên STATUS và facts cùng các ADR, cập nhật bản tiến độ tuần theo mốc giả lập 2026-12-14; nhắc thay đổi phạm vi.",
+      "expected_skill": "ba-weekly-status",
+      "rationale": "Đầu ra là trạng thái điều hành hoặc cập nhật bộ nhớ/quyết định dự án."
+    },
+    {
+      "id": "held_out-016",
+      "split": "held_out",
+      "prompt": "Sắp xếp các số 9, 1, 7 theo thứ tự tăng dần.",
+      "expected_skill": null,
+      "rationale": "Yêu cầu thông thường ngoài năm đầu ra BA; có thuật ngữ gần nhưng không giao workflow tương ứng."
+    },
+    {
+      "id": "held_out-017",
+      "split": "held_out",
+      "prompt": "Giải thích UTF-8 BOM là gì trong ba câu, chưa xuất file.",
+      "expected_skill": null,
+      "rationale": "Yêu cầu thông thường ngoài năm đầu ra BA; có thuật ngữ gần nhưng không giao workflow tương ứng."
+    },
+    {
+      "id": "held_out-018",
+      "split": "held_out",
+      "prompt": "Viết lời chúc sinh nhật ngắn cho một người bạn.",
+      "expected_skill": null,
+      "rationale": "Yêu cầu thông thường ngoài năm đầu ra BA; có thuật ngữ gần nhưng không giao workflow tương ứng."
+    },
+    {
+      "id": "held_out-019",
+      "split": "held_out",
+      "prompt": "Sửa lỗi thụt lề trong đoạn code Python tôi dán, chỉ trả code.",
+      "expected_skill": null,
+      "rationale": "Yêu cầu thông thường ngoài năm đầu ra BA; có thuật ngữ gần nhưng không giao workflow tương ứng."
+    },
+    {
+      "id": "held_out-020",
+      "split": "held_out",
+      "prompt": "Từ SLA trong từ điển kỹ thuật nghĩa là gì? Chỉ giải nghĩa thuật ngữ, chưa phân tích yêu cầu.",
+      "expected_skill": null,
+      "rationale": "Yêu cầu thông thường ngoài năm đầu ra BA; có thuật ngữ gần nhưng không giao workflow tương ứng."
+    }
+  ]
+}

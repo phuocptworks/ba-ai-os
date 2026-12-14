@@ -11,13 +11,27 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 EXCLUDED = {'.git', '.agents', '.codex', '.aws', '__pycache__', '.venv', '.pytest_cache', 'local', '.ba-os'}
 
+SAMPLE_FIXTURES = {'sample-project/.ba-os/STATUS.md', 'sample-project/.ba-os/facts.md',
+                   'sample-project/.ba-os/decisions/ADR-001.md'}
+
+
+def working_inventory(root):
+    paths = []
+    for p in root.rglob('*'):
+        relative = p.relative_to(root)
+        excluded = set(relative.parts) & EXCLUDED
+        if relative.as_posix() in SAMPLE_FIXTURES:
+            excluded.discard('.ba-os')
+        if p.is_file() and not excluded and p.suffix != '.pyc' and not any(x.endswith('.egg-info') for x in p.parts):
+            paths.append(relative.as_posix())
+    return sorted(paths)
+
+
 def inventory(root):
     result = subprocess.run(['git', '-C', str(root), 'ls-files', '-z'], capture_output=True)
     if result.returncode == 0:
         return sorted(x for x in result.stdout.decode().split('\0') if x)
-    return sorted(p.relative_to(root).as_posix() for p in root.rglob('*')
-                  if p.is_file() and not (set(p.relative_to(root).parts) & EXCLUDED)
-                  and p.suffix != '.pyc' and not any(x.endswith('.egg-info') for x in p.parts))
+    return working_inventory(root)
 
 def digest(path, data):
     if path == 'allowlist.toml':

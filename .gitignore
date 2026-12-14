@@ -4,4 +4,11 @@ __pycache__/
 .pytest_cache/
 local/
 .ba-os/
+sample-project/.ba-os/*
+sample-project/.ba-os/decisions/*
 *.egg-info/
+!sample-project/.ba-os/
+!sample-project/.ba-os/STATUS.md
+!sample-project/.ba-os/facts.md
+!sample-project/.ba-os/decisions/
+!sample-project/.ba-os/decisions/ADR-001.md

@@ -17,6 +17,8 @@ from core.pack_schema import load_pack
 VERSION = '1.0.0'
 DEFAULTS = ['local-memory', 'test-data-factory', 'csv-json-tracker']
 MANAGED_KEY = 'ba_ai_os_managed'
+CORE_SKILLS = ('ba-requirement-spec', 'ba-work-item-intake', 'ba-backlog-audit',
+               'ba-verify-and-demo', 'ba-weekly-status')
 
 
 def sha(data):
@@ -56,13 +58,42 @@ def safe_path(root, relative):
     return target
 
 
+def is_managed_path(relative):
+    if not isinstance(relative, str) or not relative or '\\' in relative or any(ord(c) < 32 for c in relative):
+        return False
+    parts = relative.split('/')
+    if any(p in {'', '.', '..'} or ':' in p for p in parts):
+        return False
+    return (len(parts) >= 3 and parts[:2] == ['.claude', 'ba-ai-os'] or
+            len(parts) >= 4 and parts[:2] == ['.claude', 'skills'] and parts[2] in CORE_SKILLS)
+
+
 def managed_relative(relative):
-    if not isinstance(relative, str) or not relative.startswith('.claude/ba-ai-os/'):
-        raise ValueError('Target không thuộc ba-ai-os')
-    rel = Path(relative)
-    if '..' in rel.parts or '\\' in relative:
-        raise ValueError('Target quản lý không hợp lệ')
+    if not is_managed_path(relative):
+        raise ValueError('Target không thuộc phạm vi quản lý ba-ai-os')
     return relative
+
+
+def skill_name(relative):
+    managed_relative(relative)
+    parts = relative.split('/')
+    return parts[2] if parts[1] == 'skills' else None
+
+
+def prune_managed(home, relatives):
+    for rel in sorted(relatives, reverse=True):
+        managed_relative(rel)
+        parts = rel.split('/')
+        boundary = home.joinpath(*parts[:3 if parts[1] == 'skills' else 2])
+        current = safe_path(home, rel).parent
+        while current == boundary or boundary in current.parents:
+            try:
+                current.rmdir()
+            except OSError:
+                break
+            if current == boundary:
+                break
+            current = current.parent
 
 
 def checked_hashes(state):
@@ -93,6 +124,7 @@ def init(repo):
     if not demo.exists():
         demo.mkdir()
         atomic_write(demo / 'README.md', '# Dự án mẫu\n\nDùng local-memory để ghi Facts, Assumptions và Recommendations.\n'.encode())
+    if not (demo / 'issues.csv').exists():
         atomic_write(demo / 'issues.csv', 'id,title,owner\n1,Kiểm tra dữ liệu,\n'.encode('utf-8-sig'))
     print('OK: profile và sample-project đã sẵn sàng.')
 
@@ -124,6 +156,17 @@ def desired(repo):
         for skill in validated['pack']['skills']:
             if not safe_path(directory, skill).is_file():
                 raise ValueError('Thiếu skill đã khai báo')
+    for name in CORE_SKILLS:
+        directory = safe_path(repo, 'core/skills/' + name)
+        if not (directory / 'SKILL.md').is_file():
+            raise ValueError('Thiếu core skill: ' + name)
+        for source in sorted(directory.rglob('*')):
+            if source.is_symlink():
+                raise ValueError('Core skill chứa symlink')
+            if source.is_file() and '__pycache__' not in source.parts and source.suffix != '.pyc':
+                rel = '.claude/skills/' + name + '/' + source.relative_to(directory).as_posix()
+                managed_relative(rel)
+                files[rel] = source.read_bytes()
     return profile, files, bindings
 
 
@@ -148,7 +191,7 @@ def snapshot(home, paths):
     return directory
 
 
-def rollback(home):
+def rollback(home, _recovery_paths=()):
     state_path = safe_path(home, '.ai-os/managed-state.json')
     state = load_json(state_path)
     relative = state.get('last_backup_dir')
@@ -158,14 +201,42 @@ def rollback(home):
     records = load_json(directory / 'snapshot.json')
     if not {'.claude/settings.json', '.ai-os/managed-state.json'} <= set(records):
         raise ValueError('Backup thiếu snapshot bắt buộc')
-    allowed = set(checked_hashes(state)) | {'.claude/settings.json', '.ai-os/managed-state.json'}
+    hashes = checked_hashes(state)
+    for rel, expected in hashes.items():
+        if skill_name(rel) is not None:
+            target = safe_path(home, rel)
+            if not target.is_file() or sha(target.read_bytes()) != expected:
+                raise ValueError('Từ chối rollback: skill đã bị người dùng sửa sau sync: ' + rel)
+    prior_record = records['.ai-os/managed-state.json']
+    prior_hashes = {}
+    if not isinstance(prior_record, dict) or type(prior_record.get('existed')) is not bool:
+        raise ValueError('Backup state record không hợp lệ')
+    if prior_record.get('existed'):
+        prior_data = safe_path(directory, prior_record['blob']).read_bytes()
+        if sha(prior_data) != prior_record['sha256']:
+            raise ValueError('Backup state không khớp SHA-256')
+        prior_state = json.loads(prior_data)
+        if not isinstance(prior_state, dict):
+            raise ValueError('Backup state phải là object')
+        prior_hashes = checked_hashes(prior_state)
+    allowed = set(hashes) | set(prior_hashes) | {'.claude/settings.json', '.ai-os/managed-state.json'}
+    # Chỉ recovery nội bộ biết các target dự kiến nhưng chưa kịp tạo.
+    allowed.update(managed_relative(r) for r in _recovery_paths if is_managed_path(r))
     plan = []
     for rel, record in records.items():
         if not isinstance(record, dict) or type(record.get('existed')) is not bool:
             raise ValueError('Backup record không hợp lệ')
         if rel not in allowed:
             raise ValueError('Backup chứa target ngoài danh sách quản lý')
+        if rel not in {'.claude/settings.json', '.ai-os/managed-state.json'}:
+            managed_relative(rel)
         target = safe_path(home, rel)
+        if target.exists() and not target.is_file():
+            raise ValueError('Target rollback phải là file: ' + rel)
+        if rel.startswith('.claude/skills/'):
+            current = sha(target.read_bytes()) if target.is_file() else None
+            if target.exists() and not target.is_file() or current != hashes.get(rel):
+                raise ValueError('Từ chối rollback: skill đã bị người dùng sửa sau sync: ' + rel)
         data = None
         if record['existed']:
             data = safe_path(directory, record['blob']).read_bytes()
@@ -180,6 +251,7 @@ def rollback(home):
                 target.chmod(mode)
         elif target.exists():
             target.unlink()
+    prune_managed(home, [r for r in records if is_managed_path(r)])
     print('OK: rollback đã khôi phục đúng snapshot trước lần sync gần nhất có thay đổi.')
 
 
@@ -192,7 +264,44 @@ def sync(repo, home, dry_run=False, force=False):
     old_hashes = checked_hashes(previous)
     managed = dict(old_hashes)
     changes = {}
+    removed = set()
+    skipped = {}
+    skills_root = home / '.claude/skills'
+    for name in CORE_SKILLS:
+        prefix = '.claude/skills/' + name + '/'
+        tracked = {r for r in old_hashes if r.startswith(prefix)}
+        if skills_root.is_symlink():
+            skipped[name] = 'symlink'
+        else:
+            root = skills_root / name
+            # Xét ownership từ tên trước khi đọc nội dung của bất kỳ file nào.
+            allowed_dirs = {root}
+            for rel in tracked:
+                allowed_dirs.update((home / rel).parents)
+            collision = root.is_symlink() or (root.exists() and not root.is_dir())
+            if root.exists() and not tracked:
+                collision = True
+            if root.is_dir() and not root.is_symlink():
+                for target in root.rglob('*'):
+                    rel = target.relative_to(home).as_posix()
+                    if target.is_symlink() or (target.is_dir() and target not in allowed_dirs) or (not target.is_dir() and rel not in tracked):
+                        collision = True
+            if collision:
+                skipped[name] = 'collision'
+            elif not force:
+                for rel in tracked:
+                    target = safe_path(home, rel)
+                    if not target.is_file() or sha(target.read_bytes()) != old_hashes[rel]:
+                        skipped[name] = 'user_edit'
+                        break
+        if name in skipped:
+            reason = {'symlink': 'thư mục skills là symlink', 'collision': 'collision với nội dung chưa được quản lý, kể cả --force',
+                      'user_edit': 'skill có thay đổi của người dùng'}[skipped[name]]
+            print('CẢNH BÁO: bỏ qua toàn bộ skill ' + name + ': ' + reason + '.')
     for rel, content in files.items():
+        managed_relative(rel)
+        if skill_name(rel) in skipped:
+            continue
         path = safe_path(home, rel)
         if path.exists():
             current = sha(path.read_bytes())
@@ -204,6 +313,18 @@ def sync(repo, home, dry_run=False, force=False):
                 continue
         changes[rel] = content
         managed[rel] = sha(content)
+    for rel in old_hashes.keys() - files.keys():
+        managed_relative(rel)
+        if skill_name(rel) in skipped:
+            continue
+        target = safe_path(home, rel)
+        if not target.exists():
+            managed.pop(rel, None)
+        elif target.is_file() and sha(target.read_bytes()) == old_hashes[rel]:
+            removed.add(rel)
+            managed.pop(rel, None)
+        else:
+            print('CẢNH BÁO: giữ file cũ đã bị người dùng sửa: ' + rel)
     metadata = {'version': VERSION, 'runtime': profile['runtime'],
                 'enabled_packs': profile['enabled_packs'], 'bindings': bindings}
     old_metadata = previous.get('managed_settings_keys', {}).get(MANAGED_KEY)
@@ -214,31 +335,35 @@ def sync(repo, home, dry_run=False, force=False):
     else:
         settings[MANAGED_KEY] = metadata
     settings_changed = settings != load_json(settings_path)
-    print(f'Kế hoạch: {len(changes)} file, settings ' + ('có thay đổi.' if settings_changed else 'giữ nguyên.'))
+    print(f'Kế hoạch: {len(changes)} file ghi, {len(removed)} file xóa, settings ' + ('có thay đổi.' if settings_changed else 'giữ nguyên.'))
     if dry_run:
         print('OK: dry-run; chưa ghi file hoặc tạo backup.')
         return
-    if not changes and not settings_changed and previous:
+    if not changes and not removed and not settings_changed and previous and managed == old_hashes and skipped == previous.get('skipped_skills', {}):
         print('OK: không cần ghi; giữ backup trước đó.')
         return
-    paths = set(changes) | set(old_hashes) | {'.claude/settings.json', '.ai-os/managed-state.json'}
+    paths = set(changes) | removed | {'.claude/settings.json', '.ai-os/managed-state.json'}
     backup = snapshot(home, paths)
     try:
         for rel, content in changes.items():
             atomic_write(safe_path(home, rel), content)
+        for rel in removed:
+            safe_path(home, rel).unlink()
+        prune_managed(home, removed)
         if settings_changed:
             atomic_write(settings_path, encoded(settings))
         state = {'schema_version': 1, 'ba_ai_os_version': VERSION, 'runtime': profile['runtime'],
                  'claude_cli_version': claude_version(), 'enabled_packs': profile['enabled_packs'],
-                 'managed_files': managed, 'managed_settings_keys': {MANAGED_KEY: metadata} if metadata is not None else {},
+                 'managed_files': managed, 'skipped_skills': skipped, 'managed_settings_keys': {MANAGED_KEY: metadata} if metadata is not None else {},
                  'last_backup_dir': backup.relative_to(home).as_posix()}
         atomic_write(state_path, encoded(state))
     except Exception:
         # Lưu recovery pointer nếu ghi file thất bại trước khi ghi state.
-        recovery = {'managed_files': {r: sha(c) for r, c in files.items()},
+        recovery = {'managed_files': {r: sha(safe_path(home, r).read_bytes()) for r in paths
+                                     if is_managed_path(r) and safe_path(home, r).is_file()},
                     'last_backup_dir': backup.relative_to(home).as_posix()}
         atomic_write(state_path, encoded(recovery))
-        rollback(home)
+        rollback(home, _recovery_paths=paths)
         raise
     print('OK: sync đã lưu managed-state và backup.')
 
@@ -250,12 +375,19 @@ def canary(home):
     if not required <= set(state) or state.get('schema_version') != 1 or not state.get('managed_files'):
         return ['Thiếu hoặc sai managed-state; chạy python setup.py sync.']
     for rel, expected in checked_hashes(state).items():
-        if not rel.startswith('.claude/ba-ai-os/'):
+        if not is_managed_path(rel):
             failures.append('Target ngoài phạm vi quản lý; kiểm tra managed-state.')
             continue
         path = safe_path(home, rel)
         if not path.is_file() or sha(path.read_bytes()) != expected:
             failures.append('Canary không khớp ' + rel + '; kiểm tra thay đổi rồi chạy python setup.py sync --force.')
+    skipped = state.get('skipped_skills', {})
+    if not isinstance(skipped, dict) or any(n not in CORE_SKILLS or r not in {'collision', 'symlink', 'user_edit'} for n, r in skipped.items()):
+        failures.append('skipped_skills không hợp lệ.')
+        skipped = {}
+    for name in CORE_SKILLS:
+        if '.claude/skills/' + name + '/SKILL.md' not in state['managed_files'] and skipped.get(name) not in {'collision', 'symlink'}:
+            failures.append('Thiếu core skill trong managed_files: ' + name)
     settings = load_json(safe_path(home, '.claude/settings.json'))
     entries = state['managed_settings_keys']
     if set(entries) != {MANAGED_KEY} or not isinstance(entries.get(MANAGED_KEY), dict):

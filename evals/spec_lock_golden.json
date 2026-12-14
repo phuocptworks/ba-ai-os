@@ -1,0 +1,56 @@
+[
+  {
+    "id": "human-polish",
+    "source": "REQ-001: Hệ thống phải lưu `status` là `BOOKED` cho lịch bảo trì HomeCare.\nAC-01: Điều phối viên MUST xác nhận lịch trong <= 30 phút, tối đa 5 lần thử.\nAC-02: Khách không được hủy đơn HC-001 trong < 24 giờ trước lịch; phí là 100.000 VND.\nREQ-002: Dịch vụ SHALL NOT xóa lịch đã hoàn tất; bắt buộc ghi log, cấm sửa `customer_id`.\n",
+    "polished": "REQ-001: Với lịch bảo trì đã tiếp nhận, hệ thống phải lưu `status` là `BOOKED` cho lịch bảo trì HomeCare.\nAC-01: Đối với lịch mới, điều phối viên MUST xác nhận lịch trong <= 30 phút, tối đa 5 lần thử.\nAC-02: Khách không được hủy đơn HC-001 trong < 24 giờ trước lịch; phí là 100.000 VND.\nREQ-002: Dịch vụ SHALL NOT xóa lịch đã hoàn tất; bắt buộc ghi log, cấm sửa `customer_id`.\n",
+    "expected_valid": true
+  },
+  {
+    "id": "unchanged",
+    "source": "REQ-001: Hệ thống phải lưu `status` là `BOOKED` cho lịch bảo trì HomeCare.\nAC-01: Điều phối viên MUST xác nhận lịch trong <= 30 phút, tối đa 5 lần thử.\nAC-02: Khách không được hủy đơn HC-001 trong < 24 giờ trước lịch; phí là 100.000 VND.\nREQ-002: Dịch vụ SHALL NOT xóa lịch đã hoàn tất; bắt buộc ghi log, cấm sửa `customer_id`.\n",
+    "polished": "REQ-001: Hệ thống phải lưu `status` là `BOOKED` cho lịch bảo trì HomeCare.\nAC-01: Điều phối viên MUST xác nhận lịch trong <= 30 phút, tối đa 5 lần thử.\nAC-02: Khách không được hủy đơn HC-001 trong < 24 giờ trước lịch; phí là 100.000 VND.\nREQ-002: Dịch vụ SHALL NOT xóa lịch đã hoàn tất; bắt buộc ghi log, cấm sửa `customer_id`.\n",
+    "expected_valid": true
+  },
+  {
+    "id": "modal-softening",
+    "source": "REQ-001: Hệ thống phải lưu `status` là `BOOKED` cho lịch bảo trì HomeCare.\nAC-01: Điều phối viên MUST xác nhận lịch trong <= 30 phút, tối đa 5 lần thử.\nAC-02: Khách không được hủy đơn HC-001 trong < 24 giờ trước lịch; phí là 100.000 VND.\nREQ-002: Dịch vụ SHALL NOT xóa lịch đã hoàn tất; bắt buộc ghi log, cấm sửa `customer_id`.\n",
+    "polished": "REQ-001: Hệ thống nên lưu `status` là `BOOKED` cho lịch bảo trì HomeCare.\nAC-01: Điều phối viên MUST xác nhận lịch trong <= 30 phút, tối đa 5 lần thử.\nAC-02: Khách không được hủy đơn HC-001 trong < 24 giờ trước lịch; phí là 100.000 VND.\nREQ-002: Dịch vụ SHALL NOT xóa lịch đã hoàn tất; bắt buộc ghi log, cấm sửa `customer_id`.\n",
+    "expected_valid": false
+  },
+  {
+    "id": "number-change",
+    "source": "REQ-001: Hệ thống phải lưu `status` là `BOOKED` cho lịch bảo trì HomeCare.\nAC-01: Điều phối viên MUST xác nhận lịch trong <= 30 phút, tối đa 5 lần thử.\nAC-02: Khách không được hủy đơn HC-001 trong < 24 giờ trước lịch; phí là 100.000 VND.\nREQ-002: Dịch vụ SHALL NOT xóa lịch đã hoàn tất; bắt buộc ghi log, cấm sửa `customer_id`.\n",
+    "polished": "REQ-001: Hệ thống phải lưu `status` là `BOOKED` cho lịch bảo trì HomeCare.\nAC-01: Điều phối viên MUST xác nhận lịch trong <= 15 phút, tối đa 5 lần thử.\nAC-02: Khách không được hủy đơn HC-001 trong < 24 giờ trước lịch; phí là 100.000 VND.\nREQ-002: Dịch vụ SHALL NOT xóa lịch đã hoàn tất; bắt buộc ghi log, cấm sửa `customer_id`.\n",
+    "expected_valid": false
+  },
+  {
+    "id": "operator-change",
+    "source": "REQ-001: Hệ thống phải lưu `status` là `BOOKED` cho lịch bảo trì HomeCare.\nAC-01: Điều phối viên MUST xác nhận lịch trong <= 30 phút, tối đa 5 lần thử.\nAC-02: Khách không được hủy đơn HC-001 trong < 24 giờ trước lịch; phí là 100.000 VND.\nREQ-002: Dịch vụ SHALL NOT xóa lịch đã hoàn tất; bắt buộc ghi log, cấm sửa `customer_id`.\n",
+    "polished": "REQ-001: Hệ thống phải lưu `status` là `BOOKED` cho lịch bảo trì HomeCare.\nAC-01: Điều phối viên MUST xác nhận lịch trong < 30 phút, tối đa 5 lần thử.\nAC-02: Khách không được hủy đơn HC-001 trong < 24 giờ trước lịch; phí là 100.000 VND.\nREQ-002: Dịch vụ SHALL NOT xóa lịch đã hoàn tất; bắt buộc ghi log, cấm sửa `customer_id`.\n",
+    "expected_valid": false
+  },
+  {
+    "id": "cross-ac-swap",
+    "source": "REQ-001: Hệ thống phải lưu `status` là `BOOKED` cho lịch bảo trì HomeCare.\nAC-01: Điều phối viên MUST xác nhận lịch trong <= 30 phút, tối đa 5 lần thử.\nAC-02: Khách không được hủy đơn HC-001 trong < 24 giờ trước lịch; phí là 100.000 VND.\nREQ-002: Dịch vụ SHALL NOT xóa lịch đã hoàn tất; bắt buộc ghi log, cấm sửa `customer_id`.\n",
+    "polished": "REQ-001: Hệ thống phải lưu `status` là `BOOKED` cho lịch bảo trì HomeCare.\nAC-01: Điều phối viên MUST xác nhận lịch trong <= 24 phút, tối đa 5 lần thử.\nAC-02: Khách không được hủy đơn HC-001 trong < 30 giờ trước lịch; phí là 100.000 VND.\nREQ-002: Dịch vụ SHALL NOT xóa lịch đã hoàn tất; bắt buộc ghi log, cấm sửa `customer_id`.\n",
+    "expected_valid": false
+  },
+  {
+    "id": "new-softening",
+    "source": "REQ-001: Hệ thống phải lưu `status` là `BOOKED` cho lịch bảo trì HomeCare.\nAC-01: Điều phối viên MUST xác nhận lịch trong <= 30 phút, tối đa 5 lần thử.\nAC-02: Khách không được hủy đơn HC-001 trong < 24 giờ trước lịch; phí là 100.000 VND.\nREQ-002: Dịch vụ SHALL NOT xóa lịch đã hoàn tất; bắt buộc ghi log, cấm sửa `customer_id`.\n",
+    "polished": "REQ-001: Hệ thống phải lưu `status` là `BOOKED` cho lịch bảo trì HomeCare.\nAC-01: Điều phối viên có thể MUST xác nhận lịch trong <= 30 phút, tối đa 5 lần thử.\nAC-02: Khách không được hủy đơn HC-001 trong < 24 giờ trước lịch; phí là 100.000 VND.\nREQ-002: Dịch vụ SHALL NOT xóa lịch đã hoàn tất; bắt buộc ghi log, cấm sửa `customer_id`.\n",
+    "expected_valid": false
+  },
+  {
+    "id": "enum-change",
+    "source": "REQ-001: Hệ thống phải lưu `status` là `BOOKED` cho lịch bảo trì HomeCare.\nAC-01: Điều phối viên MUST xác nhận lịch trong <= 30 phút, tối đa 5 lần thử.\nAC-02: Khách không được hủy đơn HC-001 trong < 24 giờ trước lịch; phí là 100.000 VND.\nREQ-002: Dịch vụ SHALL NOT xóa lịch đã hoàn tất; bắt buộc ghi log, cấm sửa `customer_id`.\n",
+    "polished": "REQ-001: Hệ thống phải lưu `status` là `CANCELLED` cho lịch bảo trì HomeCare.\nAC-01: Điều phối viên MUST xác nhận lịch trong <= 30 phút, tối đa 5 lần thử.\nAC-02: Khách không được hủy đơn HC-001 trong < 24 giờ trước lịch; phí là 100.000 VND.\nREQ-002: Dịch vụ SHALL NOT xóa lịch đã hoàn tất; bắt buộc ghi log, cấm sửa `customer_id`.\n",
+    "expected_valid": false
+  },
+  {
+    "id": "unit-change",
+    "source": "REQ-001: Hệ thống phải lưu `status` là `BOOKED` cho lịch bảo trì HomeCare.\nAC-01: Điều phối viên MUST xác nhận lịch trong <= 30 phút, tối đa 5 lần thử.\nAC-02: Khách không được hủy đơn HC-001 trong < 24 giờ trước lịch; phí là 100.000 VND.\nREQ-002: Dịch vụ SHALL NOT xóa lịch đã hoàn tất; bắt buộc ghi log, cấm sửa `customer_id`.\n",
+    "polished": "REQ-001: Hệ thống phải lưu `status` là `BOOKED` cho lịch bảo trì HomeCare.\nAC-01: Điều phối viên MUST xác nhận lịch trong <= 30 giờ, tối đa 5 lần thử.\nAC-02: Khách không được hủy đơn HC-001 trong < 24 giờ trước lịch; phí là 100.000 VND.\nREQ-002: Dịch vụ SHALL NOT xóa lịch đã hoàn tất; bắt buộc ghi log, cấm sửa `customer_id`.\n",
+    "expected_valid": false
+  }
+]

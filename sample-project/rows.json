@@ -1,0 +1,62 @@
+{
+  "customers": [
+    {
+      "id": 1,
+      "name": "Nguyễn An",
+      "address": "12 Đường Mẫu, Khu A"
+    },
+    {
+      "id": 2,
+      "name": "Lê Thị Ánh",
+      "address": "34 Đường Mẫu, Khu B"
+    },
+    {
+      "id": 3,
+      "name": "Trần Bình",
+      "address": "56 Ngõ Mẫu, Khu C"
+    }
+  ],
+  "technicians": [
+    {
+      "id": 1,
+      "name": "Đặng Hòa",
+      "specialty": "FRIDGE"
+    },
+    {
+      "id": 2,
+      "name": "Phạm Thảo",
+      "specialty": "WASHER"
+    },
+    {
+      "id": 3,
+      "name": "Vũ Minh",
+      "specialty": "AIRCON"
+    }
+  ],
+  "service_orders": [
+    {
+      "id": 1,
+      "customer_id": 1,
+      "technician_id": 1,
+      "status": "ASSIGNED",
+      "fee_vnd": 150000,
+      "slot": "2026-12-01T09:00:00"
+    },
+    {
+      "id": 2,
+      "customer_id": 2,
+      "technician_id": 2,
+      "status": "BOOKED",
+      "fee_vnd": 0,
+      "slot": "2026-12-01T13:00:00"
+    },
+    {
+      "id": 3,
+      "customer_id": 3,
+      "technician_id": 3,
+      "status": "DONE",
+      "fee_vnd": 250000,
+      "slot": "2026-11-30T15:00:00"
+    }
+  ]
+}

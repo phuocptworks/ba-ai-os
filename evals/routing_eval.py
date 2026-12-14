@@ -1,0 +1,393 @@
+# SPDX-License-Identifier: MIT
+"""Đánh giá routing offline hoặc CLI cô lập; report không chứa transcript."""
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+from collections import Counter
+import json
+import os
+from pathlib import Path
+import queue
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from core.engine import CORE_SKILLS
+
+INVALID = 'INVALID'
+BUILTIN_CLAUDE_SKILLS = frozenset({
+    'deep-research', 'design', 'design-sync', 'dataviz', 'update-config',
+    'verify', 'debug', 'code-review', 'simplify', 'batch',
+    'fewer-permission-prompts', 'doctor', 'claude-approvals', 'loop',
+    'schedule', 'claude-api', 'workflow-authoring', 'run',
+    'run-skill-generator', 'plugin-authoring', 'eval-builder',
+})
+AUTH_MARKERS = ('authentication_error', 'authentication failed', 'not logged in',
+                'invalid api key', 'invalid_api_key', 'please log in', 'oauth token expired')
+
+
+def has_error(value):
+    if isinstance(value, dict):
+        return value.get('is_error') is True or any(has_error(v) for v in value.values())
+    if isinstance(value, list):
+        return any(has_error(v) for v in value)
+    return False
+
+
+def parse_stream(stream, returncode=0, timed_out=False, terminated_early=False):
+    """Hàm thuần; ưu tiên lỗi dù stream trước đó đã có dự đoán."""
+    def invalid(reason):
+        return {'valid': False, 'prediction': INVALID, 'reason': reason}
+    if timed_out:
+        return invalid('timeout')
+    if not isinstance(stream, str) or not stream.strip():
+        return invalid('malformed')
+    init = None
+    prediction = None
+    boundary = False
+    result_seen = False
+    try:
+        for line in stream.splitlines():
+            event = json.loads(line)
+            if not isinstance(event, dict) or not isinstance(event.get('type'), str):
+                return invalid('malformed')
+            kind = event['type']
+            if has_error(event) or kind == 'error':
+                return invalid('auth' if any(s in json.dumps(event).casefold() for s in AUTH_MARKERS) else 'error')
+            if kind == 'system' and event.get('subtype') == 'init':
+                if init is not None or boundary:
+                    return invalid('malformed')
+                loaded = event.get('skills', event.get('loaded_skills'))
+                if not isinstance(loaded, list):
+                    return invalid('skills_mismatch')
+                names = [s if isinstance(s, str) else s.get('name') if isinstance(s, dict) else None for s in loaded]
+                if any(not isinstance(n, str) for n in names) or len(names) != len(set(names)):
+                    return invalid('skills_mismatch')
+                name_set = set(names)
+                if not set(CORE_SKILLS) <= name_set or not (name_set - set(CORE_SKILLS)) <= BUILTIN_CLAUDE_SKILLS:
+                    return invalid('skills_mismatch')
+                if not isinstance(event.get('model'), str) or not event['model'] or not isinstance(event.get('apiKeySource'), str) or not event['apiKeySource']:
+                    return invalid('malformed_init')
+                init = {'loaded_skills': names, 'model': event['model'], 'apiKeySource': event['apiKeySource']}
+            elif kind == 'assistant':
+                if result_seen:
+                    return invalid('malformed')
+                if init is None:
+                    return invalid('missing_init')
+                message = event.get('message')
+                content = message.get('content') if isinstance(message, dict) else None
+                if not isinstance(content, list) or not content or any(not isinstance(c, dict) for c in content):
+                    return invalid('malformed')
+                if any(s in json.dumps(content, ensure_ascii=False).casefold() for s in AUTH_MARKERS):
+                    return invalid('auth')
+                tools = [c for c in content if c.get('type') == 'tool_use']
+                if not boundary:
+                    for tool in tools:
+                        if tool.get('name') == 'Skill':
+                            inputs = tool.get('input')
+                            if not isinstance(inputs, dict):
+                                return invalid('malformed')
+                            label = inputs.get('skill', inputs.get('command'))
+                            if not isinstance(label, str) or not label.strip():
+                                return invalid('malformed')
+                            label = label.strip().lstrip('/').split()[0]
+                            prediction = label if label in CORE_SKILLS else 'UNRECOGNIZED'
+                            boundary = True
+                            break
+                    if not tools:
+                        if all(c.get('type') in {'thinking', 'redacted_thinking'} for c in content):
+                            continue
+                        if not any(c.get('type') == 'text' and isinstance(c.get('text'), str) and c['text'].strip() for c in content):
+                            return invalid('malformed')
+                        boundary = True
+            elif kind == 'result':
+                if init is None or result_seen:
+                    return invalid('malformed')
+                if any(s in json.dumps(event).casefold() for s in AUTH_MARKERS):
+                    return invalid('auth')
+                if event.get('subtype', 'success') != 'success':
+                    return invalid('error')
+                result_seen = True
+    except (ValueError, TypeError):
+        return invalid('malformed')
+    if init is None or not boundary:
+        return invalid('incomplete')
+    if returncode != 0 and not result_seen and not terminated_early:
+        return invalid('exit')
+    return {'valid': True, 'prediction': prediction, **init}
+
+
+def validate_dataset(data):
+    if not isinstance(data, dict) or set(data) != {'dev', 'held_out'}:
+        raise ValueError('Dataset cần đúng hai split dev và held_out')
+    ids = set()
+    for split, positives, negatives in [('dev', 6, 10), ('held_out', 3, 5)]:
+        prompts = data[split]
+        if not isinstance(prompts, list) or len(prompts) != positives * 5 + negatives:
+            raise ValueError('Sai số prompt: ' + split)
+        counts = Counter()
+        for p in prompts:
+            if not isinstance(p, dict) or set(p) != {'id', 'split', 'prompt', 'expected_skill', 'rationale'}:
+                raise ValueError('Sai cấu trúc prompt')
+            if p['split'] != split or not isinstance(p['id'], str) or not p['id'] or p['id'] in ids:
+                raise ValueError('ID trùng hoặc sai split')
+            if any(not isinstance(p[k], str) or not p[k].strip() for k in ['prompt', 'rationale']):
+                raise ValueError('Prompt/rationale rỗng')
+            if p['expected_skill'] is not None and p['expected_skill'] not in CORE_SKILLS:
+                raise ValueError('Skill label không hợp lệ')
+            ids.add(p['id'])
+            counts[p['expected_skill']] += 1
+        if counts[None] != negatives or any(counts[s] != positives for s in CORE_SKILLS):
+            raise ValueError('Sai phân bố label: ' + split)
+    return True
+
+
+def score(rows, require_dev_gate=False, allow_invalid=False):
+    total = len(rows)
+    invalid = sum(r['predicted'] == INVALID for r in rows)
+    correct = sum(r['predicted'] != INVALID and r['predicted'] == r['expected'] for r in rows)
+    per_skill = {}
+    for skill in CORE_SKILLS:
+        subset = [r for r in rows if r['expected'] == skill]
+        hits = sum(r['predicted'] == skill for r in subset)
+        per_skill[skill] = {'total': len(subset), 'correct': hits, 'accuracy': hits / len(subset) if subset else 0}
+    negative = [r for r in rows if r['expected'] is None]
+    fp = sum(r['predicted'] not in {None, INVALID} for r in negative)
+    fp_rate = fp / len(negative) if negative else 0
+    invalid_rate = invalid / total if total else 1
+    passed = (bool(total) and (invalid == 0 or allow_invalid and invalid_rate <= .05)
+              and correct / total >= .9 and all(s['accuracy'] >= .8 for s in per_skill.values())
+              and bool(negative) and fp_rate <= .2)
+    if require_dev_gate:
+        passed = passed and total == 120 and len(negative) == 30 and all(s['total'] == 18 and s['correct'] >= 15 for s in per_skill.values())
+    return {'total': total, 'correct': correct, 'accuracy': correct / total if total else 0,
+            'invalid_count': invalid, 'invalid_rate': invalid_rate, 'abort': invalid_rate > .05,
+            'invalid_policy': 'explicit_up_to_5_percent' if allow_invalid else 'zero',
+            'per_skill': per_skill, 'negative_total': len(negative), 'negative_false_positives': fp,
+            'negative_false_positive_rate': fp_rate, 'gate_pass': passed}
+
+
+def self_check():
+    init = {'type': 'system', 'subtype': 'init', 'skills': list(CORE_SKILLS), 'model': 'synthetic-model', 'apiKeySource': 'env'}
+    def stream(content):
+        return '\n'.join(json.dumps(e) for e in [init, {'type': 'assistant', 'message': {'content': content}}])
+    for key in ['skill', 'command']:
+        assert parse_stream(stream([{'type': 'tool_use', 'name': 'Skill', 'input': {key: CORE_SKILLS[0]}}]))['prediction'] == CORE_SKILLS[0]
+    assert parse_stream(stream([{'type': 'text', 'text': 'Xin chào'}]))['prediction'] is None
+    assert not parse_stream('{')['valid']
+    assert not parse_stream(stream([{'type': 'text', 'text': 'Xin chào'}]), timed_out=True)['valid']
+    assert not parse_stream(stream([{'type': 'text', 'text': 'Xin chào'}]), returncode=1)['valid']
+    rows = [{'expected': s, 'predicted': s} for s in CORE_SKILLS for _ in range(18)] + [{'expected': None, 'predicted': None} for _ in range(30)]
+    assert score(rows, True)['gate_pass']
+    rows[0]['predicted'] = INVALID
+    assert not score(rows, True)['gate_pass']
+    assert score(rows, True, True)['gate_pass']
+    return True
+
+
+def isolated_stage(base, isolation):
+    """Chỉ đọc nguồn repo, mọi cấu hình/skill nằm trong HOME tạm."""
+    project, home = base / 'project', base / 'home'
+    home.mkdir(parents=True)
+    source = ROOT / 'sample-project'
+    if any(p.is_symlink() for p in source.rglob('*')):
+        raise ValueError('Sample chứa symlink')
+    shutil.copytree(source, project)
+    skill_root = (project if isolation in {'project-sources', 'host-auth-project'} else home) / '.claude/skills'
+    for name in CORE_SKILLS:
+        shutil.copytree(ROOT / 'core/skills' / name, skill_root / name)
+    installed = home / '.claude/ba-ai-os'
+    installed.mkdir(parents=True)
+    shutil.copyfile(ROOT / 'core/safety-floor.md', installed / 'safety-floor.md')
+    shutil.copytree(ROOT / 'packs/tools', installed / 'packs', ignore=shutil.ignore_patterns('__pycache__'))
+    # Không kế thừa đường dẫn config/plugin của phiên làm việc thật.
+    env = dict(os.environ)
+    for key in list(env):
+        if key.startswith('CLAUDE') and key not in {'CLAUDE_CODE_OAUTH_TOKEN'}:
+            env.pop(key)
+    if isolation == 'host-auth-project':
+        env.update(BA_AI_OS_HOME=str(home))
+    else:
+        env.update(HOME=str(home), USERPROFILE=str(home), CLAUDE_CONFIG_DIR=str(home / '.claude'),
+                   XDG_CONFIG_HOME=str(home / '.config'), BA_AI_OS_HOME=str(home))
+    return project, env
+
+
+def auth_preflight(project, env):
+    try:
+        result = subprocess.run(['claude', 'auth', 'status', '--json'], cwd=project,
+                                env=env, capture_output=True, text=True, timeout=20)
+        if result.returncode:
+            return False
+        value = json.loads(result.stdout)
+        return isinstance(value, dict) and value.get('loggedIn') is True
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return False
+
+
+def collect_first(command, project, env, timeout=45):
+    """Dừng ở boundary; queue cho timeout hoạt động cả khi stdout im lặng."""
+    lines, size = [], 0
+    timed_out, intentional = False, False
+    try:
+        process = subprocess.Popen(command, cwd=project, env=env, stdout=subprocess.PIPE,
+                                   stderr=subprocess.DEVNULL, text=True, encoding='utf-8', errors='replace')
+    except OSError:
+        return parse_stream('', returncode=1)
+    events = queue.Queue(maxsize=256)
+    stop = threading.Event()
+    def read():
+        try:
+            for line in iter(lambda: process.stdout.readline(262145), ''):
+                while not stop.is_set():
+                    try:
+                        events.put(line, timeout=.1)
+                        break
+                    except queue.Full:
+                        pass
+                if stop.is_set():
+                    break
+        finally:
+            while not stop.is_set():
+                try:
+                    events.put(None, timeout=.1)
+                    break
+                except queue.Full:
+                    pass
+    reader = threading.Thread(target=read, daemon=True)
+    reader.start()
+    deadline = time.monotonic() + timeout
+    try:
+        while True:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                timed_out = True
+                break
+            try:
+                line = events.get(timeout=remaining)
+            except queue.Empty:
+                timed_out = True
+                break
+            if line is None:
+                break
+            size += len(line)
+            lines.append(line)
+            if size > 2_000_000 or len(line) > 262144:
+                return parse_stream('malformed')
+            try:
+                event = json.loads(line)
+                if not isinstance(event, dict):
+                    break
+                # Lỗi init phải chặn ngay, trước khi CLI có thể thực hiện tool tiếp.
+                if event.get('type') == 'system' and event.get('subtype') == 'init':
+                    probe = parse_stream(''.join(lines))
+                    if probe.get('reason') != 'incomplete':
+                        break
+                if event.get('type') == 'assistant':
+                    probe = parse_stream(''.join(lines))
+                    if probe['valid'] or probe.get('reason') != 'incomplete':
+                        intentional = probe['valid']
+                        break
+                if event.get('type') in {'result', 'error'}:
+                    break
+            except ValueError:
+                break
+    finally:
+        stop.set()
+        if process.poll() is None:
+            process.terminate()
+        try:
+            process.wait(timeout=2)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait()
+        reader.join(timeout=2)
+        process.stdout.close()
+    return parse_stream(''.join(lines), process.returncode, timed_out, intentional)
+
+
+def live_trial(prompt, args, budget):
+    with tempfile.TemporaryDirectory(prefix='ba-routing-') as tmp:
+        project, env = isolated_stage(Path(tmp), args.isolation)
+        if not auth_preflight(project, env):
+            return {'valid': False, 'prediction': INVALID, 'reason': 'auth'}
+        command = ['claude', '--print', '--verbose', '--output-format', 'stream-json',
+                   '--no-session-persistence', '--strict-mcp-config', '--mcp-config', '{"mcpServers":{}}',
+                   '--model', args.model, '--tools', 'Skill',
+                   '--setting-sources', 'project' if args.isolation in {'project-sources', 'host-auth-project'} else 'user,project']
+        if args.isolation != 'host-auth-project':
+            command.extend(['--max-budget-usd', str(budget)])
+        command.extend(['--', prompt['prompt']])
+        return collect_first(command, project, env)
+
+
+def run_live(prompts, args):
+    selected = prompts[:args.pilot] if args.pilot else prompts
+    jobs = [p for _ in range(args.runs) for p in selected]
+    rows = []
+    reasons = Counter()
+    fatal_init = False
+    budget = args.max_budget_usd / len(jobs)
+    def execute(prompt):
+        try:
+            return live_trial(prompt, args, budget)
+        except (OSError, ValueError, subprocess.SubprocessError):
+            return {'valid': False, 'prediction': INVALID, 'reason': 'runtime'}
+    # Chạy từng nhóm nhỏ; dừng sau nhóm đầu tiên có INVALID rate > 5%.
+    with ThreadPoolExecutor(max_workers=args.workers) as pool:
+        for start in range(0, len(jobs), args.workers):
+            batch = jobs[start:start + args.workers]
+            results = list(pool.map(execute, batch))
+            for p, result in zip(batch, results):
+                rows.append({'id': p['id'], 'expected': p['expected_skill'], 'predicted': result['prediction']})
+                if not result['valid']:
+                    reasons[result['reason']] += 1
+            fatal_init = any(r.get('reason') == 'skills_mismatch' for r in results)
+            if fatal_init or score(rows)['abort']:
+                break
+    metrics = score(rows, require_dev_gate=args.split == 'dev')
+    metrics['abort'] = metrics['abort'] or fatal_init
+    metrics['planned_total'] = len(jobs)
+    metrics['completed'] = len(rows) == len(jobs)
+    metrics['invalid_counts_by_reason'] = dict(reasons)
+    if not metrics['completed'] or args.pilot:
+        metrics['gate_pass'] = False
+    return {'metrics': metrics, 'results': rows}
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser()
+    modes = parser.add_mutually_exclusive_group(required=True)
+    modes.add_argument('--offline-check', action='store_true')
+    modes.add_argument('--live', action='store_true')
+    parser.add_argument('--split', choices=['dev', 'held_out'], default='dev')
+    parser.add_argument('--model')
+    parser.add_argument('--runs', type=int, default=1)
+    parser.add_argument('--pilot', type=int)
+    parser.add_argument('--isolation', choices=['oauth-env', 'project-sources', 'host-auth-project'], default='oauth-env')
+    parser.add_argument('--max-budget-usd', type=float, default=1.0)
+    parser.add_argument('--workers', type=int, choices=range(1, 5), default=1)
+    parser.add_argument('--out', type=Path)
+    args = parser.parse_args(argv)
+    data = json.loads(Path(__file__).with_name('routing_prompts.json').read_text(encoding='utf-8'))
+    validate_dataset(data)
+    if args.offline_check:
+        self_check()
+        print('Routing offline: PASS (dev 40 = 30+10; held_out 20 = 15+5; parser/scoring PASS).')
+        return 0
+    if not args.model or args.runs < 1 or not 0 < args.max_budget_usd < float('inf') or (args.pilot is not None and not 1 <= args.pilot <= len(data[args.split])):
+        parser.error('Live cần model, runs >= 1, budget hữu hạn > 0, pilot trong phạm vi split')
+    report = run_live(data[args.split], args)
+    if args.out:
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+    print(json.dumps(report['metrics'], ensure_ascii=False))
+    return int(not report['metrics']['gate_pass'])
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
