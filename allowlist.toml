@@ -35,7 +35,7 @@ sha256 = "b4574d44703139a242b1b111120d9188b057f55e33df4ea7bc56ca2172a7ca72"
 [files."allowlist.toml"]
 provenance = "original"
 license = "MIT"
-sha256 = "b1fb406d159b6e1b2b06ca1b0d4b00339a513d16195731c238216a083b178e5f"
+sha256 = "138494ef303f08a1677208cadff9f0a7a265e1c98cf687c2da2c632f5746553b"
 
 [files."check_env.py"]
 provenance = "original"
@@ -55,7 +55,7 @@ sha256 = "5be230fa13a76b43315ce684e1e849c7104db7aa30af69f7d91144b4b665e2d3"
 [files."core/engine.py"]
 provenance = "original"
 license = "MIT"
-sha256 = "f55fc7ee110cde92d259380bfe9d094bf84b2a364b6774659f5102d519d8c9c9"
+sha256 = "6ab88c004f7c1002629b3026c01b4bbf0e58abe9907408f702d1bfd8076f81a9"
 
 [files."core/pack_schema.py"]
 provenance = "original"
@@ -520,7 +520,7 @@ sha256 = "7e3aba51906235ad2ee02732f6525cca3034b7532943954963cc8435d8837e67"
 [files."tests/test_setup_sync.py"]
 provenance = "original"
 license = "MIT"
-sha256 = "4a76123f4fac726d52e20956dba2236f14ddbd9fe12f16ba820c880e4f329055"
+sha256 = "e629f758c01de8cfdc4294cb0894c3685212db853c63a65e8111f365d170297e"
 
 [files."tests/test_spec_lock.py"]
 provenance = "original"

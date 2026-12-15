@@ -612,8 +612,15 @@ def sync_runtime(repo, home, dry_run=False, force=False, runtime='claude-code'):
             managed.pop(rel, None)
         else:
             print('CẢNH BÁO: giữ file cũ đã bị người dùng sửa: ' + rel)
+    # Claude Code >= 2.1 từ chối tải toàn bộ settings.json nếu thấy khóa
+    # PreToolUse/PermissionRequest nằm ngoài top-level "hooks".
+    settings_bindings = {
+        name: ({k: v for k, v in adapter.items() if k != 'hooks'}
+               | ({'opt_in_hook_count': len(adapter['hooks'])} if adapter.get('hooks') else {}))
+        for name, adapter in bindings.items()
+    }
     metadata = {'version': VERSION, 'runtime': profile['runtime'],
-                'enabled_packs': profile['enabled_packs'], 'bindings': bindings}
+                'enabled_packs': profile['enabled_packs'], 'bindings': settings_bindings}
     if profile['local_packs'] or profile['local_skills']:
         metadata.update(local_packs=profile['local_packs'], local_skills=profile['local_skills'])
     old_metadata = previous.get('managed_settings_keys', {}).get(MANAGED_KEY)

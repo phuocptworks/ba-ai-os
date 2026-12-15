@@ -625,7 +625,11 @@ class SetupTests(unittest.TestCase):
         settings = json.loads(self.settings.read_text())
         self.assertEqual(settings['hooks'], {'custom': []})
         binding = settings['ba_ai_os_managed']['bindings']['office-docs']
-        self.assertEqual(binding['hooks']['PreToolUse'][0]['matcher'], 'Read')
+        self.assertNotIn('hooks', binding)
+        self.assertEqual(binding['opt_in_hook_count'], 1)
+        managed_blob = json.dumps(settings['ba_ai_os_managed'])
+        self.assertNotIn('PreToolUse', managed_blob)
+        self.assertNotIn('PermissionRequest', managed_blob)
         self.assertEqual(set(engine.SKILL_PACKS), set(engine.CORE_SKILLS))
         self.assertEqual(engine.skill_pack_doctor(self.home), [])
         (self.home / '.claude/ba-ai-os/packs/office-docs/pack.json').unlink()
