@@ -26,13 +26,24 @@ def claude_version():
         return None
 
 
+def agy_version():
+    cli = shutil.which('agy')
+    if not cli:
+        return None
+    try:
+        result = subprocess.run([cli, '--version'], capture_output=True, text=True, timeout=15)
+        return result.stdout.strip() if result.returncode == 0 else None
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+
 def writable(path):
     while not path.exists() and path != path.parent:
         path = path.parent
     return path.is_dir() and os.access(path, os.W_OK)
 
 
-def check_environment(home=None):
+def check_environment(home=None, runtime='claude-code'):
     home = Path(home or os.environ.get('BA_AI_OS_HOME') or Path.home()).resolve()
     system = platform.system()
     python_ok = sys.version_info >= (3, 11)
@@ -43,11 +54,14 @@ def check_environment(home=None):
         {'name': 'python', 'ok': python_ok, 'optional': False,
          'message': 'Python >= 3.11' if python_ok else 'Cần Python >= 3.11',
          'fix': 'winget install -e --id Python.Python.3.11' if system == 'Windows' else 'python3.11 --version'},
-        {'name': 'claude', 'ok': bool(version), 'optional': False,
+        {'name': 'claude', 'ok': bool(version), 'optional': runtime == 'antigravity',
          'message': 'Claude Code: ' + (version or 'chưa có hoặc bị chặn'), 'fix': '$env:Path = \"$env:USERPROFILE\\.local\\bin;$env:Path\"; claude --version' if system == 'Windows' else 'export PATH=\"$HOME/.local/bin:$PATH\"; claude --version'},
         {'name': 'os', 'ok': system in {'Windows', 'Linux'}, 'optional': False,
          'message': 'Hệ điều hành: ' + system, 'fix': 'python check_env.py --json'},
-        {'name': 'config_write', 'ok': all(writable(home / x) for x in ['.claude', '.ai-os']), 'optional': False,
+        {'name': 'agy', 'ok': bool(shutil.which('agy')), 'optional': True,
+         'message': 'Antigravity CLI (agy): ' + (agy_version() or 'chưa có hoặc chưa đọc được phiên bản'),
+         'fix': 'agy --version'},
+        {'name': 'config_write', 'ok': all(writable(home / x) for x in [('.gemini' if runtime == 'antigravity' else '.claude'), '.ai-os']), 'optional': False,
          'message': 'Quyền ghi thư mục cấu hình', 'fix': command},
         {'name': 'markitdown', 'ok': bool(shutil.which('markitdown')) or importlib.util.find_spec('markitdown') is not None, 'optional': True,
          'message': 'MarkItDown tùy chọn; thiếu vẫn chuyển OOXML/HTML/CSV/JSON bằng stdlib',
@@ -57,7 +71,7 @@ def check_environment(home=None):
     ]
     ticket = ('Đề nghị IT cấp Python 3.11+ và Claude Code qua kênh phần mềm được duyệt; '
               'kiểm tra proxy/chính sách cho claude --version và kết nối Anthropic. '
-              'Không yêu cầu quyền Admin cho ba-ai-os.') if not python_ok or not version else ''
+              'Không yêu cầu quyền Admin cho ba-ai-os.') if not python_ok or (runtime == 'claude-code' and not version) else ''
     return {'ok': all(c['ok'] or c['optional'] for c in checks), 'checks': checks, 'it_ticket': ticket}
 
 

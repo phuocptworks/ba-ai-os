@@ -1,0 +1,19 @@
+{
+  "runtime": "antigravity",
+  "supports_hooks": false,
+  "read_only_tools": [
+    "read",
+    "read-table",
+    "verify",
+    "to-md"
+  ],
+  "write_tools": [
+    "write-docx",
+    "write-xlsx",
+    "write-pptx",
+    "audit-to-xlsx"
+  ],
+  "mcp_servers": {},
+  "hooks": {},
+  "rule_snippets": []
+}

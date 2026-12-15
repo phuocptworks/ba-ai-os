@@ -20,12 +20,12 @@ sha256 = "0f0bf7c109cb2531aabbf4be030e34bba35386e4ab4b56c8e6a3e58ac7a65b1b"
 [files."README.en.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "819dd4314f906d63d6fd98c7df0d1b1889b5e967c9e0e5a797d0df8d2e45ae5b"
+sha256 = "079b26a44f5b7dbf8a2da1c420b8b45aa6d5da789e659f5f0b384024ebd88998"
 
 [files."README.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "4e4b83a76803a79cde1dbc0f0e5cb9ed41e1303d492a58b4637fe22fea23755f"
+sha256 = "ac5d68da6be2d6491704913cd607d10caa2b9498e24cc76df3a34bcd9e51ee34"
 
 [files."THIRD_PARTY_NOTICES.md"]
 provenance = "original"
@@ -35,17 +35,17 @@ sha256 = "b4574d44703139a242b1b111120d9188b057f55e33df4ea7bc56ca2172a7ca72"
 [files."allowlist.toml"]
 provenance = "original"
 license = "MIT"
-sha256 = "48b292a2698a7ccb6c106d6a794174bca3235cc751b5983d968f3557ab4dd821"
+sha256 = "b1fb406d159b6e1b2b06ca1b0d4b00339a513d16195731c238216a083b178e5f"
 
 [files."check_env.py"]
 provenance = "original"
 license = "MIT"
-sha256 = "3597ae3ca4e44ab4002045241b4a1f58f3f0fca6c6e0c54bc74f79317cfbe134"
+sha256 = "a5d71361ffab738d0105250bfd97d6b8754c686c4f8f226937de3ac5fc8c1758"
 
 [files."core/README.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "26d9d7a43312fecb4c21eba92c0b5b2528d088bbd99178746206d20f7b5ed74e"
+sha256 = "6dbdb1b4bdcbd68f8578f549b2f446d14d593f23d5bdda39b62d6eb619cb6f8e"
 
 [files."core/__init__.py"]
 provenance = "original"
@@ -55,12 +55,12 @@ sha256 = "5be230fa13a76b43315ce684e1e849c7104db7aa30af69f7d91144b4b665e2d3"
 [files."core/engine.py"]
 provenance = "original"
 license = "MIT"
-sha256 = "81b04fe9f8053fb78e4f9e7df52280c87cde74a701ea1ecd74a28716b926f873"
+sha256 = "f55fc7ee110cde92d259380bfe9d094bf84b2a364b6774659f5102d519d8c9c9"
 
 [files."core/pack_schema.py"]
 provenance = "original"
 license = "MIT"
-sha256 = "90618dbace0733f4516b1c74b5e966a0ae59674106de8cb6180bf5957f07fff4"
+sha256 = "e3d660c7e6dcd43a6c23fc3f21d0011c88debdc40e6019c214ab51ab24086c2b"
 
 [files."core/safety-floor.md"]
 provenance = "original"
@@ -120,12 +120,12 @@ sha256 = "b299ca8f589a93c1cb6a28b3dbabaafc6ee2783bfeedbac6fd5e11fd8b9612e9"
 [files."docs/maintenance/README.en.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "52e5c6b7876b2b5d1957af7708714c857c4642e2ffffc8d9655f01b7999e5157"
+sha256 = "3b54d657a5defdf3ed34c144ef86ad8c99c8d9861caadef366afd371a7467c81"
 
 [files."docs/maintenance/README.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "9e0fd829b6aa1d0c3c1ee7c8d1ebce94118686b22bfee9b2f760ee170e138dc0"
+sha256 = "9323881ab37200f100dee7f01b30cf284ad165ec19930750f9201328c73bd511"
 
 [files."evals/README.md"]
 provenance = "original"
@@ -157,6 +157,11 @@ provenance = "original"
 license = "MIT"
 sha256 = "20af752aaa5bdfee877d557da188cac69e10f4ef95c13dabc08416eb82f8b187"
 
+[files."packs/tools/csv-json-tracker/adapters/antigravity.json"]
+provenance = "original"
+license = "MIT"
+sha256 = "0d92e3034b09e0d074b4a546f7e0468a7195744ccf9e4f985f7b1e91afac03c4"
+
 [files."packs/tools/csv-json-tracker/adapters/claude-code.json"]
 provenance = "original"
 license = "MIT"
@@ -182,6 +187,11 @@ provenance = "original"
 license = "MIT"
 sha256 = "e397b83d6935d31d0a7867c320c2e93a9c6e6eccc4d13295faa1c218c4021a40"
 
+[files."packs/tools/local-memory/adapters/antigravity.json"]
+provenance = "original"
+license = "MIT"
+sha256 = "eacc9d96cf022951edeab547055408cf77382c693b91ab4368fc326c44a8a81c"
+
 [files."packs/tools/local-memory/adapters/claude-code.json"]
 provenance = "original"
 license = "MIT"
@@ -201,6 +211,11 @@ sha256 = "fcaacd9844dc64881f66670f553bf7fbbce5a868e7c7caaedf9a9eceecafb0e1"
 provenance = "original"
 license = "MIT"
 sha256 = "4853c38625fc48573e4982a9275567fd9ea46d4999bc779fc8cdcbc35f44e721"
+
+[files."packs/tools/office-docs/adapters/antigravity.json"]
+provenance = "original"
+license = "MIT"
+sha256 = "65209f8eb9dd16331aead34efa700a598702eabf7ebd47e881688612de43f040"
 
 [files."packs/tools/office-docs/adapters/claude-code.json"]
 provenance = "original"
@@ -267,6 +282,11 @@ provenance = "original"
 license = "MIT"
 sha256 = "8873dea2ee2aee35ddc2c08a76143ba2b688d7de7fd60ddadd9c1427c034dd91"
 
+[files."packs/tools/spec-validators/adapters/antigravity.json"]
+provenance = "original"
+license = "MIT"
+sha256 = "b9b4ddedd0038bfc696ac467dd609e6bcdb33a39301d1149dc9f251a83d5e3fc"
+
 [files."packs/tools/spec-validators/adapters/claude-code.json"]
 provenance = "original"
 license = "MIT"
@@ -301,6 +321,11 @@ sha256 = "ffa96769a7266ed0e216a9cbdcd2e16b88498e8f1b4de11b420336b30d124c94"
 provenance = "original"
 license = "MIT"
 sha256 = "22eea3d38f138b56982848ad7c9e4175ed2ffa97f4cc0d27dd04d097d9694e4b"
+
+[files."packs/tools/test-data-factory/adapters/antigravity.json"]
+provenance = "original"
+license = "MIT"
+sha256 = "eec97e478eb943e6c4f8b092f484a2164f4d4a60a4a7b45f6ab1dd06c7b29673"
 
 [files."packs/tools/test-data-factory/adapters/claude-code.json"]
 provenance = "original"
@@ -462,6 +487,11 @@ provenance = "original"
 license = "MIT"
 sha256 = "a14ba83751f55ed83a233cfb56a58303a857ab39bfac81945c08b5ee4cd1945e"
 
+[files."tests/test_multiruntime_and_overlay.py"]
+provenance = "original"
+license = "MIT"
+sha256 = "0bf444f48650c37dc70dac3f286452e20d5ab72fee9bbfcfae0d65ea2666929c"
+
 [files."tests/test_office_docs.py"]
 provenance = "original"
 license = "MIT"
@@ -490,7 +520,7 @@ sha256 = "7e3aba51906235ad2ee02732f6525cca3034b7532943954963cc8435d8837e67"
 [files."tests/test_setup_sync.py"]
 provenance = "original"
 license = "MIT"
-sha256 = "85c6716fe0cdda1ef2bce36ed16d48e2c4615e617839004f96fdefdc0c01d9c3"
+sha256 = "4a76123f4fac726d52e20956dba2236f14ddbd9fe12f16ba820c880e4f329055"
 
 [files."tests/test_spec_lock.py"]
 provenance = "original"

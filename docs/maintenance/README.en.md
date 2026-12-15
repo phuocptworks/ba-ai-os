@@ -8,7 +8,7 @@ can start with the [README](../../README.en.md) and [sample walkthrough](../../s
 ### Sync and tools
 
 `CORE_SKILLS` in `core/engine.py` owns the nine-skill list. Sync manages those
-folders and enabled packs, merging only `ba_ai_os_managed` in settings.json.
+folders, selected personal skills and enabled packs, merging only `ba_ai_os_managed` in settings.json.
 Manual edits, collisions and symlinks are protected; rollback verifies hashes first.
 
 `SKILL_PACKS` lists workflow tool needs. Doctor checks missing enabled packs and
@@ -72,3 +72,37 @@ Keep the same index/object environment for license tests so inventory includes
 new files. The temporary object directory lets git add work with a read-only .git/.
 Pass a private external denylist with `--denylist FILE` or `CLEANROOM_DENYLIST_FILE`.
 See [notices](../../THIRD_PARTY_NOTICES.md) and the [MIT license](../../LICENSE).
+
+### Antigravity and personal overlays
+
+Version `1.2.0` retains the Claude Code layout and adds explicit `RUNTIME_LAYOUTS`
+for Antigravity: `.gemini/ba-ai-os/`, `.gemini/config/skills/`, settings at
+`.gemini/ba-ai-os/settings.json`, state at `.ai-os/managed-state-antigravity.json`,
+and backups at `.ai-os/backups-antigravity/`. `--runtime claude-code|antigravity|both`
+works on `init`, `sync`, `doctor`, and `rollback`; `sync --rollback` remains supported.
+Profiles accept `runtime` or `runtimes`; upgrades preserve selection, overlays, and comments.
+
+A runtime's state and snapshots must only contain targets in its own layout.
+With `both`, each runtime completes or recovers independently; any failed runtime
+makes the command fail. Legacy Claude `1.0.0`/`1.1.0` states remain readable and
+support rollback. Never edit `CLAUDE.md`, `GEMINI.md`, or `config/AGENTS.md`; print
+the Antigravity Safety Floor inclusion path. Installed core Markdown uses the
+selected tool path without changing source routing descriptions.
+
+Keep all five `adapters/antigravity.json` files at exact `ADAPTER_KEYS`, with
+runtime `antigravity`, `supports_hooks: false`, empty MCP/hooks, and empty rule
+snippets. Packs with `requires_write_guard: true` become read-only; tools without
+that guard requirement remain available. The `agy` CLI is optional in preflight.
+
+The gitignored `local/` tree stays out of the allowlist. `local_packs` load from
+`local/packs/<name>/` and install into the separate `local-packs/` namespace;
+`local_skills` load from `local/skills/<name>/SKILL.md` and install under the
+runtime's skill root. Reject traversal, symlinks, and core skill name collisions.
+Only personal packs use `allow_local=True`: any nonempty license and provenance
+`original`, `local`, `internal`, or `third-party`. Repository packs in `packs/tools/`
+must still be MIT/original with the same exact schema and fail-closed write guards.
+
+Check `managed_local_skills`, SHA-256 ownership, and `post_hashes` when changing
+the engine. Unmanaged skills survive collisions even under `--force`; rollback
+restores prior ownership when an overlay was deselected. See the [engine contract](../../core/README.md)
+and [runtime/overlay tests](../../tests/test_multiruntime_and_overlay.py).

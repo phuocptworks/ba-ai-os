@@ -7,6 +7,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import shlex
 import subprocess
 import stat
@@ -16,10 +17,26 @@ import tomllib
 from datetime import datetime, timezone
 from pathlib import Path
 
-from check_env import check_environment, claude_version
+from check_env import check_environment, claude_version, agy_version
 from core.pack_schema import load_pack
 
-VERSION = '1.1.0'
+VERSION = '1.2.0'
+RUNTIME_LAYOUTS = {
+    'claude-code': {
+        'base_dir': '.claude/ba-ai-os',
+        'skills_dir': '.claude/skills',
+        'settings_file': '.claude/settings.json',
+        'state_file': '.ai-os/managed-state.json',
+        'backups_dir': '.ai-os/backups',
+    },
+    'antigravity': {
+        'base_dir': '.gemini/ba-ai-os',
+        'skills_dir': '.gemini/config/skills',
+        'settings_file': '.gemini/ba-ai-os/settings.json',
+        'state_file': '.ai-os/managed-state-antigravity.json',
+        'backups_dir': '.ai-os/backups-antigravity',
+    },
+}
 DEFAULTS = ['local-memory', 'test-data-factory', 'csv-json-tracker', 'office-docs', 'spec-validators']
 MANAGED_KEY = 'ba_ai_os_managed'
 CORE_SKILLS = ('ba-requirement-spec', 'ba-work-item-intake', 'ba-backlog-audit',
@@ -78,33 +95,80 @@ def safe_path(root, relative):
     return target
 
 
-def is_managed_path(relative):
+def valid_name(name):
+    return (isinstance(name, str) and bool(name) and name != '.' and '..' not in name
+            and not any(c in name for c in '/\\:') and not any(ord(c) < 33 for c in name))
+
+
+def names(value, label, local_skill=False):
+    if (not isinstance(value, list) or any(not valid_name(n) for n in value)
+            or len(value) != len(set(value))):
+        raise ValueError(label + ' phải là danh sách tên duy nhất, an toàn và không trùng core skill')
+    # Chặn cả alias tên trên filesystem không phân biệt hoa/thường của Windows.
+    if local_skill and (any(n.endswith('.') or n.casefold() in CORE_SKILLS for n in value)
+                        or len(value) != len({n.casefold() for n in value})):
+        raise ValueError(label + ' phải là danh sách tên duy nhất, an toàn và không trùng core skill')
+    return value
+
+
+def runtimes(profile=None, runtime=None):
+    profile = profile or {}
+    selected = runtime if runtime is not None else profile.get('runtimes', profile.get('runtime', 'claude-code'))
+    if isinstance(selected, str):
+        selected = list(RUNTIME_LAYOUTS) if selected == 'both' else [selected]
+    if (not isinstance(selected, list) or not selected or any(not isinstance(r, str) or r not in RUNTIME_LAYOUTS for r in selected)
+            or len(selected) != len(set(selected))):
+        raise ValueError('Runtime phải là claude-code, antigravity hoặc both')
+    return selected
+
+
+def run_independently(selected, action):
+    errors = []
+    for runtime in selected:
+        try:
+            action(runtime)
+        except Exception as exc:
+            errors.append(runtime + ': ' + str(exc))
+    if errors:
+        raise ValueError('; '.join(errors))
+
+
+def is_managed_path(relative, runtime='claude-code', managed_local_skills=()):
     if not isinstance(relative, str) or not relative or '\\' in relative or any(ord(c) < 32 for c in relative):
         return False
     parts = relative.split('/')
     if any(p in {'', '.', '..'} or ':' in p for p in parts):
         return False
-    return (len(parts) >= 3 and parts[:2] == ['.claude', 'ba-ai-os'] or
-            len(parts) >= 4 and parts[:2] == ['.claude', 'skills'] and parts[2] in CORE_SKILLS)
+    layout = RUNTIME_LAYOUTS[runtime]
+    if relative == layout['settings_file']:
+        return False
+    if relative.startswith(layout['base_dir'] + '/'):
+        return True
+    prefix = layout['skills_dir'] + '/'
+    if not relative.startswith(prefix):
+        return False
+    suffix = relative[len(prefix):].split('/')
+    return len(suffix) >= 2 and suffix[0] in (*CORE_SKILLS, *managed_local_skills)
 
 
-def managed_relative(relative):
-    if not is_managed_path(relative):
+def managed_relative(relative, runtime='claude-code', managed_local_skills=()):
+    if not is_managed_path(relative, runtime, managed_local_skills):
         raise ValueError('Target không thuộc phạm vi quản lý ba-ai-os')
     return relative
 
 
-def skill_name(relative):
-    managed_relative(relative)
-    parts = relative.split('/')
-    return parts[2] if parts[1] == 'skills' else None
+def skill_name(relative, runtime='claude-code', managed_local_skills=()):
+    managed_relative(relative, runtime, managed_local_skills)
+    prefix = RUNTIME_LAYOUTS[runtime]['skills_dir'] + '/'
+    return relative[len(prefix):].split('/')[0] if relative.startswith(prefix) else None
 
 
-def prune_managed(home, relatives):
+def prune_managed(home, relatives, runtime='claude-code', managed_local_skills=()):
+    layout = RUNTIME_LAYOUTS[runtime]
     for rel in sorted(relatives, reverse=True):
-        managed_relative(rel)
-        parts = rel.split('/')
-        boundary = home.joinpath(*parts[:3 if parts[1] == 'skills' else 2])
+        managed_relative(rel, runtime, managed_local_skills)
+        name = skill_name(rel, runtime, managed_local_skills)
+        boundary = home / (layout['skills_dir'] + '/' + name if name else layout['base_dir'])
         current = safe_path(home, rel).parent
         while current == boundary or boundary in current.parents:
             try:
@@ -116,12 +180,19 @@ def prune_managed(home, relatives):
             current = current.parent
 
 
-def checked_hashes(state):
+def checked_local_skills(state):
+    return names(state.get('managed_local_skills', []), 'managed_local_skills', local_skill=True)
+
+
+def checked_hashes(state, runtime='claude-code'):
+    if state.get('runtime', runtime) != runtime:
+        raise ValueError('State không thuộc runtime đã chọn')
+    local_skills = checked_local_skills(state)
     records = state.get('managed_files', {})
     if not isinstance(records, dict):
         raise ValueError('managed_files phải là object')
     for relative, value in records.items():
-        managed_relative(relative)
+        managed_relative(relative, runtime, local_skills)
         if not isinstance(value, str) or len(value) != 64 or any(c not in '0123456789abcdef' for c in value):
             raise ValueError('Managed hash không hợp lệ')
     return records
@@ -136,21 +207,125 @@ def load_json(path, default=None):
     return value
 
 
-def init(repo, upgrade_profile=False):
-    target = repo / 'local/profile.toml'
-    profile = {'runtime': 'claude-code', 'enabled_packs': list(DEFAULTS), 'sync_mode': 'copy'}
-    if target.exists() and upgrade_profile:
-        profile = tomllib.loads(target.read_text(encoding='utf-8'))
-        packs = profile.get('enabled_packs')
-        if not isinstance(packs, list) or any(not isinstance(p, str) for p in packs) or len(packs) != len(set(packs)):
-            raise ValueError('enabled_packs phải là danh sách tên duy nhất')
-        profile['enabled_packs'] = packs + [p for p in DEFAULTS if p not in packs]
-    if not target.exists() or upgrade_profile:
-        # Chỉ ba khóa profile được ghi lại; từ chối mất cấu hình mở rộng chưa hỗ trợ.
-        if set(profile) != {'runtime', 'enabled_packs', 'sync_mode'} or not all(isinstance(profile[k], str) for k in ('runtime', 'sync_mode')):
-            raise ValueError('Profile có khóa hoặc kiểu chưa hỗ trợ; giữ nguyên file')
-        rendered = ''.join(k + ' = ' + json.dumps(profile[k], ensure_ascii=False) + '\n'
-                           for k in ('runtime', 'enabled_packs', 'sync_mode'))
+PROFILE_KEYS = {'runtime', 'runtimes', 'enabled_packs', 'sync_mode', 'local_packs', 'local_skills'}
+
+
+def read_profile(repo, optional=False):
+    target = safe_path(repo, 'local/profile.toml')
+    if optional and not target.exists():
+        return {}
+    profile = tomllib.loads(target.read_text(encoding='utf-8'))
+    if set(profile) - PROFILE_KEYS:
+        raise ValueError('Profile có khóa chưa hỗ trợ; giữ nguyên file')
+    return profile
+
+
+def profile_expression(text, key):
+    """Tìm biểu thức TOML ở đầu file; giữ nguyên chuỗi và comment khi nâng cấp."""
+    pattern = r'^[ \t]*(?:' + '|'.join(re.escape(k) for k in (key, '"' + key + '"', "'" + key + "'")) + r')[ \t]*=[ \t]*'
+    match = re.search(pattern, text, re.MULTILINE)
+    if not match:
+        return None
+    start = match.end()
+    depth, quote, escaped, comment = 0, None, False, False
+    last = start
+    for i in range(start, len(text)):
+        c = text[i]
+        if comment:
+            if c != '\n':
+                continue
+            comment = False
+        elif quote:
+            if escaped:
+                escaped = False
+            elif c == '\\' and quote == '"':
+                escaped = True
+            elif c == quote:
+                quote = None
+            last = i + 1
+            continue
+        elif c == '#':
+            comment = True
+            if depth == 0:
+                break
+            continue
+        elif c in "\"'":
+            quote = c
+        elif c in '[{':
+            depth += 1
+        elif c in ']}':
+            depth -= 1
+        if c == '\n' and depth == 0:
+            break
+        if not c.isspace():
+            last = i + 1
+    return start, last
+
+
+def update_profile(text, key, value, additions=()):
+    span = profile_expression(text, key)
+    if span is None:
+        if text and not text.endswith('\n'):
+            text += '\n'
+        return text + key + ' = ' + json.dumps(value, ensure_ascii=False) + '\n'
+    start, end = span
+    if additions:
+        # Chèn trước dấu ] đóng, kể cả khi danh sách có comment và dấu phẩy cuối.
+        close = end - 1
+        before = text[start + 1:close]
+        tokens = [m for m in re.finditer(r'"(?:\\.|[^"\\])*"|\'[^\']*\'|#[^\n]*|[^\s]', before)
+                  if not m[0].startswith('#')]
+        if tokens and tokens[-1][0] != ',':
+            position = start + 1 + tokens[-1].end()
+            text = text[:position] + ',' + text[position:]
+            close += 1
+        rendered = ', '.join(json.dumps(n, ensure_ascii=False) for n in additions)
+        if '\n' in before:
+            line_start = text.rfind('\n', start, close) + 1
+            if text[line_start:close].strip():
+                insertion = '\n  ' + rendered + ',\n'
+            else:
+                close = line_start
+                insertion = '  ' + rendered + ',\n'
+        else:
+            insertion = (' ' if before.strip() else '') + rendered
+        return text[:close] + insertion + text[close:]
+    return text[:start] + json.dumps(value, ensure_ascii=False) + text[end:]
+
+
+def init(repo, upgrade_profile=False, runtime=None):
+    target = safe_path(repo, 'local/profile.toml')
+    exists = target.exists()
+    if runtime is not None:
+        runtimes(runtime=runtime)
+    if not exists:
+        profile = {'runtime': runtime or 'claude-code', 'enabled_packs': list(DEFAULTS), 'sync_mode': 'copy',
+                   'local_packs': [], 'local_skills': []}
+        rendered = ''.join(k + ' = ' + json.dumps(v, ensure_ascii=False) + '\n' for k, v in profile.items())
+    else:
+        profile = read_profile(repo)
+        rendered = target.read_text(encoding='utf-8')
+        if upgrade_profile:
+            if (not isinstance(profile.get('sync_mode'), str)
+                    or 'runtime' in profile and not isinstance(profile['runtime'], str)
+                    or not {'runtime', 'runtimes'} & profile.keys()):
+                raise ValueError('Profile thiếu hoặc sai kiểu runtime/sync_mode; giữ nguyên file')
+            if 'runtimes' in profile:
+                runtimes(profile)
+            packs = names(profile.get('enabled_packs'), 'enabled_packs')
+            for key in ('local_packs', 'local_skills'):
+                names(profile.get(key, []), key, local_skill=key == 'local_skills')
+            missing = [p for p in DEFAULTS if p not in packs]
+            if missing:
+                rendered = update_profile(rendered, 'enabled_packs', packs + missing, additions=missing)
+        if runtime is not None:
+            key = 'runtimes' if 'runtimes' in profile else 'runtime'
+            rendered = update_profile(rendered, key, runtimes(runtime=runtime) if key == 'runtimes' else runtime)
+            if key == 'runtimes' and 'runtime' in profile:
+                rendered = update_profile(rendered, 'runtime', runtime)
+    # Parse lại trước khi ghi để lỗi nâng cấp không làm hỏng profile hiện có.
+    tomllib.loads(rendered)
+    if not exists or upgrade_profile or runtime is not None:
         atomic_write(target, rendered.encode('utf-8'))
     demo = repo / 'sample-project'
     if not demo.exists():
@@ -161,49 +336,62 @@ def init(repo, upgrade_profile=False):
     print('OK: profile và sample-project đã sẵn sàng.')
 
 
-def desired(repo):
-    profile = tomllib.loads((repo / 'local/profile.toml').read_text(encoding='utf-8'))
-    runtime = profile['runtime']
-    if runtime != 'claude-code' or profile['sync_mode'] != 'copy':
-        raise ValueError('P1 chỉ hỗ trợ claude-code với sync_mode = copy')
-    packs = profile['enabled_packs']
-    if not isinstance(packs, list) or len(set(packs)) != len(packs) or any(not isinstance(p, str) for p in packs):
-        raise ValueError('enabled_packs phải là danh sách tên duy nhất')
-    files = {'.claude/ba-ai-os/safety-floor.md': (repo / 'core/safety-floor.md').read_bytes()}
+def copy_sources(directory, prefix, files):
+    for source in sorted(directory.rglob('*')):
+        if source.is_symlink():
+            raise ValueError('Nguồn chứa symlink')
+        if source.is_file() and '__pycache__' not in source.parts and source.suffix != '.pyc':
+            files[prefix + '/' + source.relative_to(directory).as_posix()] = source.read_bytes()
+
+
+def desired(repo, runtime=None):
+    profile = read_profile(repo)
+    selected = runtimes(profile, runtime)
+    if len(selected) != 1 or profile.get('sync_mode') != 'copy':
+        raise ValueError('desired cần một runtime và sync_mode = copy')
+    runtime = selected[0]
+    profile = dict(profile, runtime=runtime)
+    packs = names(profile.get('enabled_packs'), 'enabled_packs')
+    local_packs = names(profile.get('local_packs', []), 'local_packs')
+    local_skills = names(profile.get('local_skills', []), 'local_skills', local_skill=True)
+    profile.update(local_packs=local_packs, local_skills=local_skills)
+    layout = RUNTIME_LAYOUTS[runtime]
+    files = {layout['base_dir'] + '/safety-floor.md': safe_path(repo, 'core/safety-floor.md').read_bytes()}
     bindings = {}
-    for name in packs:
-        if Path(name).name != name or name in {'.', '..'} or '\\' in name:
-            raise ValueError('Tên pack không hợp lệ')
-        directory = safe_path(repo, 'packs/tools/' + name)
-        validated = load_pack(directory, runtime)
-        for warning in validated['warnings']:
-            print(warning)
-        bindings[name] = validated['adapter']
-        for source in sorted(directory.rglob('*')):
-            if source.is_symlink():
-                raise ValueError('Pack chứa symlink')
-            if source.is_file() and '__pycache__' not in source.parts and source.suffix != '.pyc':
-                relative = source.relative_to(directory).as_posix()
-                files['.claude/ba-ai-os/packs/' + name + '/' + relative] = source.read_bytes()
-        for skill in validated['pack']['skills']:
-            if not safe_path(directory, skill).is_file():
-                raise ValueError('Thiếu skill đã khai báo')
-    for name in CORE_SKILLS:
-        directory = safe_path(repo, 'core/skills/' + name)
-        if not (directory / 'SKILL.md').is_file():
-            raise ValueError('Thiếu core skill: ' + name)
-        for source in sorted(directory.rglob('*')):
-            if source.is_symlink():
-                raise ValueError('Core skill chứa symlink')
-            if source.is_file() and '__pycache__' not in source.parts and source.suffix != '.pyc':
-                rel = '.claude/skills/' + name + '/' + source.relative_to(directory).as_posix()
-                managed_relative(rel)
-                files[rel] = source.read_bytes()
+    for personal, selection in ((False, packs), (True, local_packs)):
+        for name in selection:
+            directory = safe_path(repo, ('local/packs/' if personal else 'packs/tools/') + name)
+            # Kiểm symlink trước khi đọc metadata.
+            pack_files = {}
+            destination = layout['base_dir'] + ('/local-packs/' if personal else '/packs/') + name
+            copy_sources(directory, destination, pack_files)
+            validated = load_pack(directory, runtime=runtime, allow_local=personal)
+            for warning in validated['warnings']:
+                print(warning)
+            bindings[('local-packs/' if personal else '') + name] = validated['adapter']
+            files.update(pack_files)
+            for skill in validated['pack']['skills']:
+                if not safe_path(directory, skill).is_file():
+                    raise ValueError('Thiếu skill đã khai báo')
+    for personal, selection in ((False, CORE_SKILLS), (True, local_skills)):
+        for name in selection:
+            directory = safe_path(repo, ('local/skills/' if personal else 'core/skills/') + name)
+            if not safe_path(directory, 'SKILL.md').is_file():
+                raise ValueError('Thiếu skill: ' + name)
+            skill_files = {}
+            copy_sources(directory, layout['skills_dir'] + '/' + name, skill_files)
+            for rel, data in skill_files.items():
+                if not personal and runtime == 'antigravity' and rel.endswith('.md'):
+                    # Chỉ đổi đường dẫn cài đặt trong bản copy; nguồn routing giữ nguyên.
+                    data = data.replace(b'~/.claude/ba-ai-os/', b'~/.gemini/ba-ai-os/')
+                files[rel] = data
+    for rel in files:
+        managed_relative(rel, runtime, local_skills)
     return profile, files, bindings
 
 
-def snapshot(home, paths):
-    base = safe_path(home, '.ai-os/backups')
+def snapshot(home, paths, runtime='claude-code'):
+    base = safe_path(home, RUNTIME_LAYOUTS[runtime]['backups_dir'])
     stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
     directory = base / stamp
     directory.mkdir(parents=True)
@@ -223,22 +411,31 @@ def snapshot(home, paths):
     return directory
 
 
-def rollback(home, _recovery_paths=()):
-    state_path = safe_path(home, '.ai-os/managed-state.json')
+def rollback(home, _recovery_paths=(), runtime=None, repo=None):
+    profile = read_profile(repo, optional=True) if repo is not None else {}
+    run_independently(runtimes(profile, runtime),
+                      lambda rt: rollback_runtime(home, _recovery_paths, rt))
+
+
+def rollback_runtime(home, _recovery_paths=(), runtime='claude-code'):
+    layout = RUNTIME_LAYOUTS[runtime]
+    settings_file, state_file = layout['settings_file'], layout['state_file']
+    state_path = safe_path(home, state_file)
     state = load_json(state_path)
     relative = state.get('last_backup_dir')
-    if not relative or not relative.startswith('.ai-os/backups/'):
+    if not relative or not relative.startswith(layout['backups_dir'] + '/'):
         raise ValueError('Không có backup hợp lệ để rollback')
     directory = safe_path(home, relative)
     records = load_json(directory / 'snapshot.json')
-    if not {'.claude/settings.json', '.ai-os/managed-state.json'} <= set(records):
+    if not {settings_file, state_file} <= set(records):
         raise ValueError('Backup thiếu snapshot bắt buộc')
-    hashes = checked_hashes(state)
-    if state.get('ba_ai_os_version', VERSION) != VERSION:
-        raise ValueError('Rollback một bước cần engine đúng phiên bản đã sync')
+    hashes = checked_hashes(state, runtime)
+    local_skills = checked_local_skills(state)
+    if state.get('ba_ai_os_version', VERSION) not in {VERSION, '1.0.0', '1.1.0'}:
+        raise ValueError('Phiên bản state chưa được engine hỗ trợ rollback')
     post = state.get('post_hashes')
     if post is not None:
-        if not isinstance(post, dict) or set(post) != set(hashes) | {'.claude/settings.json'}:
+        if not isinstance(post, dict) or set(post) != set(hashes) | {settings_file}:
             raise ValueError('post_hashes không khớp toàn bộ phạm vi quản lý')
         for rel, expected in post.items():
             if expected is not None and (not isinstance(expected, str) or len(expected) != 64 or any(c not in '0123456789abcdef' for c in expected)):
@@ -248,7 +445,7 @@ def rollback(home, _recovery_paths=()):
         # Tái dựng byte settings sau sync cũ từ snapshot trước sync và managed key.
         # Không chấp nhận chỉ so managed key: thay đổi key riêng cũng phải được bảo vệ.
         metadata = state.get('managed_settings_keys')
-        record = records['.claude/settings.json']
+        record = records[settings_file]
         if not isinstance(metadata, dict) or set(metadata) - {MANAGED_KEY}:
             raise ValueError('State cũ thiếu managed settings để xác minh rollback')
         if not isinstance(record, dict) or type(record.get('existed')) is not bool:
@@ -264,7 +461,7 @@ def rollback(home, _recovery_paths=()):
                 raise ValueError('Backup settings phải là object')
         expected_settings = dict(prior_settings, **metadata)
         expected = encoded(expected_settings) if expected_settings != prior_settings else before
-        target = safe_path(home, '.claude/settings.json')
+        target = safe_path(home, settings_file)
         actual = target.read_bytes() if target.is_file() else None
         if actual != expected or target.exists() and not target.is_file():
             raise ValueError('Từ chối rollback: settings đã bị người dùng sửa sau sync')
@@ -273,7 +470,7 @@ def rollback(home, _recovery_paths=()):
         actual = sha(target.read_bytes()) if target.is_file() else None
         if actual != expected or target.exists() and not target.is_file():
             raise ValueError('Từ chối rollback: file đã bị người dùng sửa sau sync: ' + rel)
-    prior_record = records['.ai-os/managed-state.json']
+    prior_record = records[state_file]
     prior_hashes = {}
     if not isinstance(prior_record, dict) or type(prior_record.get('existed')) is not bool:
         raise ValueError('Backup state record không hợp lệ')
@@ -284,22 +481,23 @@ def rollback(home, _recovery_paths=()):
         prior_state = json.loads(prior_data)
         if not isinstance(prior_state, dict):
             raise ValueError('Backup state phải là object')
-        prior_hashes = checked_hashes(prior_state)
-    allowed = set(hashes) | set(prior_hashes) | {'.claude/settings.json', '.ai-os/managed-state.json'}
+        prior_hashes = checked_hashes(prior_state, runtime)
+        local_skills = sorted(set(local_skills) | set(checked_local_skills(prior_state)))
+    allowed = set(hashes) | set(prior_hashes) | {settings_file, state_file}
     # Chỉ recovery nội bộ biết các target dự kiến nhưng chưa kịp tạo.
-    allowed.update(managed_relative(r) for r in _recovery_paths if is_managed_path(r))
+    allowed.update(managed_relative(r, runtime, local_skills) for r in _recovery_paths if is_managed_path(r, runtime, local_skills))
     plan = []
     for rel, record in records.items():
         if not isinstance(record, dict) or type(record.get('existed')) is not bool:
             raise ValueError('Backup record không hợp lệ')
         if rel not in allowed:
             raise ValueError('Backup chứa target ngoài danh sách quản lý')
-        if rel not in {'.claude/settings.json', '.ai-os/managed-state.json'}:
-            managed_relative(rel)
+        if rel not in {settings_file, state_file}:
+            managed_relative(rel, runtime, local_skills)
         target = safe_path(home, rel)
         if target.exists() and not target.is_file():
             raise ValueError('Target rollback phải là file: ' + rel)
-        if is_managed_path(rel) and rel not in post and target.exists():
+        if is_managed_path(rel, runtime, local_skills) and rel not in post and target.exists():
             raise ValueError('Từ chối rollback: file đã bị người dùng sửa hoặc tạo sau sync: ' + rel)
         data = None
         if record['existed']:
@@ -315,14 +513,14 @@ def rollback(home, _recovery_paths=()):
                 target.chmod(mode)
         elif target.exists():
             target.unlink()
-    prune_managed(home, [r for r in records if is_managed_path(r)])
+    prune_managed(home, [r for r in records if is_managed_path(r, runtime, local_skills)], runtime, local_skills)
     print('OK: rollback đã khôi phục đúng snapshot trước lần sync gần nhất có thay đổi.')
 
 
-def collect_post_hashes(home, managed, previous, skipped):
+def collect_post_hashes(home, managed, previous, skipped, runtime='claude-code', local_skills=()):
     result = {}
-    for rel in set(managed) | {'.claude/settings.json'}:
-        if is_managed_path(rel) and skipped.get(skill_name(rel)) == 'symlink':
+    for rel in set(managed) | {RUNTIME_LAYOUTS[runtime]['settings_file']}:
+        if is_managed_path(rel, runtime, local_skills) and skipped.get(skill_name(rel, runtime, local_skills)) == 'symlink':
             # Giữ hash trước đó; tuyệt đối không đi qua symlink vừa xuất hiện.
             result[rel] = previous.get('post_hashes', {}).get(rel, managed[rel])
             continue
@@ -331,25 +529,35 @@ def collect_post_hashes(home, managed, previous, skipped):
     return result
 
 
-def sync(repo, home, dry_run=False, force=False):
-    profile, files, bindings = desired(repo)
+def sync(repo, home, dry_run=False, force=False, runtime=None):
+    selected = runtimes(read_profile(repo), runtime)
+    run_independently(selected, lambda rt: sync_runtime(repo, home, dry_run, force, rt))
+
+
+def sync_runtime(repo, home, dry_run=False, force=False, runtime='claude-code'):
+    profile, files, bindings = desired(repo, runtime)
+    if runtime == 'antigravity':
+        print('Safety Floor: thêm @~/.gemini/ba-ai-os/safety-floor.md vào hướng dẫn cá nhân khi cần.')
+    layout = RUNTIME_LAYOUTS[runtime]
+    settings_file, state_file = layout['settings_file'], layout['state_file']
     missing_defaults = [name for name in DEFAULTS if name not in profile['enabled_packs']]
     if missing_defaults:
         print('CẢNH BÁO: profile thiếu pack mặc định: ' + ', '.join(missing_defaults) + '; chạy setup.py init --upgrade-profile.')
-    state_path = safe_path(home, '.ai-os/managed-state.json')
-    settings_path = safe_path(home, '.claude/settings.json')
+    state_path = safe_path(home, state_file)
+    settings_path = safe_path(home, settings_file)
     previous = load_json(state_path)
     settings = load_json(settings_path)
-    old_hashes = checked_hashes(previous)
+    old_hashes = checked_hashes(previous, runtime)
+    local_skills = sorted(set(checked_local_skills(previous)) | set(profile['local_skills']))
     managed = dict(old_hashes)
     changes = {}
     removed = set()
     skipped = {}
-    skills_root = home / '.claude/skills'
-    for name in CORE_SKILLS:
-        prefix = '.claude/skills/' + name + '/'
+    skills_root = home / layout['skills_dir']
+    for name in (*CORE_SKILLS, *local_skills):
+        prefix = layout['skills_dir'] + '/' + name + '/'
         tracked = {r for r in old_hashes if r.startswith(prefix)}
-        if skills_root.is_symlink():
+        if any(p.is_symlink() for p in (skills_root, *skills_root.parents) if p != home and home in p.parents):
             skipped[name] = 'symlink'
         else:
             root = skills_root / name
@@ -378,8 +586,8 @@ def sync(repo, home, dry_run=False, force=False):
                       'user_edit': 'skill có thay đổi của người dùng'}[skipped[name]]
             print('CẢNH BÁO: bỏ qua toàn bộ skill ' + name + ': ' + reason + '.')
     for rel, content in files.items():
-        managed_relative(rel)
-        if skill_name(rel) in skipped:
+        managed_relative(rel, runtime, local_skills)
+        if skill_name(rel, runtime, local_skills) in skipped:
             continue
         path = safe_path(home, rel)
         if path.exists():
@@ -393,8 +601,8 @@ def sync(repo, home, dry_run=False, force=False):
         changes[rel] = content
         managed[rel] = sha(content)
     for rel in old_hashes.keys() - files.keys():
-        managed_relative(rel)
-        if skill_name(rel) in skipped:
+        managed_relative(rel, runtime, local_skills)
+        if skill_name(rel, runtime, local_skills) in skipped:
             continue
         target = safe_path(home, rel)
         if not target.exists():
@@ -406,6 +614,8 @@ def sync(repo, home, dry_run=False, force=False):
             print('CẢNH BÁO: giữ file cũ đã bị người dùng sửa: ' + rel)
     metadata = {'version': VERSION, 'runtime': profile['runtime'],
                 'enabled_packs': profile['enabled_packs'], 'bindings': bindings}
+    if profile['local_packs'] or profile['local_skills']:
+        metadata.update(local_packs=profile['local_packs'], local_skills=profile['local_skills'])
     old_metadata = previous.get('managed_settings_keys', {}).get(MANAGED_KEY)
     settings_conflict = MANAGED_KEY in settings and settings[MANAGED_KEY] != old_metadata
     if settings_conflict and not force:
@@ -413,64 +623,79 @@ def sync(repo, home, dry_run=False, force=False):
         metadata = old_metadata
     else:
         settings[MANAGED_KEY] = metadata
+    retained_local_skills = sorted(n for n in local_skills if n in profile['local_skills'] or any(r.startswith(layout['skills_dir'] + '/' + n + '/') for r in managed))
+    skipped = {n: reason for n, reason in skipped.items() if n in (*CORE_SKILLS, *retained_local_skills)}
     settings_changed = settings != load_json(settings_path)
     print(f'Kế hoạch: {len(changes)} file ghi, {len(removed)} file xóa, settings ' + ('có thay đổi.' if settings_changed else 'giữ nguyên.'))
     if dry_run:
         print('OK: dry-run; chưa ghi file hoặc tạo backup.')
         return
-    if not changes and not removed and not settings_changed and previous and managed == old_hashes and skipped == previous.get('skipped_skills', {}) and 'post_hashes' in previous:
+    if not changes and not removed and not settings_changed and previous and managed == old_hashes and skipped == previous.get('skipped_skills', {}) and 'post_hashes' in previous and previous.get('ba_ai_os_version') == VERSION:
         print('OK: không cần ghi; giữ backup trước đó.')
         return
-    paths = set(changes) | removed | {'.claude/settings.json', '.ai-os/managed-state.json'}
-    backup = snapshot(home, paths)
+    paths = set(changes) | removed | {settings_file, state_file}
+    backup = snapshot(home, paths, runtime)
     try:
         for rel, content in changes.items():
             atomic_write(safe_path(home, rel), content)
         for rel in removed:
             safe_path(home, rel).unlink()
-        prune_managed(home, removed)
+        prune_managed(home, removed, runtime, local_skills)
         if settings_changed:
             atomic_write(settings_path, encoded(settings))
         state = {'schema_version': 1, 'ba_ai_os_version': VERSION, 'runtime': profile['runtime'],
-                 'claude_cli_version': claude_version(), 'enabled_packs': profile['enabled_packs'],
+                 'claude_cli_version': claude_version() if runtime == 'claude-code' else None,
+                 'agy_cli_version': agy_version() if runtime == 'antigravity' else None, 'enabled_packs': profile['enabled_packs'],
                  'managed_files': managed,
-                 'post_hashes': collect_post_hashes(home, managed, previous, skipped),
+                 'local_packs': profile['local_packs'],
+                 'managed_local_skills': retained_local_skills,
+                 'post_hashes': collect_post_hashes(home, managed, previous, skipped, runtime, local_skills),
                  'skipped_skills': skipped, 'managed_settings_keys': {MANAGED_KEY: metadata} if metadata is not None else {},
                  'last_backup_dir': backup.relative_to(home).as_posix()}
         atomic_write(state_path, encoded(state))
     except Exception:
         # Lưu recovery pointer nếu ghi file thất bại trước khi ghi state.
-        recovery = {'managed_files': {r: sha(safe_path(home, r).read_bytes()) for r in paths
-                                     if is_managed_path(r) and safe_path(home, r).is_file()},
+        recovery = {'runtime': runtime, 'managed_local_skills': local_skills, 'managed_files': {r: sha(safe_path(home, r).read_bytes()) for r in paths
+                                     if is_managed_path(r, runtime, local_skills) and safe_path(home, r).is_file()},
                     'last_backup_dir': backup.relative_to(home).as_posix()}
-        recovery['post_hashes'] = collect_post_hashes(home, recovery['managed_files'], {}, {})
+        recovery['post_hashes'] = collect_post_hashes(home, recovery['managed_files'], {}, {}, runtime, local_skills)
         atomic_write(state_path, encoded(recovery))
-        rollback(home, _recovery_paths=paths)
+        rollback_runtime(home, _recovery_paths=paths, runtime=runtime)
         raise
-    print('OK: sync đã lưu managed-state và backup.')
+    print('OK: sync đã lưu managed-state và backup: ' + runtime)
 
 
-def canary(home):
+def canary(home, runtime='claude-code'):
+    if runtime == 'both':
+        failures = []
+        for rt in RUNTIME_LAYOUTS:
+            try:
+                failures.extend(rt + ': ' + f for f in canary(home, rt))
+            except (OSError, ValueError, KeyError, TypeError) as exc:
+                failures.append(rt + ': ' + str(exc))
+        return failures
+    layout = RUNTIME_LAYOUTS[runtime]
     failures = []
-    state = load_json(safe_path(home, '.ai-os/managed-state.json'))
+    state = load_json(safe_path(home, layout['state_file']))
     required = {'schema_version', 'ba_ai_os_version', 'runtime', 'claude_cli_version', 'enabled_packs', 'managed_files', 'managed_settings_keys', 'last_backup_dir'}
     if not required <= set(state) or state.get('schema_version') != 1 or not state.get('managed_files'):
         return ['Thiếu hoặc sai managed-state; chạy python setup.py sync.']
-    for rel, expected in checked_hashes(state).items():
-        if not is_managed_path(rel):
+    local_skills = checked_local_skills(state)
+    for rel, expected in checked_hashes(state, runtime).items():
+        if not is_managed_path(rel, runtime, local_skills):
             failures.append('Target ngoài phạm vi quản lý; kiểm tra managed-state.')
             continue
         path = safe_path(home, rel)
         if not path.is_file() or sha(path.read_bytes()) != expected:
             failures.append('Canary không khớp ' + rel + '; kiểm tra thay đổi rồi chạy python setup.py sync --force.')
     skipped = state.get('skipped_skills', {})
-    if not isinstance(skipped, dict) or any(n not in CORE_SKILLS or r not in {'collision', 'symlink', 'user_edit'} for n, r in skipped.items()):
+    if not isinstance(skipped, dict) or any(n not in (*CORE_SKILLS, *local_skills) or r not in {'collision', 'symlink', 'user_edit'} for n, r in skipped.items()):
         failures.append('skipped_skills không hợp lệ.')
         skipped = {}
-    for name in CORE_SKILLS:
-        if '.claude/skills/' + name + '/SKILL.md' not in state['managed_files'] and skipped.get(name) not in {'collision', 'symlink'}:
+    for name in (*CORE_SKILLS, *local_skills):
+        if layout['skills_dir'] + '/' + name + '/SKILL.md' not in state['managed_files'] and skipped.get(name) not in {'collision', 'symlink'}:
             failures.append('Thiếu core skill trong managed_files: ' + name)
-    settings = load_json(safe_path(home, '.claude/settings.json'))
+    settings = load_json(safe_path(home, layout['settings_file']))
     entries = state['managed_settings_keys']
     if set(entries) != {MANAGED_KEY} or not isinstance(entries.get(MANAGED_KEY), dict):
         failures.append('Thiếu managed settings; chạy python setup.py sync --force.')
@@ -479,19 +704,22 @@ def canary(home):
     return failures
 
 
-def pack_doctor(home):
+def pack_doctor(home, runtime='claude-code'):
+    layout = RUNTIME_LAYOUTS[runtime]
     failures = []
-    state = load_json(safe_path(home, '.ai-os/managed-state.json'))
+    state = load_json(safe_path(home, RUNTIME_LAYOUTS[runtime]['state_file']))
     packs = state.get('enabled_packs', [])
     if not isinstance(packs, list) or any(not isinstance(n, str) for n in packs):
         return ['enabled_packs không hợp lệ trong state']
-    for name in packs:
+    local_packs = names(state.get('local_packs', []), 'local_packs')
+    for personal, name in [(False, n) for n in packs] + [(True, n) for n in local_packs]:
         try:
-            if Path(name).name != name or name in {'.', '..'} or '\\' in name:
+            if not valid_name(name):
                 raise ValueError('Tên pack không an toàn')
-            directory = safe_path(home, '.claude/ba-ai-os/packs/' + name)
-            validated = load_pack(directory, state.get('runtime', 'claude-code'))
-            tracked = {r for r in checked_hashes(state) if r.startswith('.claude/ba-ai-os/packs/' + name + '/')}
+            prefix = layout['base_dir'] + ('/local-packs/' if personal else '/packs/') + name + '/'
+            directory = safe_path(home, prefix.rstrip('/'))
+            validated = load_pack(directory, runtime, allow_local=personal)
+            tracked = {r for r in checked_hashes(state, runtime) if r.startswith(prefix)}
             if not tracked:
                 raise ValueError('Không có file pack trong managed_files')
             for rel in tracked:
@@ -523,24 +751,36 @@ def pack_doctor(home):
     return failures
 
 
-def skill_pack_doctor(home):
-    state = load_json(safe_path(home, '.ai-os/managed-state.json'))
+def skill_pack_doctor(home, runtime='claude-code'):
+    state = load_json(safe_path(home, RUNTIME_LAYOUTS[runtime]['state_file']))
     enabled = state.get('enabled_packs', [])
     failures = []
     for skill in CORE_SKILLS:
         for pack in SKILL_PACKS[skill]:
             if pack not in enabled:
                 print(f'TÙY CHỌN: {skill}: {pack} bị tắt; dùng Markdown, không gọi CLI chưa cài.')
-            elif not safe_path(home, f'.claude/ba-ai-os/packs/{pack}/pack.json').is_file():
+            elif not safe_path(home, RUNTIME_LAYOUTS[runtime]['base_dir'] + f'/packs/{pack}/pack.json').is_file():
                 failures.append(f'{skill}: thiếu pack bắt buộc đã bật {pack}')
     return failures
 
 
-def doctor(home):
-    environment = check_environment(home)
-    failures = canary(home)
-    failures.extend(pack_doctor(home))
-    failures.extend(skill_pack_doctor(home))
+def doctor(home, runtime=None, repo=None):
+    profile = read_profile(repo, optional=True) if repo is not None else {}
+    results = []
+    for rt in runtimes(profile, runtime):
+        try:
+            results.append(doctor_runtime(home, rt))
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            print('LỖI: ' + rt + ': ' + str(exc))
+            results.append(1)
+    return int(any(results))
+
+
+def doctor_runtime(home, runtime='claude-code'):
+    environment = check_environment(home, runtime=runtime)
+    failures = canary(home, runtime)
+    failures.extend(pack_doctor(home, runtime))
+    failures.extend(skill_pack_doctor(home, runtime))
     for check in environment['checks']:
         print(('OK' if check['ok'] else 'TÙY CHỌN' if check['optional'] else 'LỖI') + ': ' + check['message'])
         if not check['ok'] and not check['optional']:
@@ -559,11 +799,12 @@ def main(argv=None):
     parser.add_argument('--home', default=os.environ.get('BA_AI_OS_HOME', str(Path.home())))
     parser.add_argument('--verbose', action='store_true')
     commands = parser.add_subparsers(dest='command', required=True)
-    for name in ['init', 'sync', 'doctor']:
+    for name in ['init', 'sync', 'doctor', 'rollback']:
         sub = commands.add_parser(name)
         for flag in ['repo', 'home']:
             sub.add_argument('--' + flag, default=argparse.SUPPRESS)
         sub.add_argument('--verbose', action='store_true', default=argparse.SUPPRESS)
+        sub.add_argument('--runtime', choices=[*RUNTIME_LAYOUTS, 'both'])
         if name == 'init':
             sub.add_argument('--defaults', action='store_true')
             sub.add_argument('--upgrade-profile', action='store_true')
@@ -577,15 +818,15 @@ def main(argv=None):
         if home.is_symlink():
             raise ValueError('HOME phải là thư mục thực')
         if args.command == 'init':
-            init(repo, args.upgrade_profile)
+            init(repo, args.upgrade_profile, args.runtime)
         elif args.command == 'doctor':
-            return doctor(home)
-        elif args.rollback:
-            if args.dry_run or args.force:
+            return doctor(home, args.runtime, repo)
+        elif args.command == 'rollback' or args.rollback:
+            if getattr(args, 'dry_run', False) or getattr(args, 'force', False):
                 raise ValueError('--rollback không kết hợp --dry-run/--force')
-            rollback(home)
+            rollback(home, runtime=args.runtime, repo=repo)
         else:
-            sync(repo, home, args.dry_run, args.force)
+            sync(repo, home, args.dry_run, args.force, args.runtime)
         return 0
     except Exception as exc:
         if args.verbose:

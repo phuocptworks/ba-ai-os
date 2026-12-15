@@ -1,0 +1,13 @@
+{
+  "runtime": "antigravity",
+  "supports_hooks": false,
+  "read_only_tools": [
+    "list_items",
+    "get_item",
+    "search_items"
+  ],
+  "write_tools": [],
+  "mcp_servers": {},
+  "hooks": {},
+  "rule_snippets": []
+}

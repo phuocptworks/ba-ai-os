@@ -2,7 +2,7 @@
 
 # ba-ai-os (MIT)
 
-`ba-ai-os` is an open-source, full-lifecycle AI toolkit for **IT BAs, POs, and PMs** using **Claude Code** (Windows 10/11 and Linux). It combines 9 original MIT BA skills, a shared safety floor, Office document read/write tools, technical spec validators, and token-saving Markdown conversion.
+`ba-ai-os` is an open-source, full-lifecycle AI toolkit for **IT BAs, POs, and PMs** using **Claude Code and Antigravity** (Windows 10/11 and Linux). It combines 9 original MIT BA skills, a shared safety floor, Office document read/write tools, technical spec validators, and token-saving Markdown conversion.
 
 All core tools run on the **Python 3.11+ standard library** with no Admin rights, mandatory pip packages, Node.js, Rust, or Docker, and leave personal skills and settings untouched.
 
@@ -65,9 +65,57 @@ python3 -B setup.py doctor
 
 To upgrade an existing profile, run `python3 -B setup.py init --upgrade-profile` then `sync`; use `sync --rollback` to restore the previous snapshot. See [core/README.md](core/README.md) and [packs/tools/office-docs/README.md](packs/tools/office-docs/README.md) for details.
 
+### Runtimes and personal configuration
+
+Version `1.2.0` defaults to `claude-code`. Select `antigravity` or `both` during
+initialization; `--runtime` on `sync`, `doctor`, and `rollback` overrides the profile
+for that invocation. The profile also accepts `runtimes = ["claude-code", "antigravity"]`.
+
+```sh
+python3 -B setup.py init --runtime both
+python3 -B setup.py sync --runtime both --dry-run
+python3 -B setup.py sync --runtime both
+python3 -B setup.py doctor --runtime both
+python3 -B setup.py rollback --runtime antigravity
+```
+
+| Scope | Claude Code | Antigravity |
+|---|---|---|
+| Tools and Safety Floor | `~/.claude/ba-ai-os/` | `~/.gemini/ba-ai-os/` |
+| Skills | `~/.claude/skills/` | `~/.gemini/config/skills/` |
+| Settings | `~/.claude/settings.json` | `~/.gemini/ba-ai-os/settings.json` |
+| State | `~/.ai-os/managed-state.json` | `~/.ai-os/managed-state-antigravity.json` |
+| Backups | `~/.ai-os/backups/` | `~/.ai-os/backups-antigravity/` |
+
+Each runtime syncs and rolls back independently. The engine preserves `CLAUDE.md`,
+`GEMINI.md`, `config/AGENTS.md`, and unmanaged personal skills. For Antigravity, add
+`@~/.gemini/ba-ai-os/safety-floor.md` to your personal instructions if needed. Its
+adapters declare no hook support, so packs requiring write guards become read-only.
+The `agy` CLI check is optional and does not fail preflight on Claude-only machines.
+
+The gitignored `local/` folder holds personal additions. Put each pack in
+`local/packs/<name>/` with `pack.json` and an adapter for each selected runtime;
+put each skill in `local/skills/<name>/SKILL.md`. Select them in the profile:
+
+```toml
+runtime = "both"
+sync_mode = "copy"
+enabled_packs = ["local-memory", "test-data-factory", "csv-json-tracker", "office-docs", "spec-validators"]
+local_packs = ["personal-tools"]
+local_skills = ["personal-notes"]
+```
+
+Personal packs install under `<base_dir>/local-packs/<name>/`, separate from default
+packs. Only these local packs may use a non-MIT license and provenance `original`,
+`local`, `internal`, or `third-party`; schema and write-guard checks still apply.
+Names cannot contain `/`, `\`, or `..`, personal skills cannot share a `CORE_SKILLS`
+name, and symlinks are rejected. Personal skills receive SHA-256 ownership checks,
+collision protection even with `--force`, and rollback. Profile upgrades preserve
+runtime selection, local additions, and comments.
+
 ---
 
 ### Notes & Maintenance
 
-- **Data classification:** Local scripts process files on your machine, while Claude Code sends prompts to Anthropic cloud. Only share project data approved under your policy.
+- **Data classification:** Local scripts process files on your machine, while your AI runtime may send prompts to its configured cloud service. Only share project data approved under your policy.
 - **License & maintenance:** Original code and skills are released under [MIT License](LICENSE) with no bundled third-party skills. See the [maintainer guide](docs/maintenance/README.en.md), [eval guide](evals/README.md), and [optional component notices](THIRD_PARTY_NOTICES.md).

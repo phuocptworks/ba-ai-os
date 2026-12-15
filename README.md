@@ -2,7 +2,7 @@
 
 # ba-ai-os (MIT)
 
-`ba-ai-os` là bộ trợ lý AI nguồn mở đầy đủ vòng đời cho **IT BA, PO và PM** trên **Claude Code** (Windows 10/11 và Linux). Bộ này gom trọn 9 kỹ năng nghiệp vụ BA, lớp kiểm soát an toàn nền, công cụ đọc/xuất Office, kiểm định đặc tả Dev và luồng chuyển tài liệu sang Markdown để tiết kiệm token.
+`ba-ai-os` là bộ trợ lý AI nguồn mở đầy đủ vòng đời cho **IT BA, PO và PM** trên **Claude Code và Antigravity** (Windows 10/11 và Linux). Bộ này gom trọn 9 kỹ năng nghiệp vụ BA, lớp kiểm soát an toàn nền, công cụ đọc/xuất Office, kiểm định đặc tả Dev và luồng chuyển tài liệu sang Markdown để tiết kiệm token.
 
 Toàn bộ công cụ cốt lõi chạy bằng **Python 3.11+ standard library**, không cần quyền Admin, pip bắt buộc, Node.js, Rust hay Docker, và giữ nguyên skill cùng cấu hình cá nhân trên máy.
 
@@ -65,9 +65,55 @@ python3 -B setup.py doctor
 
 Với bản cài cũ, chạy `python3 -B setup.py init --upgrade-profile` rồi `sync`; muốn quay lại snapshot trước thì dùng `sync --rollback`. Chi tiết xem tại [core/README.md](core/README.md) và [packs/tools/office-docs/README.md](packs/tools/office-docs/README.md).
 
+### Runtime và cấu hình cá nhân
+
+Phiên bản `1.2.0` dùng `claude-code` mặc định. Chọn `antigravity` hoặc `both` khi tạo
+profile; `--runtime` trên `sync`, `doctor`, `rollback` ghi đè lựa chọn cho lần chạy đó.
+Có thể dùng `runtimes = ["claude-code", "antigravity"]` trong `local/profile.toml`.
+
+```sh
+python3 -B setup.py init --runtime both
+python3 -B setup.py sync --runtime both --dry-run
+python3 -B setup.py sync --runtime both
+python3 -B setup.py doctor --runtime both
+python3 -B setup.py rollback --runtime antigravity
+```
+
+| Phạm vi | Claude Code | Antigravity |
+|---|---|---|
+| Công cụ và Safety Floor | `~/.claude/ba-ai-os/` | `~/.gemini/ba-ai-os/` |
+| Skills | `~/.claude/skills/` | `~/.gemini/config/skills/` |
+| Settings | `~/.claude/settings.json` | `~/.gemini/ba-ai-os/settings.json` |
+| State | `~/.ai-os/managed-state.json` | `~/.ai-os/managed-state-antigravity.json` |
+| Backup | `~/.ai-os/backups/` | `~/.ai-os/backups-antigravity/` |
+
+Hai runtime sync và rollback độc lập. Engine giữ nguyên `CLAUDE.md`, `GEMINI.md`,
+`config/AGENTS.md` và mọi skill cá nhân chưa được quản lý. Với Antigravity, thêm
+`@~/.gemini/ba-ai-os/safety-floor.md` vào hướng dẫn cá nhân nếu cần; adapter không
+khai báo hook support nên pack cần write guard được hạ xuống chỉ đọc.
+
+Thư mục `local/` được gitignore. Đặt pack riêng trong `local/packs/<name>/` với
+`pack.json` và adapter cho từng runtime đã chọn, hoặc skill riêng trong
+`local/skills/<name>/SKILL.md`, rồi khai báo trong profile:
+
+```toml
+runtime = "both"
+sync_mode = "copy"
+enabled_packs = ["local-memory", "test-data-factory", "csv-json-tracker", "office-docs", "spec-validators"]
+local_packs = ["personal-tools"]
+local_skills = ["personal-notes"]
+```
+
+Pack riêng được cài vào `<base_dir>/local-packs/<name>/`, tách khỏi pack mặc định.
+Chỉ overlay cá nhân được dùng license khác MIT và provenance `original`, `local`,
+`internal`, `third-party`; schema và write guard vẫn được kiểm tra. Tên không được
+chứa `/`, `\`, `..`, skill không được trùng `CORE_SKILLS`, và symlink bị từ chối.
+Skill riêng có cùng kiểm tra SHA-256, collision và rollback như core skill, kể cả
+khi dùng `--force`. `init --upgrade-profile` giữ runtime, overlay và comment.
+
 ---
 
 ### Lưu ý & Bảo trì
 
-- **Phân loại dữ liệu:** Công cụ xử lý cục bộ trên máy, nhưng Claude Code vẫn gửi prompt lên cloud của Anthropic. Chỉ đưa dữ liệu được phép chia sẻ vào khung chat.
+- **Phân loại dữ liệu:** Công cụ xử lý cục bộ trên máy, còn runtime AI có thể gửi prompt lên dịch vụ cloud đã cấu hình. Chỉ đưa dữ liệu được phép chia sẻ vào khung chat.
 - **Bản quyền & bảo trì:** Mã và 9 skill phát hành theo [MIT License](LICENSE) (không kèm third-party skills). Xem thêm [tài liệu bảo trì](docs/maintenance/README.md), [bộ eval](evals/README.md) và [thông báo thành phần tùy chọn](THIRD_PARTY_NOTICES.md).

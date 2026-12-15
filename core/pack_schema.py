@@ -9,7 +9,9 @@ PACK_KEYS = {'name', 'version', 'license', 'provenance', 'category', 'capability
 ADAPTER_KEYS = {'runtime', 'supports_hooks', 'read_only_tools', 'write_tools', 'mcp_servers', 'hooks', 'rule_snippets'}
 
 
-def validate(pack, adapter):
+def validate(pack, adapter, allow_local=False):
+    if not isinstance(pack, dict) or not isinstance(adapter, dict):
+        raise ValueError('Pack và adapter phải là object')
     if set(pack) != PACK_KEYS:
         raise ValueError('pack.json chỉ chứa packaging/policy keys; thiếu hoặc thừa: ' + str(sorted(set(pack) ^ PACK_KEYS)))
     if set(adapter) != ADAPTER_KEYS:
@@ -17,7 +19,10 @@ def validate(pack, adapter):
     for key in ['name', 'version', 'license', 'provenance', 'category', 'capability']:
         if not isinstance(pack[key], str) or not pack[key]:
             raise ValueError('Metadata chuỗi không hợp lệ: ' + key)
-    if pack['license'] != 'MIT' or pack['provenance'] != 'original':
+    if allow_local:
+        if not pack['license'].strip() or pack['provenance'] not in {'original', 'local', 'internal', 'third-party'}:
+            raise ValueError('License/provenance của local pack không hợp lệ')
+    elif pack['license'] != 'MIT' or pack['provenance'] != 'original':
         raise ValueError('Pack chưa được cấp phép MIT/original')
     for key in ['default_enabled', 'requires_write_guard']:
         if type(pack[key]) is not bool:
@@ -46,13 +51,13 @@ def validate(pack, adapter):
             'downgraded_to_readonly': downgraded, 'warnings': warnings}
 
 
-def load_pack(directory, runtime='claude-code'):
+def load_pack(directory, runtime='claude-code', allow_local=False):
     directory = Path(directory)
-    if Path(runtime).name != runtime or runtime in {'.', '..'}:
+    if not isinstance(runtime, str) or Path(runtime).name != runtime or runtime in {'', '.', '..'} or '\\' in runtime:
         raise ValueError('Runtime không hợp lệ')
     pack = json.loads((directory / 'pack.json').read_text(encoding='utf-8'))
     adapter = json.loads((directory / 'adapters' / (runtime + '.json')).read_text(encoding='utf-8'))
-    result = validate(pack, adapter)
+    result = validate(pack, adapter, allow_local=allow_local)
     if adapter['runtime'] != runtime or pack['name'] != directory.name:
         raise ValueError('Tên pack/runtime không khớp đường dẫn')
     return result

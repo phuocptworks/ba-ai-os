@@ -8,7 +8,7 @@ Hướng dẫn này mô tả các hợp đồng cần giữ khi sửa nguồn. N
 ### Sync và công cụ
 
 `CORE_SKILLS` trong `core/engine.py` là nguồn danh sách 9 skill. Sync quản lý đúng
-các thư mục đó cùng pack đã bật, chỉ gộp key `ba_ai_os_managed` của settings.json.
+các thư mục đó, skill cá nhân đã chọn cùng pack đã bật, chỉ gộp key `ba_ai_os_managed` của settings.json.
 File sửa tay, collision và symlink được bảo vệ; rollback xác minh hash trước khi ghi.
 
 `SKILL_PACKS` khai báo công cụ các workflow cần. Doctor kiểm pack đã bật nhưng bị
@@ -71,3 +71,35 @@ Giữ cùng index/object environment khi chạy kiểm tra license để invento
 file mới. Object directory tạm cho phép git add chạy khi .git/ chỉ đọc.
 Có thể dùng `--denylist FILE` hoặc `CLEANROOM_DENYLIST_FILE` cho bộ lọc riêng bên
 ngoài repo. Xem [notices](../../THIRD_PARTY_NOTICES.md) và [MIT](../../LICENSE).
+
+### Antigravity và personal overlay
+
+Phiên bản `1.2.0` giữ nguyên layout Claude Code và thêm `RUNTIME_LAYOUTS` cho
+Antigravity: `.gemini/ba-ai-os/`, `.gemini/config/skills/`, settings trong
+`.gemini/ba-ai-os/settings.json`, state `.ai-os/managed-state-antigravity.json`
+và backup `.ai-os/backups-antigravity/`. `--runtime claude-code|antigravity|both`
+áp dụng cho `init`, `sync`, `doctor`, `rollback`; `sync --rollback` vẫn dùng được.
+Profile nhận `runtime` hoặc `runtimes`; nâng cấp giữ lựa chọn, overlay và comment.
+
+State/backup chỉ được chứa target của đúng runtime. Với `both`, mỗi runtime hoàn
+thành hoặc recovery độc lập; kiểm cả hai rồi trả mã lỗi nếu một runtime thất bại.
+State Claude `1.0.0`/`1.1.0` vẫn được đọc và rollback. Không sửa `CLAUDE.md`,
+`GEMINI.md` hoặc `config/AGENTS.md`; chỉ in đường dẫn Safety Floor cho Antigravity.
+Bản cài core skill đổi đường dẫn công cụ theo runtime, giữ nguyên nguồn routing.
+
+Giữ cả năm `adapters/antigravity.json` với exact `ADAPTER_KEYS`, runtime
+`antigravity`, `supports_hooks: false`, MCP/hooks rỗng, rule snippets rỗng. Pack
+có `requires_write_guard: true` bị hạ chỉ đọc; các local tool không cần guard vẫn
+được giữ. `agy` là dependency tùy chọn, thiếu không làm hỏng Claude preflight.
+
+`local/` được gitignore và loại khỏi allowlist. `local_packs` chỉ đọc từ
+`local/packs/<name>/`, cài vào namespace `local-packs/`; `local_skills` chỉ đọc từ
+`local/skills/<name>/SKILL.md`, cài vào skills root của runtime. Cấm traversal,
+symlink và tên skill trùng core. `allow_local=True` chỉ áp dụng pack cá nhân:
+license không rỗng, provenance thuộc `original`, `local`, `internal`, `third-party`;
+không nới schema hoặc write guard của bất kỳ pack nào trong `packs/tools/`.
+
+Kiểm `managed_local_skills`, ownership SHA-256 và `post_hashes` khi sửa engine.
+Skill chưa quản lý phải được giữ nguyên, kể cả collision khi `--force`; rollback
+phải khôi phục ownership trước khi overlay bị bỏ chọn. Xem [hợp đồng engine](../../core/README.md)
+và [test runtime/overlay](../../tests/test_multiruntime_and_overlay.py).

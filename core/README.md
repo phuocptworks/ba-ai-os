@@ -1,7 +1,8 @@
 # Core setup và Safe Skill Sync
 
-`engine.py` quản lý `.claude/ba-ai-os/`, đúng chín tên trong `CORE_SKILLS` dưới
-`.claude/skills/`, một key settings và `.ai-os/managed-state.json`. `pack_schema.py`
+`engine.py` dùng `RUNTIME_LAYOUTS` để quản lý công cụ, chín `CORE_SKILLS`, overlay
+cá nhân và một key settings cho từng runtime. Claude Code giữ nguyên đường dẫn
+`.ai-os/managed-state.json`. `pack_schema.py`
 kiểm hợp đồng pack/adapter; `safety-floor.md` là nguồn block Safety Floor nhúng.
 
 ### Quy trình và giới hạn
@@ -9,6 +10,7 @@ kiểm hợp đồng pack/adapter; `safety-floor.md` là nguồn block Safety Fl
 `python3 setup.py init --defaults` tạo profile khi thiếu, giữ nguyên dự án mẫu và
 chỉ bổ sung `issues.csv` nếu chưa có. `init --upgrade-profile` bổ sung đủ năm
 pack từ `DEFAULTS` theo thứ tự, giữ runtime/sync_mode và pack người dùng đã chọn.
+Runtime, `local_packs`, `local_skills` và comment được giữ nguyên khi nâng cấp.
 Profile có khóa ngoài schema được giữ nguyên và báo lỗi để tránh mất cấu hình. `sync --dry-run` xem kế hoạch; `sync` copy các
 file, lưu SHA-256 và snapshot; `sync --rollback` trở lại snapshot gần nhất có thay đổi.
 Dùng `--repo` và `--home` để kiểm trong thư mục riêng; không cần cài package.
@@ -31,15 +33,15 @@ của engine. Nếu thiếu dữ kiện tái dựng, rollback từ chối trư�
 key settings riêng và cả thay đổi whitespace sau sync cũ cũng được bảo vệ.
 
 Rollback khôi phục một bước theo snapshot của lần sync gần nhất có thay đổi và
-cần chạy engine khớp `ba_ai_os_version` của state; không dùng snapshot làm cơ chế
+hỗ trợ state `1.0.0`, `1.1.0` và `1.2.0`; không dùng snapshot làm cơ chế
 merge settings. Trước khi rollback cần tự hợp nhất hoặc lưu thay đổi riêng và
 khôi phục baseline hash. Không có `--force` cho rollback. Khi skill root vừa
 thành symlink, sync giữ hash trước đó, không đọc xuyên symlink; rollback từ chối
 cho tới khi cây thật được khôi phục.
 
 Canary kiểm mọi hash đã quản lý và yêu cầu đủ chín SKILL.md trong state; chỉ
-collision/symlink được miễn điều kiện hiện diện. Skill riêng ngoài danh sách không
-được claim qua state, kể cả tên bắt đầu bằng `ba-`. Các thư mục rỗng do quản lý được
+collision/symlink được miễn điều kiện hiện diện. Skill riêng chỉ thuộc phạm vi quản lý khi có tên trong `managed_local_skills`;
+file thuộc skill không có tên trong danh sách bị từ chối, kể cả tên bắt đầu bằng `ba-`. Các thư mục rỗng do quản lý được
 prune, nhưng không xóa `.claude/skills` hoặc skill anh em của người dùng.
 
 ```sh
@@ -48,7 +50,7 @@ python3 -m unittest tests.test_setup_sync tests.test_p2_skills -v
 
 ### Doctor và pack mặc định
 
-Phiên bản `1.1.0` mặc định gồm `local-memory`, `test-data-factory`,
+Phiên bản `1.2.0` mặc định gồm `local-memory`, `test-data-factory`,
 `csv-json-tracker`, `office-docs`, `spec-validators`; `CORE_SKILLS` gồm chín skill. Sync cảnh báo profile cũ thiếu pack và nhắc `setup.py init --upgrade-profile`.
 Doctor kiểm canary, schema pack/adapter, các file pack theo SHA-256 và metadata
 `doctor_checks`. Ngoài `manifest`/`sha256`, chỉ chấp nhận grammar
@@ -59,3 +61,65 @@ shell, timeout 15 giây. Pack có file đã sửa không được thực thi doc
 đã bật nhưng thiếu file; pack chủ động tắt được cảnh báo và skill dùng Markdown.
 Hook Read trong adapter office-docs chỉ là metadata opt-in, không được cài vào
 top-level hooks của settings.json. Xem [office-docs](../packs/tools/office-docs/README.md).
+
+### Runtime độc lập và overlay cá nhân
+
+`init(repo, upgrade_profile=False, runtime=None)` tạo profile từ `DEFAULTS` và
+mặc định chọn Claude Code. `runtime = "antigravity"`, `runtime = "both"` hoặc
+`runtimes = ["claude-code", "antigravity"]` chọn runtime khác. `--runtime` trên
+`init` lưu lựa chọn; trên `sync`, `doctor`, `rollback` chỉ ghi đè lần chạy đó.
+`rollback` cũng có dạng tương thích `sync --rollback`. Khi thiếu profile,
+`doctor` và `rollback` dùng Claude Code.
+
+| Layout | Claude Code | Antigravity |
+|---|---|---|
+| `base_dir` | `.claude/ba-ai-os` | `.gemini/ba-ai-os` |
+| `skills_dir` | `.claude/skills` | `.gemini/config/skills` |
+| `settings_file` | `.claude/settings.json` | `.gemini/ba-ai-os/settings.json` |
+| `state_file` | `.ai-os/managed-state.json` | `.ai-os/managed-state-antigravity.json` |
+| `backups_dir` | `.ai-os/backups` | `.ai-os/backups-antigravity` |
+
+Mỗi runtime có transaction, state và recovery riêng. Khi chạy `both`, lỗi ở một
+runtime không rollback runtime kia; CLI trả lỗi nếu một runtime thất bại. Snapshot
+và hash không được chứa đường dẫn thuộc runtime khác. Các khóa mới trong state
+là bổ sung tùy chọn; state Claude cũ không có overlay vẫn đọc và rollback được.
+
+Không sửa `~/.claude/CLAUDE.md`, `~/.gemini/GEMINI.md` hoặc
+`~/.gemini/config/AGENTS.md`. Sync Antigravity in ghi chú
+`@~/.gemini/ba-ai-os/safety-floor.md` để người dùng tự chọn đưa vào hướng dẫn.
+Bản copy Markdown của core skill dùng đường dẫn công cụ `.gemini/ba-ai-os/` cho
+Antigravity; file nguồn và routing descriptions giữ nguyên. Personal skills được
+copy nguyên byte. Cả năm adapter Antigravity có `supports_hooks = false`; pack
+cần write guard bị hạ chỉ đọc trước khi tạo bindings. Không tự cài hook hay MCP.
+
+`local_packs` và `local_skills` mặc định là `[]`. Engine đọc pack riêng từ
+`local/packs/<name>/`, cài vào `<base_dir>/local-packs/<name>/`, và đọc skill riêng
+từ `local/skills/<name>/SKILL.md`, cài vào `<skills_dir>/<name>/`. Tên phải duy nhất,
+không có `/`, `\`, `..`, ký tự điều khiển hoặc `:`; skill không trùng `CORE_SKILLS`.
+Tên local skill được so không phân biệt hoa/thường và không có dấu chấm cuối để
+tránh alias trên Windows. Symlink ở thư mục nguồn, thư mục cha hay file con đều bị
+từ chối trước khi cài.
+
+Chỉ nhánh `local/packs/` gọi `load_pack(..., allow_local=True)`, cho phép license
+chuỗi không rỗng và provenance `original`, `local`, `internal`, `third-party`.
+`packs/tools/` luôn giữ MIT/original, exact keys, kiểm tra kiểu và fail-closed.
+Bindings overlay dùng key `local-packs/<name>` để không đè bindings pack mặc định.
+
+State lưu `managed_local_skills` cho các skill cá nhân đang chọn hoặc còn file đã
+quản lý cần bảo vệ. Collision bỏ qua toàn skill kể cả `--force`; file đã sửa được
+giữ lại khi bỏ chọn overlay. Mọi file được quản lý có SHA-256 và `post_hashes`.
+Rollback dùng cả ownership trước và sau sync để khôi phục overlay vừa bị bỏ chọn,
+nhưng không đọc hoặc xóa skill riêng ngoài danh sách. Không dùng profile hiện tại
+để đoán ownership khi rollback.
+
+```sh
+python3 -B -m unittest tests.test_multiruntime_and_overlay tests.test_setup_sync -v
+python3 -B setup.py init --runtime both
+python3 -B setup.py sync --runtime antigravity --dry-run
+python3 -B setup.py doctor --runtime both
+python3 -B setup.py rollback --runtime antigravity
+```
+
+`check_env.py` phát hiện `agy` qua PATH và đọc `agy --version` nếu có. Đây là kiểm
+tra tùy chọn; doctor Antigravity cũng không yêu cầu Claude Code. Bộ test dùng HOME
+tạm và mock CLI, nên không đo khả năng routing hay chạy prompt trên runtime thật.
