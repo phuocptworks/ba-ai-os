@@ -296,6 +296,53 @@ class RuntimeOverlayTests(unittest.TestCase):
             self.assertEqual(self.command('sync')[0], 1)
             nested.unlink()
 
+    def test_external_personal_skill_symlink_never_probed_or_owned(self):
+        self.personal_skill()
+        self.profile('both', local_skills=['personal-notes'])
+        links = []
+        for layout in engine.RUNTIME_LAYOUTS.values():
+            link = self.home / layout['skills_dir'] / 'personal-notes'
+            link.parent.mkdir(parents=True)
+            try:
+                link.symlink_to(self.root / 'external', target_is_directory=True)
+            except OSError:
+                self.skipTest('Máy không cho tạo symlink')
+            links.append(link)
+        original = Path.stat
+
+        def guard(path, *args, **kwargs):
+            if kwargs.get('follow_symlinks', True):
+                self.assertFalse(any(path == link or link in path.parents for link in links))
+            return original(path, *args, **kwargs)
+
+        with patch.object(Path, 'stat', guard):
+            self.ok('sync', '--dry-run')
+            self.ok('sync', '--force')
+            for runtime in engine.RUNTIME_LAYOUTS:
+                state = self.state(runtime)
+                self.assertEqual(state['skipped_skills']['personal-notes'], 'symlink')
+                for key in ('managed_files', 'post_hashes'):
+                    self.assertFalse(any('/personal-notes/' in p for p in state[key]))
+            self.assertEqual(engine.canary(self.home, 'both'), [])
+            self.ok('rollback', '--runtime', 'both')
+        self.assertTrue(all(link.is_symlink() for link in links))
+
+    def test_managed_personal_skill_replaced_by_link_rejects_force(self):
+        self.personal_skill()
+        self.profile(local_skills=['personal-notes'])
+        self.ok('sync')
+        root = self.home / '.claude/skills/personal-notes'
+        moved = self.root / 'saved'
+        root.rename(moved)
+        try:
+            root.symlink_to(moved, target_is_directory=True)
+        except OSError:
+            self.skipTest('Máy không cho tạo symlink')
+        before = self.tree(moved)
+        self.assertNotEqual(self.command('sync', '--force')[0], 0)
+        self.assertTrue(root.is_symlink())
+        self.assertEqual(self.tree(moved), before)
+
     def test_overlay_collision_in_user_skill_even_force_preserves_bytes(self):
         self.personal_skill()
         self.profile('both', local_skills=['personal-notes'])

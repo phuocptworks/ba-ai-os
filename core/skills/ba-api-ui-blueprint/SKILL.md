@@ -26,6 +26,12 @@ mark export/validation unexecuted, and state which pack would enable the artifac
 4. Run `python3 -B ~/.claude/ba-ai-os/packs/spec-validators/spec_validators.py extract-field-map api.json --output field-map.json`.
    Unknown UI Field and DB Column remain strictly TBD. Keep explicit evidence for
    later mappings; never derive database columns from API field spelling.
+   Separate candidate pairs from verified bindings in every output, including
+   chat. Only an explicit mapping or implementation trace proves a binding.
+   Matching names, foreign keys and compatible types alone leave it TBD.
+   Compare type, requiredness, bounds, step and enums separately. A numeric
+   input without step or minimum does not establish a positive-integer contract.
+   Attribute status and warnings to the CLI receipt, rows to the extracted file.
 5. Export via `python3 -B ~/.claude/ba-ai-os/packs/office-docs/office_docs.py write-xlsx --input field-map.json --output field-map.xlsx`.
    Verify the workbook and inspect the mapping readback. Excel field-map export stays here.
 

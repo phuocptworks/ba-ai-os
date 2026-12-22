@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 """Sinh Excel inline strings; chỉ công thức allowlist được ghi vào f."""
+import json
 import math
 import re
 import unicodedata
@@ -156,35 +157,121 @@ def write_xlsx(spec):
     return package(parts, overrides, spec.get('title', ''), spec.get('timestamp'))
 
 
-def build_audit_workbook_spec(audit_json):
+def _cell(value):
+    if isinstance(value, (list, dict)):
+        return json.dumps(value, ensure_ascii=False, sort_keys=True)
+    return '' if value is None else value
+
+
+def _is_blank(value):
+    # Cùng quy tắc ô trống với contract.evaluate_audit_readiness.
+    return value is None or isinstance(value, str) and not value.strip()
+
+
+def _derive_findings(audit, items, fields_only):
+    """Dựng finding từ kết quả đã đánh giá trong envelope; không gán severity.
+
+    Trả (findings, summary, limits). Item không có lỗi không phải finding.
+    """
+    assessments = audit.get('field_assessments') or {}
+    if not isinstance(assessments, dict) or not assessments:
+        return [], [['Đánh giá', 'Chưa có kết quả audit; xem status, coverage_note hoặc chạy lệnh audit']], []
+    found, summary, limits = [], [], []
+
+    def locate(item_id, status=None):
+        # ID có thể trùng; ưu tiên dòng khớp cả status để không gán nhầm tiêu đề.
+        same = [(n, item) for n, item in enumerate(items, 1) if str(item.get('id')).strip() == str(item_id).strip()]
+        return next((pair for pair in same if status is not None and pair[1].get('status') == status), same[0])
+
+    def add(position, item, field, message):
+        if _is_blank(item.get('id')):
+            message += f' (mục thứ {position}, không có ID)'
+        found.append((position, {'id': item.get('id'), 'field': field, 'message': message,
+                                 'title': item.get('title'), 'status': item.get('status')}))
+
+    for field, result in assessments.items():
+        if result.get('missing_value_count') is None:
+            summary.append(['Thiếu ' + field, result.get('assessment') or 'Không đánh giá được'])
+            continue
+        blank = [(n, item) for n, item in enumerate(items, 1) if _is_blank(item.get(field))]
+        summary.append(['Thiếu ' + field, len(blank)])
+        for position, item in blank:
+            add(position, item, field, 'Thiếu giá trị')
+    if 'placeholder_values' in audit:
+        for entry in audit['placeholder_values']:
+            position = entry['position']
+            add(position, items[position - 1], entry['field'],
+                f'Giá trị giữ chỗ "{entry["value"]}", cần xác nhận')
+        checked = any(a.get('missing_value_count') is not None for a in assessments.values())
+        summary.append(['Giá trị giữ chỗ', len(audit['placeholder_values']) if checked else 'Không đánh giá được'])
+    if 'duplicate_ids' in audit:
+        duplicates = audit['duplicate_ids']
+        for entry in duplicates['items']:
+            position, item = locate(entry['id'])
+            add(position, item, 'id', f'ID xuất hiện {entry["count"]} lần')
+        assessed = duplicates['assessment'].startswith('Đã đánh giá')
+        summary.append(['ID trùng', len(duplicates['items']) if assessed else duplicates['assessment']])
+    stale = audit.get('stale_check')
+    if isinstance(stale, dict) and not fields_only:
+        active, assessment = 0, stale.get('assessment') or ''
+        for entry in stale.get('stale_items', []):
+            status = str(entry.get('status') or '')
+            if re.sub(r'[\s-]+', '_', status.strip().casefold()) == 'in_progress':
+                position, item = locate(entry.get('id'), entry.get('status'))
+                add(position, item, 'updated_at', f'Chưa cập nhật {entry["age_days"]} ngày '
+                    f'(ngưỡng {stale.get("stale_days")}, tính đến {stale.get("as_of")})')
+                active += 1
+            else:
+                limits.append(['Lâu chưa cập nhật, ngoài in_progress',
+                               f'{_cell(entry.get("id"))} ({status or "không có status"}, {entry["age_days"]} ngày)'])
+        unassessed = assessment.startswith('Không đánh giá được (')
+        summary.append(['Lâu chưa cập nhật', assessment if unassessed else active])
+        limits.extend([['Ngày cập nhật không đánh giá được', _cell(i)] for i in stale.get('unassessable_ids', [])])
+    # sorted ổn định: giữ thứ tự kiểm tra trong cùng một item.
+    findings = [finding for _, finding in sorted(found, key=lambda pair: pair[0])]
+    affected = {str(f['id']) for f in findings if not _is_blank(f['id'])}
+    return findings, [['ID có finding', len(affected)]] + summary, limits
+
+
+def build_audit_workbook_spec(audit_json, fields_only=False):
     if not isinstance(audit_json, dict):
         raise ValueError('Audit phải là object')
-    findings = audit_json.get('findings', audit_json.get('items', []))
-    if not isinstance(findings, list) or any(not isinstance(f, dict) for f in findings):
-        raise ValueError('findings phải là list object')
-    fields = ['id', 'severity', 'field', 'message']
-    fields += sorted({k for f in findings for k in f} - set(fields))
-    def value(v):
-        if isinstance(v, (list, dict)):
-            import json
-            return json.dumps(v, ensure_ascii=False, sort_keys=True)
-        return '' if v is None else v
+    explicit = 'findings' in audit_json
+    findings, items = audit_json.get('findings', []), audit_json.get('items', [])
+    for name, rows in (('findings', findings), ('items', items)):
+        if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
+            raise ValueError(name + ' phải là list object')
+    derived, extra_limits = [], []
+    if explicit:
+        fields = ['id', 'severity', 'field', 'message']
+        fields += sorted({k for f in findings for k in f} - set(fields))
+    else:
+        findings, derived, extra_limits = _derive_findings(audit_json, items, fields_only)
+        fields = ['id', 'field', 'message', 'title', 'status']
     partial = bool(audit_json.get('partial') or audit_json.get('status') == 'partial' or
                    audit_json.get('pagination_complete') is False or audit_json.get('unassessable_fields'))
     note = audit_json.get('coverage_note') or ('Chưa đủ dữ liệu; cần xem Coverage_and_Limits.' if partial else 'Phạm vi theo dữ liệu audit đầu vào.')
     end = max(2, len(findings) + 1)
+    # Finding tự dựng luôn có message; ID có thể trống nên không dùng để đếm.
+    counted = 'A' if explicit else 'C'
     summary = [['audit_ready', audit_json.get('audit_ready') is True and not partial and not audit_json.get('missing_fields')],
                ['coverage_note', note], ['partial', partial],
-               ['Findings', {'formula': f'COUNTA(Findings!A2:A{end})'}],
-               ['HIGH', {'formula': f'COUNTIF(Findings!B2:B{end},"HIGH")'}]]
-    summary.extend([[key, value(audit_json[key])] for key in ('status', 'pagination_complete', 'fetched_count', 'total_known') if key in audit_json])
+               ['Findings', {'formula': f'COUNTA(Findings!{counted}2:{counted}{end})'}]]
+    if explicit:
+        summary.append(['HIGH', {'formula': f'COUNTIF(Findings!B2:B{end},"HIGH")'}])
+    summary += derived
+    summary.extend([[key, _cell(audit_json[key])] for key in ('status', 'pagination_complete', 'fetched_count', 'total_known') if key in audit_json])
     limits = []
     for key in ('available_fields', 'missing_fields', 'unassessable_fields'):
         data = audit_json.get(key, [])
         if not isinstance(data, (list, dict)):
             data = [data]
-        limits.extend([[key, value(item)] for item in data] or [[key, '']])
-    return {'title': 'Audit', 'sheets': [
+        limits.extend([[key, _cell(item)] for item in data] or [[key, '']])
+    sheets = [
         {'name': 'Summary', 'headers': ['Metric', 'Value'], 'rows': summary},
-        {'name': 'Findings', 'headers': fields, 'rows': [[value(f.get(k)) for k in fields] for f in findings]},
-        {'name': 'Coverage_and_Limits', 'headers': ['Coverage', 'Field'], 'rows': limits}]}
+        {'name': 'Findings', 'headers': fields, 'rows': [[_cell(f.get(k)) for k in fields] for f in findings]},
+        {'name': 'Coverage_and_Limits', 'headers': ['Coverage', 'Field'], 'rows': limits + extra_limits}]
+    if items and not explicit:
+        keys = list(dict.fromkeys(k for item in items for k in item))
+        sheets.append({'name': 'Items', 'headers': keys, 'rows': [[_cell(item.get(k)) for k in keys] for item in items]})
+    return {'title': 'Audit', 'sheets': sheets}

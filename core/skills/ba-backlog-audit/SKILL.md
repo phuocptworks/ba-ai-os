@@ -26,18 +26,26 @@ mark export/validation unexecuted, and state which pack would enable the artifac
    Adapt required columns only to the requested audit. Save the complete JSON envelope.
 4. Inspect status, fetched_count, total_known, pagination_complete, available_fields,
    missing_fields, audit_ready, unassessable_fields, missing_values_by_field,
-   field_assessments and stale_check. Preview truncation cannot establish full coverage.
+   field_assessments, placeholder_values, duplicate_ids and stale_check.
+   Preview truncation cannot establish full coverage.
 5. Distinguish missing columns from blank values. Report affected checks as
    **Không đánh giá được (thiếu dữ liệu/cột)**; never call an incomplete backlog clean.
 6. For assessable checks, list ID | Field | Evidence | Criterion | Recommendation.
-   Include stale in_progress IDs relative to as-of; invalid dates stay unassessable.
+   Report only requested checks. For a general audit or explicit staleness check,
+   include stale in_progress IDs relative to as-of; invalid dates stay unassessable.
+   For a field-only audit, omit stale findings, age, thresholds and related advice
+   everywhere, even if the tracker returns them. Count distinct affected IDs
+   separately from missing cells and list each ID with all its missing fields.
+   Report placeholder values (TBD, N/A) as needing confirmation, never as missing cells,
+   and report duplicate IDs.
 7. Summarize assessed/unassessable checks and coverage. Report only; no batch edits.
 
 ## Multi-sheet Excel export
 “Export audit to Excel” stays here; output format does not change the owner skill.
 `python3 -B ~/.claude/ba-ai-os/packs/office-docs/office_docs.py audit-to-xlsx --input audit.json --output audit.xlsx`
-This creates Summary, Findings and Coverage_and_Limits sheets. Keep missing fields
-and partial coverage visible. Run `office_docs.py verify audit.xlsx`, inspect the
+Add `--fields-only` for a field-only audit. This creates Summary, Findings,
+Coverage_and_Limits and Items (the full source list) sheets. Keep missing fields
+and partial coverage visible, and check Findings against the chat findings. Run `office_docs.py verify audit.xlsx`, inspect the
 sheet readback and flag formula caches until recalculated in a spreadsheet engine.
 Executive progress belongs to ba-weekly-status; Test Cases/RTM to ba-verify-and-demo.
 

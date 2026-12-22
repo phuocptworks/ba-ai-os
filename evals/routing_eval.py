@@ -31,6 +31,12 @@ BUILTIN_CLAUDE_SKILLS = frozenset({
 })
 MIN_POSITIVES = {'dev': 6, 'held_out': 5}
 MIN_REPEATS = 2
+ROUTING_INSTRUCTION = (
+    "Route the request only. The sole available tool is Skill. "
+    "If an installed skill matches the requested deliverable, call Skill immediately "
+    "without a preamble. Otherwise reply with just NONE. "
+    "Do not perform the task or attempt to use other tools."
+)
 
 AUTH_MARKERS = ('authentication_error', 'authentication failed', 'not logged in',
                 'invalid api key', 'invalid_api_key', 'please log in', 'oauth token expired')
@@ -96,20 +102,21 @@ def parse_stream(stream, returncode=0, timed_out=False, terminated_early=False):
                 if any(s in text_blob for s in RATE_LIMIT_MARKERS):
                     return invalid('rate_limit')
                 tools = [c for c in content if c.get('type') == 'tool_use']
+                if any(tool.get('name') != 'Skill' for tool in tools):
+                    return invalid('unexpected_tool')
                 if not boundary:
-                    for tool in tools:
-                        if tool.get('name') == 'Skill':
-                            inputs = tool.get('input')
-                            if not isinstance(inputs, dict):
-                                return invalid('malformed')
-                            label = inputs.get('skill', inputs.get('command'))
-                            if not isinstance(label, str) or not label.strip():
-                                return invalid('malformed')
-                            label = label.strip().lstrip('/').split()[0]
-                            prediction = label if label in CORE_SKILLS else 'UNRECOGNIZED'
-                            boundary = True
-                            break
-                    if not tools:
+                    if tools:
+                        tool = tools[0]
+                        inputs = tool.get('input')
+                        if not isinstance(inputs, dict):
+                            return invalid('malformed')
+                        label = inputs.get('skill', inputs.get('command'))
+                        if not isinstance(label, str) or not label.strip():
+                            return invalid('malformed')
+                        label = label.strip().lstrip('/').split()[0]
+                        prediction = label if label in CORE_SKILLS else 'UNRECOGNIZED'
+                        boundary = True
+                    else:
                         if all(c.get('type') in {'thinking', 'redacted_thinking'} for c in content):
                             continue
                         if not any(c.get('type') == 'text' and isinstance(c.get('text'), str) and c['text'].strip() for c in content):
@@ -201,6 +208,7 @@ def self_check():
     for key in ['skill', 'command']:
         assert parse_stream(stream([{'type': 'tool_use', 'name': 'Skill', 'input': {key: CORE_SKILLS[0]}}]))['prediction'] == CORE_SKILLS[0]
     assert parse_stream(stream([{'type': 'text', 'text': 'Xin chào'}]))['prediction'] is None
+    assert parse_stream(stream([{'type': 'tool_use', 'name': 'Bash', 'input': {}}]))['reason'] == 'unexpected_tool'
     assert not parse_stream('{')['valid']
     assert not parse_stream(stream([{'type': 'text', 'text': 'Xin chào'}]), timed_out=True)['valid']
     assert not parse_stream(stream([{'type': 'text', 'text': 'Xin chào'}]), returncode=1)['valid']
@@ -342,6 +350,7 @@ def live_trial(prompt, args, budget):
         command = ['claude', '--print', '--verbose', '--output-format', 'stream-json',
                    '--no-session-persistence', '--strict-mcp-config', '--mcp-config', '{"mcpServers":{}}',
                    '--model', args.model, '--tools', 'Skill',
+                   '--append-system-prompt', ROUTING_INSTRUCTION,
                    '--setting-sources', 'project' if args.isolation in {'project-sources', 'host-auth-project'} else 'user,project']
         if args.isolation != 'host-auth-project':
             command.extend(['--max-budget-usd', str(budget)])

@@ -26,7 +26,12 @@ python3 packs/tools/csv-json-tracker/tracker.py audit sample-project/backlog.csv
 Cú pháp P1 `tracker.py SOURCE [--limit N] [--offset N]` vẫn được giữ. Search trả
 cùng envelope, `total_known` là tổng số item khớp truy vấn trước khi phân trang.
 Audit trả toàn bộ envelope, `audit_ready`, `unassessable_fields`,
-`missing_values_by_field`, `field_assessments` và `stale_check`.
+`missing_values_by_field`, `field_assessments`, `placeholder_values`,
+`duplicate_ids` và `stale_check`.
+`placeholder_values` liệt kê ô có chữ giữ chỗ như `TBD`, `N/A`, `-`, `chưa có` ở
+các trường bắt buộc, kèm `position` (thứ tự item, từ 1). Các ô này cần xác nhận và
+không cộng vào `missing_values_by_field`. `duplicate_ids` liệt kê ID xuất hiện
+nhiều lần sau khi bỏ khoảng trắng đầu cuối; thiếu cột `id` thì không đánh giá được.
 `audit_ready` chỉ nói có đủ dữ liệu để đánh giá; các ô trống vẫn là findings.
 
 Nếu `pagination_complete=true` mà `fetched_count < total_known`, contract chuyển

@@ -157,6 +157,21 @@ class SemanticTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             tracker.audit_items(self.source, ['id'], 'not-a-date')
 
+    def test_audit_placeholders_and_duplicate_ids_are_reported_not_counted_blank(self):
+        self.source.write_text('id,owner\n1,TBD\n2, n/a \n3,\n1,An\n4,Tba Nguyễn\n', encoding='utf-8')
+        result = tracker.audit_items(self.source, ['owner'])
+        self.assertEqual(result['missing_values_by_field'], {'owner': 1})
+        self.assertEqual(result['placeholder_values'], [
+            {'position': 1, 'id': '1', 'field': 'owner', 'value': 'TBD'},
+            {'position': 2, 'id': '2', 'field': 'owner', 'value': 'n/a'}])
+        self.assertEqual(result['duplicate_ids'], {'assessment': 'Đã đánh giá trên các item được trả về',
+                                                   'items': [{'id': '1', 'count': 2}]})
+
+    def test_duplicate_ids_unassessable_without_id_column(self):
+        self.source.write_text('key,owner\n1,An\n1,An\n', encoding='utf-8')
+        result = tracker.audit_items(self.source, ['owner'])
+        self.assertEqual(result['duplicate_ids'], {'assessment': 'Không đánh giá được (thiếu cột id)', 'items': []})
+
     def test_cli_search_and_legacy_list(self):
         result = self.cli('search', self.source, '--query', 'đÁNH')
         self.assertEqual(result['items'][0]['id'], '2')

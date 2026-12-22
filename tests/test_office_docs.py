@@ -419,9 +419,120 @@ class OfficeTests(unittest.TestCase):
         summary = dict(spec['sheets'][0]['rows'])
         self.assertFalse(summary['audit_ready'])
         self.assertTrue(summary['partial'])
-        self.assertEqual(spec['sheets'][1]['rows'][0][0], 'REQ-01')
+        # Item chưa qua audit không phải finding; vẫn giữ trong sheet Items.
+        self.assertEqual(spec['sheets'][1]['rows'], [])
+        self.assertIn('Chưa có kết quả audit', summary['Đánh giá'])
+        self.assertEqual(spec['sheets'][3]['name'], 'Items')
+        self.assertEqual(spec['sheets'][3]['rows'][0][0], 'REQ-01')
         empty = build_audit_workbook_spec({})
         self.assertFalse(dict(empty['sheets'][0]['rows'])['audit_ready'])
+
+    def tracker_audit(self, source, *extra):
+        script = ROOT / 'packs/tools/csv-json-tracker/tracker.py'
+        result = subprocess.run([sys.executable, '-B', str(script), 'audit', str(source), '--require',
+                                 'owner,acceptance_criteria', *extra], capture_output=True, encoding='utf-8')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        path = self.root / 'audit.json'
+        path.write_text(result.stdout, encoding='utf-8')
+        return path
+
+    def audit_sheets(self, source, *extra, flags=()):
+        audit = self.tracker_audit(source, *extra)
+        output = self.root / 'audit.xlsx'
+        result, receipt = self.cli('audit-to-xlsx', '--input', audit, '--output', output, '--force', *flags)
+        self.assertEqual(result.returncode, 0, receipt)
+        self.assertTrue(verify_office(output)['ok'])
+        spec = build_audit_workbook_spec(json.loads(audit.read_text(encoding='utf-8')), fields_only=bool(flags))
+        tables = {name: read_xlsx_table(output, name)[:2] for name in ('Findings', 'Coverage_and_Limits', 'Items')}
+        return dict(spec['sheets'][0]['rows']), tables
+
+    def test_homecare_audit_workbook_matches_answer_key(self):
+        source = ROOT / 'sample-project/backlog.csv'
+        summary, tables = self.audit_sheets(source, '--as-of', '2026-12-14', flags=('--fields-only',))
+        headers, rows = tables['Findings']
+        self.assertNotIn('severity', headers)
+        self.assertEqual([(r[0], r[1]) for r in rows], [
+            ('HC-003', 'owner'), ('HC-003', 'acceptance_criteria'), ('HC-004', 'owner'),
+            ('HC-007', 'acceptance_criteria'), ('HC-010', 'owner'), ('HC-012', 'acceptance_criteria')])
+        self.assertTrue(all(r[2] for r in rows))
+        self.assertEqual((summary['ID có finding'], summary['Thiếu owner'], summary['Thiếu acceptance_criteria']), (5, 3, 3))
+        self.assertNotIn('HIGH', summary)
+        self.assertEqual(summary['Findings'], {'formula': 'COUNTA(Findings!C2:C7)'})
+        self.assertNotIn('Lâu chưa cập nhật', summary)
+        self.assertNotIn('updated_at', [r[1] for r in rows])
+        self.assertEqual(len(tables['Items'][1]), 12)
+
+    def test_homecare_audit_workbook_includes_in_progress_stale(self):
+        summary, tables = self.audit_sheets(ROOT / 'sample-project/backlog.csv', '--as-of', '2026-12-14')
+        stale = [r for r in tables['Findings'][1] if r[1] == 'updated_at']
+        self.assertEqual([r[0] for r in stale], ['HC-002', 'HC-004', 'HC-007', 'HC-010'])
+        self.assertIn('74 ngày', stale[0][2])
+        self.assertEqual((summary['Lâu chưa cập nhật'], summary['ID có finding']), (4, 6))
+
+    def test_audit_workbook_missing_column_is_not_a_finding(self):
+        summary, tables = self.audit_sheets(ROOT / 'sample-project/backlog-missing-owner-col.csv',
+                                            '--as-of', '2026-12-14', flags=('--fields-only',))
+        self.assertEqual([(r[0], r[1]) for r in tables['Findings'][1]],
+                         [(i, 'acceptance_criteria') for i in ('HC-003', 'HC-007', 'HC-012')])
+        self.assertIn('Không đánh giá được', summary['Thiếu owner'])
+        self.assertFalse(summary['audit_ready'])
+        self.assertIn(['unassessable_fields', 'owner'], tables['Coverage_and_Limits'][1])
+
+    def test_audit_workbook_reports_placeholders_duplicates_and_other_stale(self):
+        source = self.root / 'edge.csv'
+        source.write_text('id,title,status,owner,acceptance_criteria,updated_at\n'
+                          'A1,x,in_progress,An,ok,2026-12-10\nA2,ngắn\nA3,y,done,TBD,-,2026-01-01\n'
+                          'A1,trùng,todo,An,ok,2026-12-10\n,không mã,todo,,ok,2026-12-10\n', encoding='utf-8')
+        summary, tables = self.audit_sheets(source, '--as-of', '2026-12-14')
+        found = [(r[0], r[1]) for r in tables['Findings'][1]]
+        self.assertEqual(found, [('A1', 'id'), ('A2', 'owner'), ('A2', 'acceptance_criteria'),
+                                 ('A3', 'owner'), ('A3', 'acceptance_criteria'), ('', 'owner')])
+        messages = [r[2] for r in tables['Findings'][1]]
+        self.assertIn('TBD', messages[3])
+        self.assertIn('2 lần', messages[0])
+        self.assertIn('mục thứ 5', messages[5])
+        self.assertEqual((summary['Thiếu owner'], summary['Giá trị giữ chỗ'], summary['ID trùng']), (2, 2, 1))
+        limits = tables['Coverage_and_Limits'][1]
+        self.assertTrue(any('A3' in r[1] and 'done' in r[1] for r in limits), limits)
+        self.assertTrue(any(r[1] == 'A2' for r in limits), limits)
+
+    def test_audit_workbook_padded_duplicate_id_and_stale_row_title(self):
+        source = self.root / 'pad.csv'
+        source.write_text('id,title,status,owner,acceptance_criteria,updated_at\n'
+                          ' A1,mới,todo,An,ok,2026-12-10\nA1,cũ,In Progress,An,ok,2026-01-01\n', encoding='utf-8')
+        summary, tables = self.audit_sheets(source, '--as-of', '2026-12-14')
+        rows = tables['Findings'][1]
+        self.assertEqual([r[1] for r in rows], ['id', 'updated_at'])
+        self.assertEqual(rows[1][3], 'cũ')
+        self.assertEqual((summary['ID trùng'], summary['Lâu chưa cập nhật']), (1, 1))
+
+    def test_audit_workbook_unreadable_source_never_claims_clean(self):
+        source = self.root / 'bad.csv'
+        source.write_text('id,id\n1,2\n', encoding='utf-8')
+        spec = build_audit_workbook_spec(json.loads(self.tracker_audit(source).read_text(encoding='utf-8')))
+        summary = dict(spec['sheets'][0]['rows'])
+        self.assertFalse(summary['audit_ready'])
+        for key in ('Thiếu owner', 'Thiếu acceptance_criteria', 'Giá trị giữ chỗ', 'ID trùng'):
+            self.assertIn('Không đánh giá được', summary[key])
+
+    def test_audit_workbook_clean_backlog_has_zero_findings(self):
+        source = self.root / 'clean.csv'
+        source.write_text('id,owner,acceptance_criteria,updated_at\nA1,An,ok,2026-12-10\n', encoding='utf-8')
+        summary, tables = self.audit_sheets(source, '--as-of', '2026-12-14')
+        self.assertEqual(tables['Findings'][1], [])
+        self.assertEqual((summary['ID có finding'], summary['Thiếu owner']), (0, 0))
+
+    def test_audit_workbook_envelope_without_tracker_extras(self):
+        # Tracker khác có thể chỉ trả contract + stale_check, thiếu placeholder_values/duplicate_ids.
+        spec = build_audit_workbook_spec({'status': 'ok', 'pagination_complete': True, 'fetched_count': 1, 'total_known': 1,
+            'audit_ready': True, 'available_fields': ['id', 'owner'], 'missing_fields': [], 'unassessable_fields': [],
+            'items': [{'id': 'TEST-1', 'title': 'Đ', 'owner': None, 'status': 'in_progress'}],
+            'field_assessments': {'owner': {'assessment': 'Đã đánh giá giá trị', 'missing_value_count': 1}},
+            'missing_values_by_field': {'owner': 1},
+            'stale_check': {'as_of': '2026-12-14', 'stale_days': 30, 'assessment': 'Đã đánh giá',
+                            'stale_items': [{'id': 'TEST-1', 'age_days': 40, 'status': 'in_progress'}], 'unassessable_ids': []}})
+        self.assertEqual([(r[0], r[1]) for r in spec['sheets'][1]['rows']], [('TEST-1', 'owner'), ('TEST-1', 'updated_at')])
+        self.assertNotIn('ID trùng', dict(spec['sheets'][0]['rows']))
 
     def test_spec_lock_numeric_boundaries_signed_values_and_dates(self):
         source = self.root / 'locked.md'

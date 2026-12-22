@@ -105,6 +105,14 @@ chuỗi không rỗng và provenance `original`, `local`, `internal`, `third-par
 `packs/tools/` luôn giữ MIT/original, exact keys, kiểm tra kiểu và fail-closed.
 Bindings overlay dùng key `local-packs/<name>` để không đè bindings pack mặc định.
 
+Từ v1.2.0-rc3, nếu chính thư mục đích của một skill cá nhân chưa được
+quản lý là symlink, sync ghi `skipped_skills[name] = "symlink"` và bỏ qua
+toàn bộ skill, kể cả khi dùng `--force`. Không đọc đích, không đưa file qua
+link vào backup hoặc rollback. Doctor không xác nhận nội dung hay tính khả
+dụng của skill ngoài bộ cài. Nếu file của skill đã thuộc managed state trước
+khi thư mục bị thay bằng symlink, sync dừng để bảo vệ dữ liệu. Kiểm tra
+nguồn quản lý rồi khôi phục thư mục gốc trước khi thử lại.
+
 State lưu `managed_local_skills` cho các skill cá nhân đang chọn hoặc còn file đã
 quản lý cần bảo vệ. Collision bỏ qua toàn skill kể cả `--force`; file đã sửa được
 giữ lại khi bỏ chọn overlay. Mọi file được quản lý có SHA-256 và `post_hashes`.

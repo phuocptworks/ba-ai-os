@@ -5,6 +5,7 @@ import csv
 import importlib.util
 import json
 import sys
+from collections import Counter
 from pathlib import Path
 from datetime import date, datetime
 
@@ -14,6 +15,10 @@ _contract = importlib.util.module_from_spec(_spec)
 sys.modules[_spec.name] = _contract
 _spec.loader.exec_module(_contract)
 Envelope = _contract.Envelope
+
+# Có chữ nhưng chưa phải dữ liệu. Báo riêng để người dùng xác nhận, không tính là ô trống.
+PLACEHOLDERS = frozenset({'tbd', 'tba', 'tbc', 'n/a', 'na', 'none', 'null', 'nil', '-', '--', '---', '–', '—',
+                          '?', '??', '???', '...', '…', 'chưa có', 'chưa rõ', 'chưa xác định'})
 
 
 def load(source):
@@ -97,6 +102,22 @@ def search_items(source, query, limit=None, offset=0):
     return result.to_dict()
 
 
+def find_placeholders(result):
+    fields = [f for f, a in result['field_assessments'].items() if a['missing_value_count'] is not None]
+    return [{'position': position, 'id': item.get('id'), 'field': name, 'value': item[name].strip()}
+            for position, item in enumerate(result['items'], 1) for name in fields
+            if isinstance(item.get(name), str) and item[name].strip().casefold() in PLACEHOLDERS]
+
+
+def find_duplicate_ids(result):
+    if 'id' not in result['available_fields']:
+        return {'assessment': 'Không đánh giá được (thiếu cột id)', 'items': []}
+    counts = Counter(str(item['id']).strip() for item in result['items']
+                     if item.get('id') is not None and str(item['id']).strip())
+    return {'assessment': 'Đã đánh giá trên các item được trả về',
+            'items': [{'id': key, 'count': count} for key, count in counts.items() if count > 1]}
+
+
 def audit_items(source, required_fields, as_of=None, stale_days=30, limit=None, offset=0):
     if type(stale_days) is not int or stale_days < 0:
         raise ValueError('stale-days phải là số nguyên không âm')
@@ -105,6 +126,8 @@ def audit_items(source, required_fields, as_of=None, stale_days=30, limit=None, 
         raise ValueError('--as-of phải là YYYY-MM-DD')
     envelope = list_items(source, limit, offset, required_fields)
     result = _contract.evaluate_audit_readiness(envelope, required_fields)
+    result['placeholder_values'] = find_placeholders(result)
+    result['duplicate_ids'] = find_duplicate_ids(result)
     stale = {'as_of': as_of, 'stale_days': stale_days, 'stale_items': [], 'unassessable_ids': []}
     if 'updated_at' not in result['available_fields']:
         stale['assessment'] = 'Không đánh giá được (thiếu cột updated_at)'

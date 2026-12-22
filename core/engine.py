@@ -559,6 +559,11 @@ def sync_runtime(repo, home, dry_run=False, force=False, runtime='claude-code'):
         tracked = {r for r in old_hashes if r.startswith(prefix)}
         if any(p.is_symlink() for p in (skills_root, *skills_root.parents) if p != home and home in p.parents):
             skipped[name] = 'symlink'
+        elif name in local_skills and (skills_root / name).is_symlink():
+            # Link ngoài quyền quản lý có thể trỏ tới vị trí không truy cập được.
+            if tracked:
+                raise ValueError('Skill đã quản lý bị thay bằng symlink: ' + name)
+            skipped[name] = 'symlink'
         else:
             root = skills_root / name
             # Xét ownership từ tên trước khi đọc nội dung của bất kỳ file nào.
@@ -582,7 +587,7 @@ def sync_runtime(repo, home, dry_run=False, force=False, runtime='claude-code'):
                         skipped[name] = 'user_edit'
                         break
         if name in skipped:
-            reason = {'symlink': 'thư mục skills là symlink', 'collision': 'collision với nội dung chưa được quản lý, kể cả --force',
+            reason = {'symlink': 'đường dẫn skill là symlink, không kiểm tra đích', 'collision': 'collision với nội dung chưa được quản lý, kể cả --force',
                       'user_edit': 'skill có thay đổi của người dùng'}[skipped[name]]
             print('CẢNH BÁO: bỏ qua toàn bộ skill ' + name + ': ' + reason + '.')
     for rel, content in files.items():

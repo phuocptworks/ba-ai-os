@@ -46,6 +46,9 @@ def main(argv=None):
             cmd.add_argument('--input', type=Path, required=True)
         cmd.add_argument('--output', type=Path, required=True)
         cmd.add_argument('--force', action='store_true')
+        if name == 'audit-to-xlsx':
+            cmd.add_argument('--fields-only', action='store_true',
+                             help='Chỉ báo các trường được yêu cầu, bỏ phần lâu chưa cập nhật')
     verify = commands.add_parser('verify')
     verify.add_argument('file', type=Path)
     verify.add_argument('--spec-lock-source', type=Path)
@@ -75,7 +78,7 @@ def main(argv=None):
             if args.command == 'write-docx' and args.title:
                 spec['title'] = args.title
             if args.command == 'audit-to-xlsx':
-                spec = build_audit_workbook_spec(spec)
+                spec = build_audit_workbook_spec(spec, args.fields_only)
             kind = 'xlsx' if args.command == 'audit-to-xlsx' else args.command.removeprefix('write-')
             if args.output.suffix.lower() != '.' + kind:
                 raise ValueError('Phần mở rộng output không khớp định dạng')

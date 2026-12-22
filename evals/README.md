@@ -3,6 +3,19 @@
 Hai harness dùng Python 3.11+ stdlib, không cần thư viện bên ngoài. Kiểm tra offline
 không gọi Claude hoặc mạng; live routing chỉ chạy khi truyền `--live`.
 
+### RC4 · Phạm vi đo
+
+Từ v1.2.0-rc4, CLI thêm cùng một chỉ thị hệ thống cho mọi câu để chỉ đo bước
+chọn skill. Model gọi Skill ngay khi khớp hoặc trả NONE nếu không khớp.
+Không truyền nhãn, lý do hay ví dụ từ dataset. Đây là phép đo có hướng dẫn
+routing, khác với việc quan sát tự chọn skill khi thực hiện công việc bình thường.
+Đo lại cả hai tập bằng cùng phiên bản trước khi xét phát hành. Không gộp với RC3.
+
+Nếu assistant yêu cầu bất kỳ công cụ nào khác trong lượt đang chấm, kể cả
+cùng khối với Skill, parser trả INVALID với mã unexpected_tool ngay khi nhận
+tool_use. Không chờ tool_result, không mở thêm quyền và không tính là negative.
+Ngưỡng và điều kiện dừng giữ nguyên.
+
 ### Dataset và parser routing
 
 `routing_prompts.json` có dev 72 (6 positive mỗi skill, 18 negative) và held_out 60

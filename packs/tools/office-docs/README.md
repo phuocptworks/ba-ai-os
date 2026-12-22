@@ -64,10 +64,17 @@ slide tiếp theo có hậu tố `(tiếp)`. Title/subtitle/KPI quá dài bị t
 
 `audit-to-xlsx` nhận object có `findings` dạng list object, `partial`, `audit_ready`,
 `coverage_note`, `available_fields`, `missing_fields`, `unassessable_fields`.
-Khi không có `findings`, builder dùng `items` của envelope mà không suy diễn
-severity; `audit_ready` chỉ được giữ true khi đầu vào ghi rõ và coverage đầy đủ.
-Builder tạo `Summary`, `Findings`, `Coverage_and_Limits`; dùng `COUNTA`/`COUNTIF`
-allowlist. Khi partial hoặc có trường chưa đánh giá được, `audit_ready=False` và
+Khi không có `findings`, builder dựng finding từ `field_assessments`,
+`placeholder_values`, `duplicate_ids` và `stale_check` của envelope audit. Mỗi ô
+thiếu là một dòng có `id`, `field`, `message`; không suy diễn severity nên không
+có cột severity hay dòng HIGH. Item không có lỗi chỉ nằm ở sheet `Items`, không
+được đếm là finding. Envelope chưa qua lệnh `audit` có 0 finding và dòng `Đánh giá`
+nêu rõ chưa có kết quả audit. Chỉ item `in_progress` lâu chưa cập nhật mới là
+finding; item ở trạng thái khác được liệt kê trong `Coverage_and_Limits`.
+`--fields-only` bỏ phần lâu chưa cập nhật khi yêu cầu chỉ hỏi các trường.
+`audit_ready` chỉ được giữ true khi đầu vào ghi rõ và coverage đầy đủ.
+Builder tạo `Summary`, `Findings`, `Coverage_and_Limits` và `Items` nếu có item;
+dùng `COUNTA`/`COUNTIF` allowlist. Khi partial hoặc có trường chưa đánh giá được, `audit_ready=False` và
 ghi rõ coverage ngay đầu Summary. Không tự suy diễn finding hoặc mapping còn thiếu.
 
 ### Kiến trúc và invariant

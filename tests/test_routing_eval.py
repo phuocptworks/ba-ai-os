@@ -81,13 +81,34 @@ class RoutingTests(unittest.TestCase):
     def test_first_skill_supports_skill_and_command(self):
         for key in ['skill', 'command']:
             result = routing.parse_stream(stream(init_event(), assistant([
-                {'type': 'tool_use', 'name': 'Read', 'input': {}},
                 call(CORE_SKILLS[1], key), call(CORE_SKILLS[2])]),
                 assistant([call(CORE_SKILLS[3])])))
             self.assertTrue(result['valid'])
             self.assertEqual(result['prediction'], CORE_SKILLS[1])
         result = routing.parse_stream(stream(init_event(), assistant([call('/' + CORE_SKILLS[1] + ' argument', 'command')])))
         self.assertEqual(result['prediction'], CORE_SKILLS[1])
+
+    def test_rc4_reject_unavailable_tool_before_result(self):
+        for name in ('Bash', 'Read', 'untrusted-name'):
+            tool = {'type': 'tool_use', 'name': name, 'input': {'value': 'private'}}
+            for blocks in ([tool], [tool, call()], [call(), tool]):
+                result = routing.parse_stream(stream(init_event(), assistant(blocks)))
+                self.assertEqual(result, {'valid': False, 'prediction': routing.INVALID,
+                                          'reason': 'unexpected_tool'})
+
+    def test_rc4_live_routing_has_no_label_or_execution_tools(self):
+        args = argparse.Namespace(isolation='host-auth-project', model='test')
+        with patch.object(routing, 'isolated_stage', return_value=(ROOT, {})), \
+                patch.object(routing, 'auth_preflight', return_value=True), \
+                patch.object(routing, 'collect_first', return_value={'valid': False}) as collect:
+            for prompt in self.data()['dev'][::59]:
+                routing.live_trial(prompt, args, .01)
+                command = collect.call_args.args[0]
+                self.assertEqual(command[-2:], ['--', prompt['prompt']])
+                self.assertEqual(command[command.index('--tools') + 1], 'Skill')
+                self.assertEqual(command[command.index('--append-system-prompt') + 1],
+                                 routing.ROUTING_INSTRUCTION)
+                self.assertFalse(any(skill in routing.ROUTING_INSTRUCTION for skill in CORE_SKILLS))
 
     def test_negative_no_skill_and_first_message_boundary(self):
         result = routing.parse_stream(stream(init_event(), assistant([{'type': 'text', 'text': 'Xin chào'}]), assistant([call()])))

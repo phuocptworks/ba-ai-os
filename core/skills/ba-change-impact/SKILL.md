@@ -18,7 +18,12 @@ mark export/validation unexecuted, and state which pack would enable the artifac
 
 ## Baseline to change assessment
 1. Read the CR, baseline version, affected requirement IDs and cited code/spec.
-   Mark unavailable baseline evidence TBD; do not guess current system behavior.
+   Within the permitted scope, inventory project files first (Glob when available).
+   Before assessing UI and API, read relevant wireframes and OpenAPI contracts,
+   even when the CR cites only the schema. Cite concrete fields and operations.
+   Distinguish examples from production evidence. If discovery or reading is
+   restricted, mark the dimension TBD and state what was not checked. Claim a
+   file was not found only within a search scope you actually inspected.
 2. State Before | Requested after | Evidence | Uncertainty. Identify requested
    scope and preserve exclusions. A CR title alone cannot prove all affected modules.
 3. Scan each of the eight dimensions below. Record Dimension | Affected artifact/ID |
