@@ -28,6 +28,7 @@ All core tools run on the **Python 3.11+ standard library** with no Admin rights
 
 - **Direct Office export (`.docx`, `.xlsx`, `.pptx`):** Generates structured Word specs and MOMs with tables and page numbers, multi-sheet Excel workbooks with freeze panes, filters, formulas, and status fills, and 16:9 PowerPoint decks with automatic pagination and structural checks.
 - **Convert-Before-Read (`office-docs`):** Converts `.docx`, `.xlsx`, `.pptx`, `.html`, `.csv`, and `.json` into compact cached Markdown under `./.ba-os/converted/` before Claude reads them. Automatically detects [Microsoft MarkItDown](https://github.com/microsoft/markitdown) (MIT, optional non-Admin install via `pip install --user "markitdown[pdf,docx,xlsx,pptx]"`) for `.pdf`, `.doc`, `.xls`, and more, with an opt-in Read guard hook.
+- **Advanced Office tool, installed separately:** [Agent Office Toolkit](https://github.com/phuocptworks/agent-office-toolkit) (MIT) edits existing Office files, reads comments and tracked changes, compares two versions, and exports PDF/PNG. It needs Rust and Node.js, so it is not part of this kit. Without it, every skill still exports Office files with Python. See [how to enable it](packs/tools/office-docs/README.md#agent-office-toolkit-tùy-chọn).
 
 #### 3. Local Tool Packs
 

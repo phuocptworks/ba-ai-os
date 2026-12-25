@@ -37,6 +37,12 @@ def agy_version():
         return None
 
 
+def office_toolkit_ready(home):
+    """Skill của toolkit đã cài; link hỏng được tính là chưa cài."""
+    return any((home / base / 'agent-office-toolkit' / 'SKILL.md').is_file()
+               for base in ('.claude/skills', '.gemini/config/skills'))
+
+
 def writable(path):
     while not path.exists() and path != path.parent:
         path = path.parent
@@ -66,6 +72,9 @@ def check_environment(home=None, runtime='claude-code'):
         {'name': 'markitdown', 'ok': bool(shutil.which('markitdown')) or importlib.util.find_spec('markitdown') is not None, 'optional': True,
          'message': 'MarkItDown tùy chọn; thiếu vẫn chuyển OOXML/HTML/CSV/JSON bằng stdlib',
          'fix': 'pip install --user "markitdown[pdf,docx,xlsx,pptx]"'},
+        {'name': 'agent-office-toolkit', 'ok': office_toolkit_ready(home), 'optional': True,
+         'message': 'Agent Office Toolkit tùy chọn; thiếu vẫn đọc/ghi Office bằng stdlib',
+         'fix': 'https://github.com/phuocptworks/agent-office-toolkit#install'},
         {'name': 'faker', 'ok': importlib.util.find_spec('faker') is not None, 'optional': True,
          'message': 'Faker tùy chọn; thiếu vẫn dùng bộ sinh vi_VN stdlib', 'fix': 'python packs/tools/test-data-factory/factory.py --help'},
     ]

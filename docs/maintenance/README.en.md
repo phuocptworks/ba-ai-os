@@ -24,6 +24,8 @@ top-level settings change. See [hook setup and conversion contracts](../../packs
 The default runtime uses Python 3.11+ stdlib only. MarkItDown is detected on PATH
 or as a module, invoked without a shell and limited to 60 seconds; it is not
 vendored. `check_env.py` treats it as optional and provides a non-Admin install hint.
+Agent Office Toolkit needs Rust and Node.js, so it stays a separate install: this kit
+only checks whether its skill is present and never calls or vendors its code.
 
 Keep new source and skills original MIT and add SPDX headers to new Python files.
 Do not add Office/PDF/ZIP binaries, private paths, credentials or organization data.

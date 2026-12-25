@@ -185,6 +185,29 @@ vì bridge điều phối fallback đó. Thiếu converter trả exit 1, status 
 và lệnh cài ở trên. PDF scan cần OCR riêng; không suy ra tài liệu rỗng là đọc thành công.
 `--stdlib-only` bỏ cả MarkItDown lẫn pdftotext để chạy đúng runtime stdlib.
 
+### Agent Office Toolkit tùy chọn
+
+[Agent Office Toolkit](https://github.com/phuocptworks/agent-office-toolkit) dùng MIT, cài riêng và không
+được vendored trong repo. Dùng khi cần sửa file Office có sẵn, đọc comment hoặc
+tracked changes, so sánh hai bản, hoặc xuất PDF/PNG. Pack này không gọi toolkit;
+agent dùng toolkit qua skill của chính nó.
+
+1. Cài theo [README của toolkit](https://github.com/phuocptworks/agent-office-toolkit#install). Cần Python
+   3.11+, Rust và Node.js. Toolkit mới được thử trên Linux.
+2. Link skill `agent-office-toolkit` vào thư mục skill của runtime.
+   `check_env.py` báo OK khi thấy skill ở `~/.claude/skills/` hoặc
+   `~/.gemini/config/skills/`.
+3. Thêm một dòng vào `CLAUDE.md` hoặc `GEMINI.md` của người dùng hay dự án:
+
+```text
+Create, edit and check Office files with the agent-office-toolkit skill.
+```
+
+Chín skill BA dùng công cụ Office mà chỉ dẫn nêu tên và giữ nguyên bố cục, cột và
+bước kiểm dữ liệu của mình. Xóa dòng trên để quay lại `office_docs.py`.
+File do toolkit tạo thì kiểm bằng `office.py verify` của toolkit, vì `verify` của
+pack này áp quy ước định dạng riêng.
+
 ### Hook Read opt-in
 
 `pre_read_guard.py` đọc hook JSON từ stdin. Với Read tài liệu Office/PDF/HTML và

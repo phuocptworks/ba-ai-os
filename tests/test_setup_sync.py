@@ -646,6 +646,22 @@ class SetupTests(unittest.TestCase):
         self.assertIn('Markdown', output.getvalue())
         self.assertEqual(self.command('doctor')[0], 0)
 
+    def test_optional_office_toolkit_preflight(self):
+        def item():
+            result = check_env.check_environment(self.home)
+            self.assertTrue(result['ok'])
+            return next(c for c in result['checks'] if c['name'] == 'agent-office-toolkit')
+        self.assertTrue(item()['optional'])
+        self.assertFalse(item()['ok'])
+        for base in ('.claude/skills', '.gemini/config/skills'):
+            with self.subTest(base=base):
+                skill = self.home / base / 'agent-office-toolkit'
+                skill.mkdir(parents=True)
+                self.assertFalse(item()['ok'])
+                (skill / 'SKILL.md').write_text('synthetic')
+                self.assertTrue(item()['ok'])
+                (skill / 'SKILL.md').unlink()
+
     def test_w2_optional_markitdown_preflight_missing_and_present(self):
         for available in (None, '/synthetic/markitdown'):
             with patch('check_env.shutil.which', return_value=available), patch('check_env.importlib.util.find_spec', return_value=None):

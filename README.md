@@ -28,6 +28,7 @@ Toàn bộ công cụ cốt lõi chạy bằng **Python 3.11+ standard library**
 
 - **Xuất thẳng tài liệu bàn giao (`.docx`, `.xlsx`, `.pptx`):** Tạo tài liệu Word có bảng và đánh số trang, bảng tính Excel nhiều sheet có freeze pane/filter/công thức/màu trạng thái và slide PowerPoint 16:9 tự phân trang; đi kèm kiểm tra cấu trúc sau khi xuất.
 - **Convert-Before-Read (`office-docs`):** Chuyển `.docx`, `.xlsx`, `.pptx`, `.html`, `.csv`, `.json` sang Markdown gọn lưu cache tại `./.ba-os/converted/` trước khi AI đọc để tiết kiệm token. Tự động nhận diện [Microsoft MarkItDown](https://github.com/microsoft/markitdown) (MIT, tùy chọn cài bằng `pip install --user "markitdown[pdf,docx,xlsx,pptx]"`) để hỗ trợ thêm `.pdf`, `.doc`, `.xls`, kèm hook tùy chọn chặn đọc thô file nhị phân.
+- **Công cụ Office nâng cao, cài thêm khi cần:** [Agent Office Toolkit](https://github.com/phuocptworks/agent-office-toolkit) (MIT) sửa trực tiếp file Office có sẵn, đọc comment và tracked changes, so sánh hai bản và xuất PDF/PNG. Công cụ này cần Rust và Node.js nên không nằm trong bộ. Không cài thì mọi skill vẫn xuất Office bằng Python. Xem [cách bật](packs/tools/office-docs/README.md#agent-office-toolkit-tùy-chọn).
 
 #### 3. Bộ công cụ cục bộ
 

@@ -24,6 +24,8 @@ Cache dưới `.ba-os/converted/` là dữ liệu cục bộ, không đưa vào 
 Mặc định chỉ dùng Python 3.11+ stdlib. MarkItDown được phát hiện qua PATH hoặc
 module, chạy bằng subprocess không shell với timeout 60 giây; không vendored.
 `check_env.py` báo dependency này là tùy chọn, kèm lệnh cài không cần Admin.
+Agent Office Toolkit cần Rust và Node.js nên chỉ là công cụ cài riêng: bộ này chỉ
+kiểm skill của nó đã có chưa, không gọi và không vendored mã.
 
 Giữ các skill và mã mới nguyên gốc MIT, thêm SPDX cho mọi file Python mới. Không
 đưa Office/PDF/ZIP binary, đường dẫn cá nhân, credential hoặc dữ liệu tổ chức vào
