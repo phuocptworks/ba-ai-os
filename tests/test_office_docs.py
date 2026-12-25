@@ -270,6 +270,23 @@ class OfficeTests(unittest.TestCase):
         for needle in ('thứ tự', 'count', 'fills', 'calcPr'):
             self.assertTrue(any(needle in e for e in errors), errors)
 
+    def test_xlsx_verifier_accepts_optional_parts_left_out_by_other_tools(self):
+        path = self.office('xlsx', {'sheets': [{'headers': ['A', 'B'], 'rows': [['1', '2']]}]})
+        name = 'xl/worksheets/sheet1.xml'
+        styles = self.part(path, 'xl/styles.xml')
+        del styles.find('s:fills/s:fill/s:patternFill', NS).attrib['patternType']
+        self.rewrite(path, {'xl/styles.xml': xml(styles)})
+        for tag in ('cols', 'sheetFormatPr', 'sheetViews'):
+            sheet = self.part(path, name)
+            sheet.remove(sheet.find('s:' + tag, NS))
+            self.rewrite(path, {name: xml(sheet)})
+            result = verify_office(path)
+            self.assertTrue(result['ok'], (tag, result['errors']))
+        sheet = self.part(path, name)
+        sheet.remove(sheet.find('s:sheetData', NS))
+        self.rewrite(path, {name: xml(sheet)})
+        self.assertTrue(any('thiếu sheetData' in e for e in verify_office(path)['errors']))
+
     def test_audit_partial_coverage_is_prominent_and_formula_safe(self):
         audit = {'partial': True, 'audit_ready': True, 'coverage_note': 'Chỉ có mẫu', 'available_fields': ['id'],
                  'missing_fields': ['owner'], 'unassessable_fields': ['status'],

@@ -17,7 +17,7 @@ XLSX audit, use structured read-table for exact rows.
 When those instructions name an Office tool, create and check Office files with
 that tool and keep this skill's sections, columns and data checks; the
 `office_docs.py` write and verify commands below are the default when none is named.
-Check `local/profile.toml` (profile.toml in the source install) before calling packs.
+A pack is enabled when `~/.claude/ba-ai-os/packs/PACK/` exists; check before calling it.
 If office-docs is disabled and no Office tool is configured, return Markdown
 tables/spec text. If spec-validators is disabled, mark validation unexecuted. State
 what did not run and which pack would enable it.

@@ -174,8 +174,10 @@ class SkillTests(unittest.TestCase):
         for name in CORE_SKILLS:
             text = (ROOT / 'core/skills' / name / 'SKILL.md').read_text()
             self.assertTrue(45 <= len(text.splitlines()) <= 70, name)
-            for token in ['to-md', 'profile.toml', 'disabled', 'Markdown']:
+            for token in ['to-md', '~/.claude/ba-ai-os/packs/PACK/` exists', 'disabled', 'Markdown']:
                 self.assertIn(token, text)
+            # profile.toml chỉ có ở checkout, không được cài vào HOME.
+            self.assertNotIn('profile.toml', text)
 
     def test_w2_sample_api_and_wireframe_validate(self):
         validator = ROOT / 'packs/tools/spec-validators/spec_validators.py'

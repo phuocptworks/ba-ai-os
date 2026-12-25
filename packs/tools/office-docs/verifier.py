@@ -77,7 +77,8 @@ def _xlsx(roots, errors):
         errors.append('Workbook thiếu calcPr/fullCalcOnLoad')
     styles = roots['xl/styles.xml']
     fills = styles.findall('s:fills/s:fill/s:patternFill', NS)
-    if len(fills) < 2 or [f.get('patternType') for f in fills[:2]] != ['none', 'gray125']:
+    # patternType vắng mặt nghĩa là none theo OOXML; openpyxl ghi fill đầu theo cách này.
+    if len(fills) < 2 or [f.get('patternType', 'none') for f in fills[:2]] != ['none', 'gray125']:
         errors.append('fills[0..1] phải là none/gray125')
     for root in roots.values():
         for node in root.iter():
@@ -87,9 +88,9 @@ def _xlsx(roots, errors):
         if not name.startswith('xl/worksheets/') or not name.endswith('.xml'):
             continue
         _ordered(root, ['s:sheetViews', 's:sheetFormatPr', 's:cols', 's:sheetData', 's:autoFilter', 's:mergeCells'], errors, name)
-        for tag in ('sheetViews', 'sheetFormatPr', 'cols', 'sheetData'):
-            if root.find('s:' + tag, NS) is None:
-                errors.append(name + ': thiếu ' + tag)
+        # OOXML chỉ bắt buộc sheetData; file không đặt độ rộng cột sẽ không có cols.
+        if root.find('s:sheetData', NS) is None:
+            errors.append(name + ': thiếu sheetData')
         refs = [m.get('ref', '') for m in root.findall('s:mergeCells/s:mergeCell', NS)]
         try:
             bounds = check_merges(refs)
