@@ -74,25 +74,27 @@ file mới. Object directory tạm cho phép git add chạy khi .git/ chỉ đ�
 Có thể dùng `--denylist FILE` hoặc `CLEANROOM_DENYLIST_FILE` cho bộ lọc riêng bên
 ngoài repo. Xem [notices](../../THIRD_PARTY_NOTICES.md) và [MIT](../../LICENSE).
 
-### Antigravity và personal overlay
+### Antigravity, Codex và personal overlay
 
 Phiên bản `1.2.0` giữ nguyên layout Claude Code và thêm `RUNTIME_LAYOUTS` cho
 Antigravity: `.gemini/ba-ai-os/`, `.gemini/config/skills/`, settings trong
 `.gemini/ba-ai-os/settings.json`, state `.ai-os/managed-state-antigravity.json`
-và backup `.ai-os/backups-antigravity/`. `--runtime claude-code|antigravity|both`
+và backup `.ai-os/backups-antigravity/`. Codex dùng
+`.codex/ba-ai-os/`, `.agents/skills/`, state `.ai-os/managed-state-codex.json` và backup
+`.ai-os/backups-codex/`. `--runtime claude-code|antigravity|codex|both|all`
 áp dụng cho `init`, `sync`, `doctor`, `rollback`; `sync --rollback` vẫn dùng được.
 Profile nhận `runtime` hoặc `runtimes`; nâng cấp giữ lựa chọn, overlay và comment.
 
-State/backup chỉ được chứa target của đúng runtime. Với `both`, mỗi runtime hoàn
+State/backup chỉ được chứa target của đúng runtime. Với `both` (Claude Code và Antigravity) hoặc `all` (cả ba), mỗi runtime hoàn
 thành hoặc recovery độc lập; kiểm cả hai rồi trả mã lỗi nếu một runtime thất bại.
 State Claude `1.0.0`/`1.1.0` vẫn được đọc và rollback. Không sửa `CLAUDE.md`,
-`GEMINI.md` hoặc `config/AGENTS.md`; chỉ in đường dẫn Safety Floor cho Antigravity.
+`GEMINI.md`, `AGENTS.md`, `config.toml` hoặc `hooks.json` của Codex; chỉ in đường dẫn Safety Floor cho Antigravity.
 Bản cài core skill đổi đường dẫn công cụ theo runtime, giữ nguyên nguồn routing.
 
-Giữ cả năm `adapters/antigravity.json` với exact `ADAPTER_KEYS`, runtime
-`antigravity`, `supports_hooks: false`, MCP/hooks rỗng, rule snippets rỗng. Pack
+Giữ cả năm `adapters/antigravity.json` và năm `adapters/codex.json` với exact
+`ADAPTER_KEYS`, đúng tên runtime, `supports_hooks: false`, MCP/hooks rỗng, rule snippets rỗng. Pack
 có `requires_write_guard: true` bị hạ chỉ đọc; các local tool không cần guard vẫn
-được giữ. `agy` là dependency tùy chọn, thiếu không làm hỏng Claude preflight.
+được giữ. `agy` và `codex` là dependency tùy chọn, thiếu không làm hỏng Claude preflight.
 
 `local/` được gitignore và loại khỏi allowlist. `local_packs` chỉ đọc từ
 `local/packs/<name>/`, cài vào namespace `local-packs/`; `local_skills` chỉ đọc từ

@@ -32,7 +32,8 @@ class RuntimeOverlayTests(unittest.TestCase):
             shutil.copytree(ROOT / name, self.repo / name, ignore=shutil.ignore_patterns('__pycache__'))
         for target, value in (('check_env.claude_version', 'synthetic-cli'),
                               ('core.engine.claude_version', 'synthetic-cli'),
-                              ('check_env.agy_version', None), ('core.engine.agy_version', None)):
+                              ('check_env.agy_version', None), ('core.engine.agy_version', None),
+                              ('check_env.codex_version', None), ('core.engine.codex_version', None)):
             mock = patch(target, return_value=value)
             mock.start()
             self.addCleanup(mock.stop)
@@ -106,6 +107,95 @@ class RuntimeOverlayTests(unittest.TestCase):
                 if name in ('office-docs', 'spec-validators'):
                     self.assertTrue(result['adapter']['write_tools'])
 
+    def test_five_codex_adapters_exact_schema_and_fail_closed(self):
+        for name in engine.DEFAULTS:
+            with self.subTest(pack=name):
+                directory = self.repo / 'packs/tools' / name
+                raw = json.loads((directory / 'adapters/codex.json').read_text())
+                self.assertEqual(set(raw), ADAPTER_KEYS)
+                self.assertEqual(raw['runtime'], 'codex')
+                self.assertIs(raw['supports_hooks'], False)
+                for key, empty in (('mcp_servers', {}), ('hooks', {}), ('rule_snippets', [])):
+                    self.assertEqual(raw[key], empty)
+                result = load_pack(directory, runtime='codex')
+                guarded = result['pack']['requires_write_guard']
+                self.assertEqual(result['downgraded_to_readonly'], guarded)
+                self.assertEqual(result['adapter']['write_tools'], [] if guarded else raw['write_tools'])
+
+    def test_codex_install_doctor_rollback_preserve_user_config(self):
+        preserved = ['.codex/config.toml', '.codex/hooks.json', '.codex/AGENTS.md', '.codex/skills/user-skill/SKILL.md',
+                     '.agents/skills/user-skill/SKILL.md', '.claude/settings.json', '.gemini/GEMINI.md']
+        for rel in preserved:
+            target = self.home / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(b'User-owned content\n')
+        before = self.tree()
+        self.profile('codex')
+        self.assertIn('~/.codex/ba-ai-os/safety-floor.md', self.ok('sync'))
+        for name in engine.CORE_SKILLS:
+            source = (self.repo / 'core/skills' / name / 'SKILL.md').read_bytes()
+            installed = (self.home / '.agents/skills' / name / 'SKILL.md').read_bytes()
+            self.assertEqual(installed, source.replace(b'~/.claude/ba-ai-os/', b'~/.codex/ba-ai-os/'))
+            self.assertNotIn(b'~/.claude/ba-ai-os/', installed)
+        added = set(self.tree()) - set(before)
+        self.assertTrue(all(r.startswith(('.codex/ba-ai-os/', '.agents/skills/ba-', '.ai-os/')) for r in added))
+        for rel, data in before.items():
+            self.assertEqual((self.home / rel).read_bytes(), data)
+        self.assertEqual(engine.canary(self.home, 'codex'), [])
+        with patch('check_env.claude_version', return_value=None):
+            self.ok('doctor')
+        self.ok('rollback')
+        self.assertEqual({r: d for r, d in self.tree().items() if not r.startswith('.ai-os/')}, before)
+        self.assertFalse((self.home / '.codex/ba-ai-os').exists())
+
+    def test_codex_core_skill_collision_and_symlink_survive_force(self):
+        self.profile('codex')
+        taken, linked = engine.CORE_SKILLS[:2]
+        root = self.home / '.agents/skills'
+        (root / taken).mkdir(parents=True)
+        (root / taken / 'SKILL.md').write_bytes(b'User skill\n')
+        outside = self.root / 'outside'
+        outside.mkdir()
+        try:
+            (root / linked).symlink_to(outside, target_is_directory=True)
+        except OSError:
+            self.skipTest('Máy không cho tạo symlink')
+        self.ok('sync', '--force')
+        self.assertEqual((root / taken / 'SKILL.md').read_bytes(), b'User skill\n')
+        self.assertEqual(list(outside.iterdir()), [])
+        self.assertEqual(self.state('codex')['skipped_skills'], {taken: 'collision', linked: 'collision'})
+        self.ok('doctor')
+        self.ok('rollback')
+        self.assertEqual((root / taken / 'SKILL.md').read_bytes(), b'User skill\n')
+        self.assertTrue((root / linked).is_symlink())
+
+    def test_all_installs_three_independent_runtimes(self):
+        self.ok('init', '--runtime', 'all')
+        self.assertEqual(tomllib.loads((self.repo / 'local/profile.toml').read_text())['runtime'], 'all')
+        self.assertEqual(engine.runtimes(runtime='all'), ['claude-code', 'antigravity', 'codex'])
+        self.ok('sync')
+        self.ok('doctor')
+        others = self.tree(self.home / '.claude'), self.tree(self.home / '.gemini')
+        self.ok('rollback', '--runtime', 'codex')
+        self.assertFalse((self.home / '.codex/ba-ai-os').exists())
+        self.assertEqual((self.tree(self.home / '.claude'), self.tree(self.home / '.gemini')), others)
+        self.ok('sync')
+        self.ok('rollback', '--runtime', 'all')
+        for layout in engine.RUNTIME_LAYOUTS.values():
+            self.assertFalse((self.home / layout['base_dir']).exists())
+
+    def test_existing_both_profile_never_installs_codex_until_all_selected(self):
+        self.profile('both')
+        self.assertEqual(engine.runtimes(runtime='both'), ['claude-code', 'antigravity'])
+        self.ok('sync')
+        self.ok('doctor')
+        self.assertFalse((self.home / '.codex').exists())
+        self.assertFalse((self.home / '.agents').exists())
+        baseline = self.tree()
+        self.ok('sync', '--runtime', 'all')
+        self.assertEqual(engine.canary(self.home, 'all'), [])
+        self.assertEqual({r: d for r, d in self.tree().items() if r in baseline}, baseline)
+
     def test_antigravity_installs_and_preserves_all_user_roots(self):
         preserved = ['.claude/CLAUDE.md', '.claude/settings.json', '.claude/skills/user-skill/SKILL.md',
                      '.gemini/GEMINI.md', '.gemini/config/AGENTS.md', '.gemini/config/skills/user-skill/SKILL.md']
@@ -139,7 +229,7 @@ class RuntimeOverlayTests(unittest.TestCase):
         self.ok('doctor', '--runtime', 'both')
         claude = self.tree(self.home / '.claude')
         claude_state = (self.home / '.ai-os/managed-state.json').read_bytes()
-        for runtime, layout in engine.RUNTIME_LAYOUTS.items():
+        for runtime, layout in ((r, engine.RUNTIME_LAYOUTS[r]) for r in engine.RUNTIME_GROUPS['both']):
             state = self.state(runtime)
             self.assertEqual(state['runtime'], runtime)
             self.assertTrue(state['last_backup_dir'].startswith(layout['backups_dir'] + '/'))
@@ -182,9 +272,9 @@ class RuntimeOverlayTests(unittest.TestCase):
     def test_overlay_both_namespaces_hashes_canary_doctor_and_rollback(self):
         self.personal_pack(name='local-memory')
         self.personal_skill()
-        self.profile('both', local_packs=['local-memory'], local_skills=['personal-notes'])
+        self.profile('all', local_packs=['local-memory'], local_skills=['personal-notes'])
         self.ok('sync')
-        self.ok('doctor', '--runtime', 'both')
+        self.ok('doctor', '--runtime', 'all')
         for runtime, layout in engine.RUNTIME_LAYOUTS.items():
             state = self.state(runtime)
             self.assertEqual(state['managed_local_skills'], ['personal-notes'])
@@ -202,7 +292,7 @@ class RuntimeOverlayTests(unittest.TestCase):
             self.assertIn('local-memory', bindings)
             self.assertIn('local-packs/local-memory', bindings)
             self.assertEqual(bindings['local-packs/local-memory']['write_tools'], [])
-        self.ok('rollback', '--runtime', 'both')
+        self.ok('rollback', '--runtime', 'all')
         for layout in engine.RUNTIME_LAYOUTS.values():
             self.assertFalse((self.home / layout['skills_dir'] / 'personal-notes').exists())
             self.assertFalse((self.home / layout['base_dir']).exists())
@@ -298,7 +388,7 @@ class RuntimeOverlayTests(unittest.TestCase):
 
     def test_external_personal_skill_symlink_never_probed_or_owned(self):
         self.personal_skill()
-        self.profile('both', local_skills=['personal-notes'])
+        self.profile('all', local_skills=['personal-notes'])
         links = []
         for layout in engine.RUNTIME_LAYOUTS.values():
             link = self.home / layout['skills_dir'] / 'personal-notes'
@@ -323,8 +413,8 @@ class RuntimeOverlayTests(unittest.TestCase):
                 self.assertEqual(state['skipped_skills']['personal-notes'], 'symlink')
                 for key in ('managed_files', 'post_hashes'):
                     self.assertFalse(any('/personal-notes/' in p for p in state[key]))
-            self.assertEqual(engine.canary(self.home, 'both'), [])
-            self.ok('rollback', '--runtime', 'both')
+            self.assertEqual(engine.canary(self.home, 'all'), [])
+            self.ok('rollback', '--runtime', 'all')
         self.assertTrue(all(link.is_symlink() for link in links))
 
     def test_managed_personal_skill_replaced_by_link_rejects_force(self):
@@ -345,7 +435,7 @@ class RuntimeOverlayTests(unittest.TestCase):
 
     def test_overlay_collision_in_user_skill_even_force_preserves_bytes(self):
         self.personal_skill()
-        self.profile('both', local_skills=['personal-notes'])
+        self.profile('all', local_skills=['personal-notes'])
         for layout in engine.RUNTIME_LAYOUTS.values():
             target = self.home / layout['skills_dir'] / 'personal-notes'
             target.mkdir(parents=True)
@@ -356,8 +446,8 @@ class RuntimeOverlayTests(unittest.TestCase):
             self.assertEqual((target / 'SKILL.md').read_bytes(), b'User skill\n')
             self.assertEqual(list(target.iterdir()), [target / 'SKILL.md'])
             self.assertEqual(self.state(runtime)['skipped_skills']['personal-notes'], 'collision')
-        self.assertEqual(engine.canary(self.home, 'both'), [])
-        self.ok('rollback', '--runtime', 'both')
+        self.assertEqual(engine.canary(self.home, 'all'), [])
+        self.ok('rollback', '--runtime', 'all')
         for layout in engine.RUNTIME_LAYOUTS.values():
             self.assertEqual((self.home / layout['skills_dir'] / 'personal-notes/SKILL.md').read_bytes(), b'User skill\n')
 

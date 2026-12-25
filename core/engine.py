@@ -17,7 +17,7 @@ import tomllib
 from datetime import datetime, timezone
 from pathlib import Path
 
-from check_env import check_environment, claude_version, agy_version
+from check_env import check_environment, claude_version, agy_version, codex_version
 from core.pack_schema import load_pack
 
 VERSION = '1.2.0'
@@ -36,6 +36,20 @@ RUNTIME_LAYOUTS = {
         'state_file': '.ai-os/managed-state-antigravity.json',
         'backups_dir': '.ai-os/backups-antigravity',
     },
+    # Codex đọc skill người dùng ở ~/.agents/skills, không phụ thuộc CODEX_HOME.
+    # config.toml, hooks.json và AGENTS.md của người dùng không thuộc phạm vi quản lý.
+    'codex': {
+        'base_dir': '.codex/ba-ai-os',
+        'skills_dir': '.agents/skills',
+        'settings_file': '.codex/ba-ai-os/settings.json',
+        'state_file': '.ai-os/managed-state-codex.json',
+        'backups_dir': '.ai-os/backups-codex',
+    },
+}
+# 'both' giữ nghĩa cũ để profile đã có không tự cài thêm runtime mới.
+RUNTIME_GROUPS = {
+    'both': ('claude-code', 'antigravity'),
+    'all': tuple(RUNTIME_LAYOUTS),
 }
 DEFAULTS = ['local-memory', 'test-data-factory', 'csv-json-tracker', 'office-docs', 'spec-validators']
 MANAGED_KEY = 'ba_ai_os_managed'
@@ -115,10 +129,10 @@ def runtimes(profile=None, runtime=None):
     profile = profile or {}
     selected = runtime if runtime is not None else profile.get('runtimes', profile.get('runtime', 'claude-code'))
     if isinstance(selected, str):
-        selected = list(RUNTIME_LAYOUTS) if selected == 'both' else [selected]
+        selected = list(RUNTIME_GROUPS.get(selected, (selected,)))
     if (not isinstance(selected, list) or not selected or any(not isinstance(r, str) or r not in RUNTIME_LAYOUTS for r in selected)
             or len(selected) != len(set(selected))):
-        raise ValueError('Runtime phải là claude-code, antigravity hoặc both')
+        raise ValueError('Runtime phải là claude-code, antigravity, codex, both hoặc all')
     return selected
 
 
@@ -381,9 +395,9 @@ def desired(repo, runtime=None):
             skill_files = {}
             copy_sources(directory, layout['skills_dir'] + '/' + name, skill_files)
             for rel, data in skill_files.items():
-                if not personal and runtime == 'antigravity' and rel.endswith('.md'):
+                if not personal and runtime != 'claude-code' and rel.endswith('.md'):
                     # Chỉ đổi đường dẫn cài đặt trong bản copy; nguồn routing giữ nguyên.
-                    data = data.replace(b'~/.claude/ba-ai-os/', b'~/.gemini/ba-ai-os/')
+                    data = data.replace(b'~/.claude/ba-ai-os/', b'~/' + layout['base_dir'].encode() + b'/')
                 files[rel] = data
     for rel in files:
         managed_relative(rel, runtime, local_skills)
@@ -538,6 +552,8 @@ def sync_runtime(repo, home, dry_run=False, force=False, runtime='claude-code'):
     profile, files, bindings = desired(repo, runtime)
     if runtime == 'antigravity':
         print('Safety Floor: thêm @~/.gemini/ba-ai-os/safety-floor.md vào hướng dẫn cá nhân khi cần.')
+    elif runtime == 'codex':
+        print('Safety Floor: skill đã nhúng sẵn; bản đầy đủ ở ~/.codex/ba-ai-os/safety-floor.md.')
     layout = RUNTIME_LAYOUTS[runtime]
     settings_file, state_file = layout['settings_file'], layout['state_file']
     missing_defaults = [name for name in DEFAULTS if name not in profile['enabled_packs']]
@@ -657,7 +673,8 @@ def sync_runtime(repo, home, dry_run=False, force=False, runtime='claude-code'):
             atomic_write(settings_path, encoded(settings))
         state = {'schema_version': 1, 'ba_ai_os_version': VERSION, 'runtime': profile['runtime'],
                  'claude_cli_version': claude_version() if runtime == 'claude-code' else None,
-                 'agy_cli_version': agy_version() if runtime == 'antigravity' else None, 'enabled_packs': profile['enabled_packs'],
+                 'agy_cli_version': agy_version() if runtime == 'antigravity' else None,
+                 'codex_cli_version': codex_version() if runtime == 'codex' else None, 'enabled_packs': profile['enabled_packs'],
                  'managed_files': managed,
                  'local_packs': profile['local_packs'],
                  'managed_local_skills': retained_local_skills,
@@ -678,9 +695,9 @@ def sync_runtime(repo, home, dry_run=False, force=False, runtime='claude-code'):
 
 
 def canary(home, runtime='claude-code'):
-    if runtime == 'both':
+    if runtime in RUNTIME_GROUPS:
         failures = []
-        for rt in RUNTIME_LAYOUTS:
+        for rt in RUNTIME_GROUPS[runtime]:
             try:
                 failures.extend(rt + ': ' + f for f in canary(home, rt))
             except (OSError, ValueError, KeyError, TypeError) as exc:
@@ -816,7 +833,7 @@ def main(argv=None):
         for flag in ['repo', 'home']:
             sub.add_argument('--' + flag, default=argparse.SUPPRESS)
         sub.add_argument('--verbose', action='store_true', default=argparse.SUPPRESS)
-        sub.add_argument('--runtime', choices=[*RUNTIME_LAYOUTS, 'both'])
+        sub.add_argument('--runtime', choices=[*RUNTIME_LAYOUTS, *RUNTIME_GROUPS])
         if name == 'init':
             sub.add_argument('--defaults', action='store_true')
             sub.add_argument('--upgrade-profile', action='store_true')

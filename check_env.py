@@ -15,8 +15,11 @@ import sys
 from pathlib import Path
 
 
-def claude_version():
-    cli = shutil.which('claude')
+CONFIG_ROOTS = {'claude-code': ('.claude',), 'antigravity': ('.gemini',), 'codex': ('.codex', '.agents')}
+
+
+def cli_version(name):
+    cli = shutil.which(name)
     if not cli:
         return None
     try:
@@ -24,23 +27,24 @@ def claude_version():
         return result.stdout.strip() if result.returncode == 0 else None
     except (OSError, subprocess.TimeoutExpired):
         return None
+
+
+def claude_version():
+    return cli_version('claude')
 
 
 def agy_version():
-    cli = shutil.which('agy')
-    if not cli:
-        return None
-    try:
-        result = subprocess.run([cli, '--version'], capture_output=True, text=True, timeout=15)
-        return result.stdout.strip() if result.returncode == 0 else None
-    except (OSError, subprocess.TimeoutExpired):
-        return None
+    return cli_version('agy')
+
+
+def codex_version():
+    return cli_version('codex')
 
 
 def office_toolkit_ready(home):
     """Skill của toolkit đã cài; link hỏng được tính là chưa cài."""
     return any((home / base / 'agent-office-toolkit' / 'SKILL.md').is_file()
-               for base in ('.claude/skills', '.gemini/config/skills'))
+               for base in ('.claude/skills', '.gemini/config/skills', '.agents/skills'))
 
 
 def writable(path):
@@ -60,14 +64,17 @@ def check_environment(home=None, runtime='claude-code'):
         {'name': 'python', 'ok': python_ok, 'optional': False,
          'message': 'Python >= 3.11' if python_ok else 'Cần Python >= 3.11',
          'fix': 'winget install -e --id Python.Python.3.11' if system == 'Windows' else 'python3.11 --version'},
-        {'name': 'claude', 'ok': bool(version), 'optional': runtime == 'antigravity',
+        {'name': 'claude', 'ok': bool(version), 'optional': runtime != 'claude-code',
          'message': 'Claude Code: ' + (version or 'chưa có hoặc bị chặn'), 'fix': '$env:Path = \"$env:USERPROFILE\\.local\\bin;$env:Path\"; claude --version' if system == 'Windows' else 'export PATH=\"$HOME/.local/bin:$PATH\"; claude --version'},
         {'name': 'os', 'ok': system in {'Windows', 'Linux'}, 'optional': False,
          'message': 'Hệ điều hành: ' + system, 'fix': 'python check_env.py --json'},
         {'name': 'agy', 'ok': bool(shutil.which('agy')), 'optional': True,
          'message': 'Antigravity CLI (agy): ' + (agy_version() or 'chưa có hoặc chưa đọc được phiên bản'),
          'fix': 'agy --version'},
-        {'name': 'config_write', 'ok': all(writable(home / x) for x in [('.gemini' if runtime == 'antigravity' else '.claude'), '.ai-os']), 'optional': False,
+        {'name': 'codex', 'ok': bool(shutil.which('codex')), 'optional': True,
+         'message': 'Codex CLI (codex): ' + (codex_version() or 'chưa có hoặc chưa đọc được phiên bản'),
+         'fix': 'codex --version'},
+        {'name': 'config_write', 'ok': all(writable(home / x) for x in (*CONFIG_ROOTS[runtime], '.ai-os')), 'optional': False,
          'message': 'Quyền ghi thư mục cấu hình', 'fix': command},
         {'name': 'markitdown', 'ok': bool(shutil.which('markitdown')) or importlib.util.find_spec('markitdown') is not None, 'optional': True,
          'message': 'MarkItDown tùy chọn; thiếu vẫn chuyển OOXML/HTML/CSV/JSON bằng stdlib',

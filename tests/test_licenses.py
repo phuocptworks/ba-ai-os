@@ -21,7 +21,7 @@ class LicenseTests(unittest.TestCase):
     def test_no_incompatible_license(self):
         prohibited = ('CC' + ' BY' + '-SA').casefold()
         for name in inventory(ROOT):
-            self.assertNotIn(prohibited, (ROOT / name).read_text(encoding='utf-8').casefold(), name)
+            self.assertNotIn(prohibited, (ROOT / name).read_bytes().decode('utf-8', errors='replace').casefold(), name)
 
     def test_deny_by_default_inventory_and_hash(self):
         self.assertGreater(verify(), 25)

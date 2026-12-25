@@ -65,32 +65,38 @@ top-level hooks của settings.json. Xem [office-docs](../packs/tools/office-doc
 ### Runtime độc lập và overlay cá nhân
 
 `init(repo, upgrade_profile=False, runtime=None)` tạo profile từ `DEFAULTS` và
-mặc định chọn Claude Code. `runtime = "antigravity"`, `runtime = "both"` hoặc
-`runtimes = ["claude-code", "antigravity"]` chọn runtime khác. `--runtime` trên
+mặc định chọn Claude Code. `runtime` nhận `antigravity`, `codex`, `both`
+(Claude Code và Antigravity), `all` (cả ba); `runtimes = ["claude-code", "codex"]` chọn danh sách riêng.
+`RUNTIME_GROUPS` giữ nghĩa cũ của `both` để profile đã có không tự cài thêm Codex. `--runtime` trên
 `init` lưu lựa chọn; trên `sync`, `doctor`, `rollback` chỉ ghi đè lần chạy đó.
 `rollback` cũng có dạng tương thích `sync --rollback`. Khi thiếu profile,
 `doctor` và `rollback` dùng Claude Code.
 
-| Layout | Claude Code | Antigravity |
-|---|---|---|
-| `base_dir` | `.claude/ba-ai-os` | `.gemini/ba-ai-os` |
-| `skills_dir` | `.claude/skills` | `.gemini/config/skills` |
-| `settings_file` | `.claude/settings.json` | `.gemini/ba-ai-os/settings.json` |
-| `state_file` | `.ai-os/managed-state.json` | `.ai-os/managed-state-antigravity.json` |
-| `backups_dir` | `.ai-os/backups` | `.ai-os/backups-antigravity` |
+| Layout | Claude Code | Antigravity | Codex |
+|---|---|---|---|
+| `base_dir` | `.claude/ba-ai-os` | `.gemini/ba-ai-os` | `.codex/ba-ai-os` |
+| `skills_dir` | `.claude/skills` | `.gemini/config/skills` | `.agents/skills` |
+| `settings_file` | `.claude/settings.json` | `.gemini/ba-ai-os/settings.json` | `.codex/ba-ai-os/settings.json` |
+| `state_file` | `.ai-os/managed-state.json` | `.ai-os/managed-state-antigravity.json` | `.ai-os/managed-state-codex.json` |
+| `backups_dir` | `.ai-os/backups` | `.ai-os/backups-antigravity` | `.ai-os/backups-codex` |
 
-Mỗi runtime có transaction, state và recovery riêng. Khi chạy `both`, lỗi ở một
+Mỗi runtime có transaction, state và recovery riêng. Khi chạy `both` hoặc `all`, lỗi ở một
 runtime không rollback runtime kia; CLI trả lỗi nếu một runtime thất bại. Snapshot
 và hash không được chứa đường dẫn thuộc runtime khác. Các khóa mới trong state
 là bổ sung tùy chọn; state Claude cũ không có overlay vẫn đọc và rollback được.
 
-Không sửa `~/.claude/CLAUDE.md`, `~/.gemini/GEMINI.md` hoặc
-`~/.gemini/config/AGENTS.md`. Sync Antigravity in ghi chú
+Không sửa `~/.claude/CLAUDE.md`, `~/.gemini/GEMINI.md`, `~/.gemini/config/AGENTS.md`,
+`~/.codex/config.toml`, `~/.codex/hooks.json` hoặc `~/.codex/AGENTS.md`. Sync Antigravity in ghi chú
 `@~/.gemini/ba-ai-os/safety-floor.md` để người dùng tự chọn đưa vào hướng dẫn.
-Bản copy Markdown của core skill dùng đường dẫn công cụ `.gemini/ba-ai-os/` cho
-Antigravity; file nguồn và routing descriptions giữ nguyên. Personal skills được
-copy nguyên byte. Cả năm adapter Antigravity có `supports_hooks = false`; pack
+Bản copy Markdown của core skill dùng đường dẫn công cụ theo `base_dir` của
+Antigravity hoặc Codex; file nguồn và routing descriptions giữ nguyên. Personal skills được
+copy nguyên byte. Cả năm adapter Antigravity và Codex có `supports_hooks = false`; pack
 cần write guard bị hạ chỉ đọc trước khi tạo bindings. Không tự cài hook hay MCP.
+
+Codex đọc skill người dùng ở `~/.agents/skills` theo [tài liệu skill](https://learn.chatgpt.com/docs/build-skills),
+không theo `CODEX_HOME`. Codex có [hook](https://learn.chatgpt.com/docs/hooks), nhưng người dùng phải tự duyệt từng hook
+và bộ này chưa có write guard chạy trên Codex, nên adapter vẫn khai `supports_hooks = false`.
+Antigravity cũng đọc `~/.agents/skills`, nhưng ưu tiên bản cùng tên trong `~/.gemini/config/skills`.
 
 `local_packs` và `local_skills` mặc định là `[]`. Engine đọc pack riêng từ
 `local/packs/<name>/`, cài vào `<base_dir>/local-packs/<name>/`, và đọc skill riêng
@@ -122,12 +128,12 @@ nhưng không đọc hoặc xóa skill riêng ngoài danh sách. Không dùng pr
 
 ```sh
 python3 -B -m unittest tests.test_multiruntime_and_overlay tests.test_setup_sync -v
-python3 -B setup.py init --runtime both
+python3 -B setup.py init --runtime all
 python3 -B setup.py sync --runtime antigravity --dry-run
-python3 -B setup.py doctor --runtime both
+python3 -B setup.py doctor --runtime all
 python3 -B setup.py rollback --runtime antigravity
 ```
 
-`check_env.py` phát hiện `agy` qua PATH và đọc `agy --version` nếu có. Đây là kiểm
-tra tùy chọn; doctor Antigravity cũng không yêu cầu Claude Code. Bộ test dùng HOME
+`check_env.py` phát hiện `agy`, `codex` qua PATH và đọc `--version` nếu có. Đây là kiểm
+tra tùy chọn; doctor Antigravity và Codex cũng không yêu cầu Claude Code. Bộ test dùng HOME
 tạm và mock CLI, nên không đo khả năng routing hay chạy prompt trên runtime thật.

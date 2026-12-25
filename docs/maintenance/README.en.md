@@ -75,26 +75,28 @@ new files. The temporary object directory lets git add work with a read-only .gi
 Pass a private external denylist with `--denylist FILE` or `CLEANROOM_DENYLIST_FILE`.
 See [notices](../../THIRD_PARTY_NOTICES.md) and the [MIT license](../../LICENSE).
 
-### Antigravity and personal overlays
+### Antigravity, Codex and personal overlays
 
 Version `1.2.0` retains the Claude Code layout and adds explicit `RUNTIME_LAYOUTS`
 for Antigravity: `.gemini/ba-ai-os/`, `.gemini/config/skills/`, settings at
 `.gemini/ba-ai-os/settings.json`, state at `.ai-os/managed-state-antigravity.json`,
-and backups at `.ai-os/backups-antigravity/`. `--runtime claude-code|antigravity|both`
+and backups at `.ai-os/backups-antigravity/`. Codex uses
+`.codex/ba-ai-os/`, `.agents/skills/`, state at `.ai-os/managed-state-codex.json` and
+backups at `.ai-os/backups-codex/`. `--runtime claude-code|antigravity|codex|both|all`
 works on `init`, `sync`, `doctor`, and `rollback`; `sync --rollback` remains supported.
 Profiles accept `runtime` or `runtimes`; upgrades preserve selection, overlays, and comments.
 
 A runtime's state and snapshots must only contain targets in its own layout.
-With `both`, each runtime completes or recovers independently; any failed runtime
+With `both` (Claude Code and Antigravity) or `all` (all three), each runtime completes or recovers independently; any failed runtime
 makes the command fail. Legacy Claude `1.0.0`/`1.1.0` states remain readable and
-support rollback. Never edit `CLAUDE.md`, `GEMINI.md`, or `config/AGENTS.md`; print
+support rollback. Never edit `CLAUDE.md`, `GEMINI.md`, `AGENTS.md`, or Codex's `config.toml` and `hooks.json`; print
 the Antigravity Safety Floor inclusion path. Installed core Markdown uses the
 selected tool path without changing source routing descriptions.
 
-Keep all five `adapters/antigravity.json` files at exact `ADAPTER_KEYS`, with
-runtime `antigravity`, `supports_hooks: false`, empty MCP/hooks, and empty rule
+Keep all five `adapters/antigravity.json` and five `adapters/codex.json` files at exact
+`ADAPTER_KEYS`, with the matching runtime name, `supports_hooks: false`, empty MCP/hooks, and empty rule
 snippets. Packs with `requires_write_guard: true` become read-only; tools without
-that guard requirement remain available. The `agy` CLI is optional in preflight.
+that guard requirement remain available. The `agy` and `codex` CLIs are optional in preflight.
 
 The gitignored `local/` tree stays out of the allowlist. `local_packs` load from
 `local/packs/<name>/` and install into the separate `local-packs/` namespace;
