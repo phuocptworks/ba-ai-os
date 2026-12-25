@@ -22,7 +22,7 @@ All core tools run on the **Python 3.11+ standard library** with no Admin rights
 | **Work Item Intake** | `ba-work-item-intake` | Observations-first bug/feature draft, duplicate check against backlog, and approval-gated payload |
 | **Backlog Audit** | `ba-backlog-audit` | Per-ID audit for missing owners, missing AC, and stale items with explicit coverage status; multi-sheet `.xlsx` report |
 | **Verification & Demo** | `ba-verify-and-demo` | Multi-sheet Testcase/RTM workbook (`.xlsx`) plus FK-verified Vietnamese demo data (`.sql`, UTF-8 BOM `.csv`, `.json`) |
-| **Weekly Reporting** | `ba-weekly-status` | Weekly progress report (Markdown, `.docx`, or 16:9 `.pptx` deck) and `./.ba-os/` project memory updates |
+| **Weekly Reporting** | `ba-weekly-status` | Weekly progress report (Markdown, `.docx`, or 16:9 `.pptx` deck) and project status updates (default `./.ba-os/`) |
 
 #### 2. Office Documents & Token-Saving Reads
 

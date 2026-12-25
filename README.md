@@ -22,7 +22,7 @@ Toàn bộ công cụ cốt lõi chạy bằng **Python 3.11+ standard library**
 | **Lập ticket chuẩn** | `ba-work-item-intake` | Nháp bug/feature ticket tách hiện tượng thực tế khỏi suy đoán nguyên nhân, kiểm tra trùng backlog, payload chờ duyệt |
 | **Kiểm toán backlog** | `ba-backlog-audit` | Soát ticket thiếu owner, thiếu AC hoặc treo lâu theo từng ID, ghi rõ trường không đánh giá được; xuất báo cáo `.xlsx` nhiều sheet |
 | **Kiểm thử & Demo** | `ba-verify-and-demo` | Bảng Testcase/RTM xuất `.xlsx` nhiều sheet kèm dữ liệu mẫu tiếng Việt chuẩn khóa ngoại (`.sql`, `.csv` UTF-8 BOM, `.json`) |
-| **Báo cáo & Sổ dự án** | `ba-weekly-status` | Báo cáo tiến độ tuần (Markdown, `.docx` hoặc Slide `.pptx` 16:9) và cập nhật sổ dự án `./.ba-os/` |
+| **Báo cáo & Sổ dự án** | `ba-weekly-status` | Báo cáo tiến độ tuần (Markdown, `.docx` hoặc Slide `.pptx` 16:9) và cập nhật trạng thái dự án (mặc định `./.ba-os/`) |
 
 #### 2. Đọc, xuất tài liệu Office & Tiết kiệm token
 

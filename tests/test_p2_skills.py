@@ -190,3 +190,179 @@ class SkillTests(unittest.TestCase):
                                      '--output', str(target)], capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertIn('HomeCare', target.read_text())
+
+    def test_configured_tools_precede_defaults(self):
+        floor = ' '.join((ROOT / 'core/safety-floor.md').read_text(encoding='utf-8').split())
+        rule6_cfg = 'with the configured converter'
+        rule6_default = 'or `office_docs.py to-md` by default'
+        self.assertIn(rule6_cfg, floor)
+        self.assertIn(rule6_default, floor)
+        self.assertLess(floor.index(rule6_cfg), floor.index(rule6_default))
+        self.assertIn('microsoft/markitdown', floor)
+        embedded_bullet = (
+            'Convert non-Markdown documents with the configured converter, '
+            'or office_docs.py to-md when none is configured; read cached Markdown to save tokens.'
+        )
+        self.assertIn(embedded_bullet, floor)
+        conv_cfg = "Before document ingest, convert with the document converter that the user's or project's instructions name"
+        conv_default = 'when they name none, run `office-docs/office_docs.py to-md FILE`.'
+        office_cfg = (
+            "When those instructions name an Office tool, create and check Office files with "
+            "that tool and keep this skill's sections, columns and data checks;"
+        )
+        office_default = 'the `office_docs.py` write and verify commands below are the default when none is named.'
+        old_disabled = 'If office-docs or spec-validators is disabled'
+        new_disabled = (
+            'If office-docs is disabled and no Office tool is configured, return Markdown '
+            'tables/spec text. If spec-validators is disabled, mark validation unexecuted. '
+            'State what did not run and which pack would enable it.'
+        )
+        for name in CORE_SKILLS:
+            text = (ROOT / 'core/skills' / name / 'SKILL.md').read_text(encoding='utf-8')
+            norm = ' '.join(text.split())
+            self.assertNotIn(old_disabled, norm, name)
+            for phrase in (conv_cfg, conv_default, office_cfg, office_default, new_disabled, embedded_bullet):
+                self.assertIn(phrase, norm, name)
+            self.assertLess(norm.index(conv_cfg), norm.index(conv_default), name)
+            self.assertLess(norm.index(office_cfg), norm.index(office_default), name)
+
+    def test_backlog_audit_workbook_matches_spec(self):
+        pack_dir = str(ROOT / 'packs/tools/office-docs')
+        added = pack_dir not in sys.path
+        if added:
+            sys.path.insert(0, pack_dir)
+            self.addCleanup(lambda: sys.path.remove(pack_dir) if pack_dir in sys.path else None)
+        import xlsx_writer
+        envelope = {
+            'status': 'ok',
+            'pagination_complete': True,
+            'fetched_count': 1,
+            'total_known': 1,
+            'audit_ready': True,
+            'available_fields': ['id', 'title', 'status', 'owner'],
+            'missing_fields': [],
+            'unassessable_fields': [],
+            'field_assessments': {'owner': {'missing_value_count': 1, 'assessment': 'Đánh giá được'}},
+            'items': [{'id': 'T-1', 'title': 'Mục mẫu', 'status': 'todo', 'owner': ''}],
+        }
+        spec = xlsx_writer.build_audit_workbook_spec(envelope)
+        text = (ROOT / 'core/skills/ba-backlog-audit/SKILL.md').read_text(encoding='utf-8')
+        norm = ' '.join(text.split())
+        match = re.search(
+            r'these sheets:\s+(\w+)\s+\(([^,]+),[^)]+\),\s+(\w+)\s+\(([^,]+),[^)]+\),\s+'
+            r'(\w+)\s+\(([^)]+)\)\s+and\s+(\w+)\s+\(',
+            norm,
+        )
+        self.assertIsNotNone(match)
+        skill_sheets = [match.group(1), match.group(3), match.group(5), match.group(7)]
+        self.assertEqual(skill_sheets, [sheet['name'] for sheet in spec['sheets']])
+        by_name = {sheet['name']: sheet for sheet in spec['sheets']}
+        self.assertEqual(len(skill_sheets), 4)
+        self.assertEqual([h.strip() for h in match.group(2).split('|')], by_name[skill_sheets[0]]['headers'])
+        self.assertEqual([h.strip() for h in match.group(4).split('|')], by_name[skill_sheets[1]]['headers'])
+        self.assertEqual(len(by_name[skill_sheets[1]]['headers']), 5)
+        self.assertEqual(len(by_name[skill_sheets[1]]['rows']), 1)
+        self.assertEqual([h.strip() for h in match.group(6).split('|')], by_name[skill_sheets[2]]['headers'])
+
+    def test_weekly_status_prefers_project_status_before_ba_os(self):
+        text = (ROOT / 'core/skills/ba-weekly-status/SKILL.md').read_text(encoding='utf-8')
+        norm = ' '.join(text.split())
+        step1_cfg = (
+            "Find the status source first: the living status file that the project's "
+            "instructions name; otherwise the project's own `STATUS.md`;"
+        )
+        step1_default = 'otherwise `./.ba-os/STATUS.md`.'
+        step2_guard = 'When `.ba-os/` is the status source'
+        step5_cfg = (
+            "For requested status updates, write only to the source found in step 1. "
+            "Follow the update workflow that the project's instructions name, such as "
+            "a skill that pulls, commits and pushes. When they name none, edit a project "
+            "status file directly,"
+        )
+        step5_default = 'and update `.ba-os/` with `local_memory.py . write --path STATUS.md --text CONTENT`.'
+        for phrase in (step1_cfg, step1_default, step2_guard, step5_cfg, step5_default):
+            self.assertIn(phrase, norm)
+        self.assertLess(norm.index(step1_cfg), norm.index(step1_default))
+        self.assertLess(norm.index(step1_default), norm.index('local_memory.py . read'))
+        self.assertLess(norm.index(step2_guard), norm.index('local_memory.py . init'))
+        self.assertLess(norm.index(step5_cfg), norm.index(step5_default))
+
+    def test_routing_descriptions_pinned_byte_identical(self):
+        pinned = {
+            'ba-discovery-and-options': (
+                'Use when no solution/baseline is approved and the output is problem framing, '
+                'evidence gathering, Option A/B/C trade-offs, a recommended direction or proposal ADR, '
+                'including a decision deck in Word/PPTX. Vietnamese cues: khảo sát bài toán, so sánh '
+                'phương án, chọn giải pháp, phân tích trade-off, viết ADR đề xuất hướng đi. Not for CR '
+                'impact against an existing baseline (ba-change-impact), detailed SRS/User Stories/AC '
+                '(ba-requirement-spec), or weekly progress (ba-weekly-status).'
+            ),
+            'ba-meeting-to-action': (
+                'Use when meeting notes/transcripts need Minutes of Meeting (MOM), agreed Decisions, '
+                'Action Items and Open Questions, including export MOM to Word and saving agreed facts '
+                'locally. Vietnamese cues: viết biên bản họp, tóm tắt cuộc họp, tách action items, lọc '
+                'quyết định từ note họp, xuất MOM Word. Not for exactly one bug/feature ticket '
+                '(ba-work-item-intake), cross-source weekly progress (ba-weekly-status), or a proposed '
+                'solution ADR (ba-discovery-and-options).'
+            ),
+            'ba-requirement-spec': (
+                'Use when a chosen solution needs an SRS/BRD, detailed User Stories, Business Rules or '
+                'measurable acceptance criteria, including export of that spec to Word. Vietnamese cues: '
+                'viết đặc tả, soạn user story, tiêu chí chấp nhận, xuất đặc tả Word. Not for choosing a '
+                'solution/ADR (ba-discovery-and-options), CR impact against a baseline (ba-change-impact), '
+                'OpenAPI/UI handoff (ba-api-ui-blueprint), a ticket (ba-work-item-intake), or QA RTM '
+                '(ba-verify-and-demo).'
+            ),
+            'ba-change-impact': (
+                'Use when a Change Request or requirement revision must be assessed against an existing '
+                'system/baseline/spec, yielding a Change Impact Matrix and Go/No-Go/Split recommendation, '
+                'including Word/Excel export. Vietnamese cues: đánh giá tác động thay đổi, phân tích ảnh '
+                'hưởng CR, rà soát đổi yêu cầu, change impact analysis. Not for options before a baseline '
+                'exists (ba-discovery-and-options), greenfield SRS/AC (ba-requirement-spec), ticket '
+                'payloads, or backlog hygiene (ba-backlog-audit).'
+            ),
+            'ba-api-ui-blueprint': (
+                'Use when requirements need Dev/UI handoff: OpenAPI 3.0/3.1 JSON contract, UI ↔ API ↔ DB '
+                'Field Mapping, interactive HTML wireframe, Mermaid validation or Offline Diagram Preview. '
+                'Vietnamese cues: thiết kế API contract, viết OpenAPI, lập bảng mapping UI API DB, vẽ '
+                'wireframe HTML bấm thử, kiểm tra sơ đồ Mermaid, tài liệu bàn giao Dev. Not for business '
+                'SRS/User Stories/AC (ba-requirement-spec), QA Test Cases/RTM/seed data '
+                '(ba-verify-and-demo), or solution discovery.'
+            ),
+            'ba-work-item-intake': (
+                'Use when a discrete bug or feature needs exactly one tracker-ready Work Item draft, '
+                'duplicate check or ticket payload. Vietnamese cues: tạo ticket, ghi nhận lỗi, lập bug, '
+                'nháp work item. Not for MOM/decisions/action items from meeting notes '
+                '(ba-meeting-to-action), CR impact across an existing baseline (ba-change-impact), full '
+                'SRS (ba-requirement-spec), backlog audit or weekly status.'
+            ),
+            'ba-backlog-audit': (
+                'Use when an existing backlog export needs per-ID missing-owner/AC findings, staleness '
+                'and coverage checks, including export audit to Excel. Vietnamese cues: rà soát backlog, '
+                'audit backlog, ticket thiếu owner, xuất audit Excel. Not for weekly executive progress '
+                '(ba-weekly-status), CR impact (ba-change-impact), one ticket (ba-work-item-intake), or '
+                'exporting QA testcases/RTM (ba-verify-and-demo).'
+            ),
+            'ba-verify-and-demo': (
+                'Use when approved requirements/AC need QA Test Cases, RTM or FK-checked Desk Check/Demo '
+                'seed data, including export testcase/RTM to Excel. Vietnamese cues: viết testcase, ma '
+                'trận truy vết, dữ liệu demo, kiểm thử biên, xuất testcase Excel. Not for new business '
+                'AC/SRS (ba-requirement-spec), OpenAPI/UI/API/DB mapping or wireframes '
+                '(ba-api-ui-blueprint), backlog hygiene, or bug intake.'
+            ),
+            'ba-weekly-status': (
+                'Use when multiple project sources need a weekly/sprint progress report, executive status '
+                'brief or Weekly Deck, including Word/PPTX export, or a standalone update of living '
+                'project status. Vietnamese cues: báo cáo tuần, tiến độ sprint, cập nhật STATUS, xuất báo '
+                'cáo tuần PowerPoint. Not for MOM/actions from one meeting (ba-meeting-to-action), '
+                'choosing options/ADR before approval (ba-discovery-and-options), or per-ID backlog '
+                'defects (ba-backlog-audit).'
+            ),
+        }
+        self.assertEqual(set(pinned), set(CORE_SKILLS))
+        for name, expected in pinned.items():
+            raw = (ROOT / 'core/skills' / name / 'SKILL.md').read_bytes()
+            desc_lines = [line for line in raw.split(b'\n') if line.startswith(b'description:')]
+            self.assertEqual(len(desc_lines), 1, name)
+            expected_line = b'description: ' + json.dumps(expected, ensure_ascii=False).encode('utf-8')
+            self.assertEqual(desc_lines[0], expected_line, name)

@@ -20,12 +20,12 @@ sha256 = "0f0bf7c109cb2531aabbf4be030e34bba35386e4ab4b56c8e6a3e58ac7a65b1b"
 [files."README.en.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "079b26a44f5b7dbf8a2da1c420b8b45aa6d5da789e659f5f0b384024ebd88998"
+sha256 = "c6f6d41a26ed191bb693427be976a41595b848d55df63fcffffcbfb9314a1eb8"
 
 [files."README.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "ac5d68da6be2d6491704913cd607d10caa2b9498e24cc76df3a34bcd9e51ee34"
+sha256 = "5f34f4280f35392e4243da7895607ef4add8d8afa313dc1ac7f0be8a4b719cc5"
 
 [files."THIRD_PARTY_NOTICES.md"]
 provenance = "original"
@@ -35,7 +35,7 @@ sha256 = "b4574d44703139a242b1b111120d9188b057f55e33df4ea7bc56ca2172a7ca72"
 [files."allowlist.toml"]
 provenance = "original"
 license = "MIT"
-sha256 = "409c9bcb81a8a884e6bfa6bdb6e4dd96283ee09cebc34cbd6667fe5cd8ec80de"
+sha256 = "fa7b994016931b51101e420699c3e51b002ce62ea0e756cff2111700f738d9bc"
 
 [files."check_env.py"]
 provenance = "original"
@@ -65,52 +65,52 @@ sha256 = "e3d660c7e6dcd43a6c23fc3f21d0011c88debdc40e6019c214ab51ab24086c2b"
 [files."core/safety-floor.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "186d031dc63db2bde315b2911e047185e9610e02418b8dfdc73c2c0398a29c65"
+sha256 = "173103374f0a6425986031053804d1f8b7e58256956d8cca474c3a35b03817f9"
 
 [files."core/skills/ba-api-ui-blueprint/SKILL.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "9523368590354f6a295e38554504bd6544041c6a3c9d9e8851fb9f719534cc77"
+sha256 = "b800a4e23df7c58bbd8da8a2497a9882b6ba49db284adb6630d64f7a8f05a0d5"
 
 [files."core/skills/ba-backlog-audit/SKILL.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "cc159684d3bea514bc9967708dda17933ee48b24de230b492d995caa4d78d07a"
+sha256 = "932f32ee6b8b2b385bd640805486836b86128086eb7f30b32f0677b970b4e8a0"
 
 [files."core/skills/ba-change-impact/SKILL.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "7f1a707580e2712cb38a44688e9828e2c31e7608ca2dbedae9adb874147cc93a"
+sha256 = "e50dbd05611823141bab004f9be0a030e24bd24c2402eb946f5768d6e7c71ac3"
 
 [files."core/skills/ba-discovery-and-options/SKILL.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "064f6e2e836f3c1f3ccba3e09f69c849bfa1fc6e5b7e23340c62df38c49be52c"
+sha256 = "22b41cddb17f51f567b98d3686e18b9976d0ff77f4d716cd41ddcbbcf73fb447"
 
 [files."core/skills/ba-meeting-to-action/SKILL.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "05631fc96557028190856241ff2b4caac46de3a0033f93e2595ab90003f3ced4"
+sha256 = "9d68dd1a27a39ee7033cbcd2786de751a06227726b64984c792f91584f80d540"
 
 [files."core/skills/ba-requirement-spec/SKILL.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "7309afc65035f909115b4930f6b80f31969c436f3651680348b6cd6226eaecf2"
+sha256 = "7a53e710cbb26848066766d2657423cb4d2c0457229655addc85fb34ebfa0a20"
 
 [files."core/skills/ba-verify-and-demo/SKILL.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "1ffcbf5ae0183a576d58f347606c184a3ae23916018ad1231c111ba1f68479b9"
+sha256 = "2ed785e9471c7931a96c5d4b6649254ca9e0e058e28ff85f55d0fa7bb83eb032"
 
 [files."core/skills/ba-weekly-status/SKILL.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "7a15c5ab5a4ac02e7d56d2da4dee7a304255e76d74fe36c943e11c24d4d5e488"
+sha256 = "afc86e0f97a7b4fcbd27535f10901d8cb5f2459519f605f6d588a7a07c97c8b1"
 
 [files."core/skills/ba-work-item-intake/SKILL.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "3bc709f0551b7df61e6caaa5ac038b2aeaa7764506d0c824186f3d4894bbbb41"
+sha256 = "d07407175d8df18ccd9ce78e597d80e27c6184917d33f952c32014c92ccd4ef1"
 
 [files."docs/ba-ai-pitfalls.md"]
 provenance = "original"
@@ -500,7 +500,7 @@ sha256 = "ab2c1374f5cedb076f16ed23f228c70eaa4de22285df880e1c46d19c5f940ad8"
 [files."tests/test_p2_skills.py"]
 provenance = "original"
 license = "MIT"
-sha256 = "a6cd29788cdb0ea2a99bfba6b8359bf3ffdbe9895609e76071966bf900be7a84"
+sha256 = "8f1a6935196d64db18326e563465ca92300d42f42485cab03ac89b140c1f3af8"
 
 [files."tests/test_pack_contract.py"]
 provenance = "original"

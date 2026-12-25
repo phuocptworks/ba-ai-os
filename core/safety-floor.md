@@ -11,10 +11,9 @@
    skills for task procedures; project context for project facts; local overlay
    for personal preferences; pack adapters for runtime bindings. Reference a rule
    from other layers instead of duplicating it.
-
-6. Convert Non-Markdown Before Reading: convert `.pdf`, `.docx`, `.xlsx`, `.pptx`,
-   `.doc`, `.xls`, or `.html` with `office_docs.py to-md` and read cached Markdown
-   to save tokens. It uses optional microsoft/markitdown, otherwise stdlib fallback.
+6. Convert Non-Markdown Before Reading: convert .pdf/.docx/.xlsx/.pptx/.doc/.xls/.html
+   with the configured converter, or `office_docs.py to-md` by default; read cached
+   Markdown to save tokens. It uses optional microsoft/markitdown, otherwise stdlib fallback.
 
 ## Plain language
 
@@ -31,4 +30,4 @@
 - Inspect actual files/results after acting; label Facts, Assumptions, and Recommendations separately.
 - Use five layers with one rule, one place: core, skills, project context, local overlay, pack adapters.
 - Preserve MUST/SHALL/phải/không được, numbers, IDs, enums, field names, and AC clauses during prose polish.
-- Convert non-Markdown documents with office_docs.py to-md; read cached Markdown to save tokens.
+- Convert non-Markdown documents with the configured converter, or office_docs.py to-md when none is configured; read cached Markdown to save tokens.
