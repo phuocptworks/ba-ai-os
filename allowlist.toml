@@ -35,7 +35,7 @@ sha256 = "8ae0ef482478d9585e131ed728ea6f1c714b0a4969d89a6f3c3c2cc30b4dce38"
 [files."allowlist.toml"]
 provenance = "original"
 license = "MIT"
-sha256 = "606a30af3766e591b99306a6449640f4a4eb5199a379d18cf5b6ff4500ccd1ce"
+sha256 = "404f8e8fd599ef9934826b2709415387c112f4ca94d53a0ce2cba9318cec8516"
 
 [files."check_env.py"]
 provenance = "original"
@@ -355,7 +355,7 @@ sha256 = "0f2fe4c9cec48ef6ac233206ae79a4923a1ed0154b09e662ecf6a43ce2f64409"
 [files."packs/tools/spec-validators/README.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "39e1bcff8aef6a3e6561627dc94a7d2ff523c1d894f70257b1e4f8a5c5e6e137"
+sha256 = "5ef3d58ead86054b1996574801b11f4b47f75e259f1747b14bc30d1e670d3fc8"
 
 [files."packs/tools/spec-validators/adapters/antigravity.json"]
 provenance = "original"
@@ -385,7 +385,7 @@ sha256 = "6354df24df598fa1106764c429eeb0801aedf68dbf0e7e1d16bae08f685dc53d"
 [files."packs/tools/spec-validators/mermaid_sources.py"]
 provenance = "original"
 license = "MIT"
-sha256 = "e9f027649bec66c057c6b353b349cadcfb8107b6711fc3a2fbf6669effce9bb2"
+sha256 = "d1a9068983aa9d11f11c5a2d12a17078c008ea128c29dff9aac40eafdaa0d6d6"
 
 [files."packs/tools/spec-validators/mermaid_tools.py"]
 provenance = "original"
@@ -600,7 +600,7 @@ sha256 = "5136e8daf5dea7f3b4f7c68c834b1080b887fb0173539991002078e41040350a"
 [files."tests/test_diagram_sources.py"]
 provenance = "original"
 license = "MIT"
-sha256 = "fc27fbebe336c79c6a31d4cd9cec8a01812a7fd598259bf637bf292b0cbb760f"
+sha256 = "3230cfea95c6d6f33aa44cfbbf35cc4f71dc7722d59e8d883bf2cc81914cf2b9"
 
 [files."tests/test_habit_history.py"]
 provenance = "original"

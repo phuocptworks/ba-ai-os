@@ -91,9 +91,12 @@ node gắn class hợp lệ của flowchart vẫn thuộc nguồn; mô tả `ID:
 stateDiagram. Dòng có cạnh hoặc khai báo node hỏng vẫn được giữ để parser
 trả `unsupported`. Văn bản trong quote nhiều dòng, note nhiều dòng hoặc `accDescr`
 đang mở tiếp tục thuộc nguồn. Đoạn/dòng trắng không đóng nguồn. Nếu sau dòng
-văn xuôi còn dòng giống Mermaid trước header hoặc fence kế tiếp, sơ đồ trả
-`unsupported` kèm số đoạn và cảnh báo ranh giới mơ hồ; không sinh findings trên
-nguồn có khả năng bị cắt. Dùng fence để xác định chính xác phạm vi.
+văn xuôi, trước header hoặc fence kế tiếp, còn dòng có cạnh, message, khai báo
+`ID[…]`/`ID{…}`, từ khóa mở khối, hoặc một ID đã có trong sơ đồ kèm cú pháp
+ngay sau nó, sơ đồ trả `unsupported` kèm số đoạn và cảnh báo ranh giới mơ hồ; không
+sinh findings trên nguồn có khả năng bị cắt. Ô bảng một từ, số thứ tự,
+`tenHam(x)` và `Menu → Báo cáo` ở phần sau tài liệu không bị tính. Khai báo rời
+`ID(…)` với ID chưa từng xuất hiện cũng không được tính. Dùng fence để xác định chính xác phạm vi.
 
 Dấu en/em dash, curly quote và glyph mũi tên ở mọi vị trí văn bản tự do được giữ
 như văn bản: nhãn node/cạnh, tiêu đề subgraph, alias participant/actor, title,

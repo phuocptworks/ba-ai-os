@@ -333,6 +333,37 @@ class DiagramSourcesTests(unittest.TestCase):
         raw, = extract_diagrams(self.docx(paragraph('flowchart TD') + paragraph('B --> C[Lưu')))
         self.assertFalse(parse_diagram(raw).supported)
 
+    def test_docx_ordinary_document_text_after_source_is_not_mermaid(self):
+        # Ô bảng, tên hàm và đường dẫn menu có ở hầu hết tài liệu Word thật.
+        ordinary = ['STT', '1', 'BR-01', 'ma_don', 'A', 'getUser()', 'Khách(KH)', 'x>5',
+                    'Menu → Báo cáo', 'Vào Menu -> Báo cáo', '9.1 Cấu hình (Quản trị → Hệ thống)',
+                    'Có', 'note', 'style', 'Trạng thái: Đã duyệt', 'title', 'A gửi đơn → chờ duyệt', 'A (mới) gửi đơn', '⟦w:sym⟧', '-----']
+        sources = {
+            'flowchart': ['flowchart TD', 'A[Gửi đơn] --> B[Duyệt đơn]'],
+            'state': ['stateDiagram-v2', '[*] --> Nhap', 'Nhap --> Xong: Khách(KH) gửi'],
+            'sequence': ['sequenceDiagram', 'participant A', 'A->>B: Khách(KH) gửi'],
+        }
+        for name, source in sources.items():
+            for text in ordinary:
+                with self.subTest(kind=name, text=text):
+                    raw, = extract_diagrams(self.docx(''.join(
+                        paragraph(t) for t in source + ['Phần giải thích bằng văn xuôi.', text])))
+                    self.assertEqual([t for _, t in raw.lines], source)
+                    self.assertTrue(parse_diagram(raw).supported, raw.error_reason)
+        resumed = {
+            'flowchart': ['B --> C', 'C --- D', 'C ==> D', 'C –> D', 'B(Duyệt lại)', 'B → C',
+                          'C{Đạt?}', 'C([Xong])', 'subgraph S', 'end', 'B & C'],
+            'state': ['Xong --> [*]', '[*] --> X', 'Xong: Đã duyệt', 'Xong → Nhap', 'state X {', '}'],
+            'sequence': ['B-->>A: Trả lời', 'C->>D: Gửi', 'B-xA: Hủy', 'participant C', 'actor C', 'end'],
+        }
+        for name, tails in resumed.items():
+            for text in tails:
+                with self.subTest(kind=name, text=text):
+                    raw, = extract_diagrams(self.docx(''.join(
+                        paragraph(t) for t in sources[name] + ['Phần giải thích bằng văn xuôi.', text])))
+                    self.assertFalse(parse_diagram(raw).supported)
+                    self.assertIn('ranh giới', raw.error_reason)
+
     def test_docx_supported_statement_forms_match_markdown(self):
         # Mỗi mẫu giữ nguyên vị trí văn bản tự do mà parser thật chấp nhận.
         text = 'Cấp 1 – trưởng phòng — gửi “đơn” và ‘phiếu’ → duyệt'

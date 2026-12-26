@@ -27,6 +27,9 @@ _WS = 'http://purl.oclc.org/ooxml/wordprocessingml/main}'
 _MC = 'http://schemas.openxmlformats.org/markup-compatibility/2006}'
 _AUTOCORRECT = re.compile('[\u2018\u2019\u201c\u201d\u2013\u2014\u2190-\u21ff]')
 _WORD_SYMBOL = re.compile(r'⟦w:sym [^⟧]*⟧')
+_RESUME_EDGE = re.compile(r'(?:--|==|-\.+-|[–—])>|---|===|~~~')
+_RESUME_MESSAGE = re.compile(r'(?:-->>|->>|-->|->|--x|-x|--\)|-\))[^:]*:')
+_LABEL_TEXT = re.compile(r'"[^"]*"|“[^”]*”|\[[^\]]*\]|\([^)]*\)|\{[^}]*\}|\|[^|]*\|')
 
 
 def _header(text):
@@ -476,10 +479,54 @@ def _restore_word_typography(diagram):
     diagram.lines = [(number, line) for (number, _), line in zip(diagram.lines, restored)]
 
 
+def _known_ids(kind, lines):
+    """ID đã xuất hiện trong nguồn, bỏ chữ nằm trong nhãn và mô tả."""
+    known = set()
+    for _, text in lines[1:]:
+        text = _LABEL_TEXT.sub(' ', text)
+        if kind not in {'graph', 'flowchart'}:
+            text = text.partition(':')[0]
+        known.update(_FC_NODE_ID_RE.findall(text))
+    return known
+
+
+def _resumes_source(kind, stmt, known):
+    """Dòng sau chỗ kết thúc có phải phần sơ đồ bị cắt không.
+
+    Phần còn lại của tài liệu Word thường có ô bảng một từ, `hàm(x)` và
+    `Menu → Báo cáo`. Các dạng đó chỉ được tính khi nhắc lại ID của sơ đồ.
+    """
+    if not source_statement_hint(kind, stmt):
+        return False
+    node = _FC_NODE_ID_RE.match(stmt)
+    repeated = bool(node and node[0] in known)
+    flowchart = kind in {'graph', 'flowchart'}
+    if stmt.startswith('[*]') and '-->' in stmt:
+        return True
+    if node:
+        operator = _RESUME_MESSAGE if kind == 'sequenceDiagram' else _RESUME_EDGE
+        if operator.search(stmt):
+            return True
+        rest = stmt[node.end():]
+        if flowchart and rest.startswith(('[', '{', '((', '([')):
+            return True
+        # Chỉ ID đứng riêng, hoặc ID mở đầu câu văn (`KH gửi…`, `KH (mới)`), không phải cú pháp.
+        if repeated and re.match(r'\s*[^\w\s(]|\(', rest):
+            return True
+    if stmt in {'end', '}'}:
+        return True
+    if flowchart:
+        return bool(re.match(r'(?:subgraph|classDef|linkStyle)\s', stmt))
+    if kind == 'sequenceDiagram':
+        return bool(re.match(r'(?:participant|actor)\s', stmt))
+    return bool(re.match(r'state\s+(?:["“]|[\w-]+\s*(?:\{|<<))', stmt))
+
+
 def _word_sources(paragraphs):
     diagrams, pending, fence = [], [], None
     active = None
     ended = None
+    known = set()
     in_quote = escaped = in_note = in_description = False
     kind = ''
 
@@ -535,12 +582,13 @@ def _word_sources(paragraphs):
             elif active is not None:
                 if not (in_quote or in_note or in_description) and stripped and not source_statement_hint(kind, stripped):
                     ended = active
+                    known = _known_ids(kind, active.lines)
                     flush()
                 else:
                     active.lines.append(line)
                     track(text)
-            elif ended is not None and stripped and source_statement_hint(kind, stripped):
-                if ended.error_line is None:
+            elif ended is not None and ended.error_line is None and stripped:
+                if _resumes_source(kind, stripped, known):
                     ended.error_line = number
                     ended.error_reason = (f'Đoạn {number}: còn dòng giống Mermaid sau chỗ kết thúc nguồn; '
                                           'ranh giới nguồn mơ hồ, cần dùng fence để tránh mất nội dung')
