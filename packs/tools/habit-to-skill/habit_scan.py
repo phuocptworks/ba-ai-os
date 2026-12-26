@@ -38,7 +38,7 @@ PROMPT_CLIP = 8000
 TURN_CLIP = 4000
 SCAN_PREFIX = 'ba-habit-scan-'
 SCAN_TTL = 24 * 60 * 60
-RUNTIMES = ('claude-code',)
+RUNTIMES = ('claude-code', 'codex', 'antigravity')
 NOTICE = ('Khi bạn đồng ý, các câu bạn gõ (đã che bí mật, cắt ngắn) và sau đó vài đoạn hội thoại mẫu '
           'sẽ được gửi tới nhà cung cấp mô hình của agent đang chạy.')
 
@@ -927,44 +927,106 @@ def replace_directory(files, target, stage_parent):
         shutil.rmtree(stage, ignore_errors=True)
 
 
+def skill_roots(context):
+    """Mỗi agent: (thư mục cài, thư mục agent cũng đọc nên phải tránh trùng tên, dấu hiệu agent có trên máy)."""
+    home = context.home
+    return {'claude-code': (context.claude / 'skills', (), (context.claude,)),
+            # Codex đọc skill người dùng ở ~/.agents/skills, giống core/engine.py.
+            'codex': (home / '.agents' / 'skills', (home / '.codex' / 'skills',), (home / '.codex',)),
+            'antigravity': (home / '.gemini' / 'config' / 'skills', (), (home / '.gemini',))}
+
+
+def same_name(directory, name):
+    if not directory.is_dir():
+        return []
+    return [e for e in directory.iterdir() if e.name.casefold() == name.casefold()]
+
+
+def load_manifest(path):
+    if not path.is_file():
+        return None
+    manifest = json.loads(path.read_text(encoding='utf-8'))
+    # Bản đầu chỉ ghi một agent ở trường "runtime".
+    manifest.setdefault('runtimes', [manifest.get('runtime', 'claude-code')])
+    return manifest
+
+
+def swap_all(files, directories, commit):
+    """Thay mọi thư mục rồi gọi commit; hỏng giữa chừng thì trả tất cả về như trước."""
+    before = [(d, tree(d) if d.exists() else None) for d in directories]
+    done = []
+    try:
+        for directory, old in before:
+            if old != files:
+                # Thư mục tạm nằm ngoài thư mục skills để agent không đọc nhầm bản dở dang.
+                replace_directory(files, directory, directory.parent.parent)
+                done.append((directory, old))
+        commit()
+    except OSError:
+        for directory, old in reversed(done):
+            if old is None:
+                shutil.rmtree(directory, ignore_errors=True)
+            else:
+                replace_directory(old, directory, directory.parent.parent)
+        raise
+
+
 def command_install(context, args):
     name = args.name
     if len(name) > 64 or not SKILL_NAME.fullmatch(name):
         raise HabitError('Tên skill chỉ gồm chữ thường a-z, số và dấu gạch ngang (tối đa 64 ký tự).')
     if name.startswith('ba-'):
         raise HabitError('Tiền tố "ba-" dành cho skill của bộ kit; chọn tên khác.')
-    skills = context.claude / 'skills'
-    target, master = skills / name, context.user_skills / name
+    if args.replace and args.draft is None:
+        raise HabitError('--replace cần --draft với nội dung mới đã được duyệt.')
+    roots = skill_roots(context)
+    master = context.user_skills / name
     manifest_file = context.user_skills / '.installed' / (name + '.json')
     versions = context.user_skills / '.versions' / name
-    for path in (target, skills):
-        refuse_links(context.claude.parent, path)
     for path in (master, manifest_file, versions):
         refuse_links(context.home, path)
-    draft = Path(args.draft)
-    files = tree(draft)
-    resolved = draft.resolve()
-    if any(resolved.is_relative_to(p.resolve()) for p in (skills, context.user_skills)):
-        raise HabitError('Thư mục nháp phải nằm ngoài thư mục skills và user-skills.')
-    if 'SKILL.md' not in files or frontmatter_name(files['SKILL.md']) != name:
-        raise HabitError(f'Bản nháp cần SKILL.md có frontmatter "name: {name}".')
-    manifest = None
-    if manifest_file.is_file():
-        manifest = json.loads(manifest_file.read_text(encoding='utf-8'))
-    existing = [e for e in skills.iterdir() if e.name.casefold() == name.casefold()] if skills.is_dir() else []
-    if existing and (manifest is None or existing[0].name != name):
-        raise HabitError('Thư mục skills đã có skill cùng tên không do công cụ này ghi: ' + existing[0].name)
-    if not args.replace:
-        if manifest is not None:
-            raise HabitError('Skill này đã được công cụ cài; dùng --replace để cập nhật.')
+    manifest = load_manifest(manifest_file)
+    known = manifest['runtimes'] if manifest else []
+    if args.runtime == 'all':
+        wanted = [r for r in RUNTIMES if r == 'claude-code' or any(p.is_dir() for p in roots[r][2])]
+    else:
+        wanted = [args.runtime]
+    # Agent đã cài luôn được cập nhật cùng, để các bản không lệch nhau.
+    chosen = [r for r in RUNTIMES if r in wanted or r in known]
+    targets = {r: roots[r][0] / name for r in chosen}
+    for runtime, target in targets.items():
+        refuse_links(context.claude.parent if runtime == 'claude-code' else context.home, target)
+    if args.draft is not None:
+        draft = Path(args.draft)
+        files = tree(draft)
+        resolved = draft.resolve()
+        if any(resolved.is_relative_to(p.resolve())
+               for p in (context.user_skills, *(root for root, _, _ in roots.values()))):
+            raise HabitError('Thư mục nháp phải nằm ngoài thư mục skills và user-skills.')
+        if 'SKILL.md' not in files or frontmatter_name(files['SKILL.md']) != name:
+            raise HabitError(f'Bản nháp cần SKILL.md có frontmatter "name: {name}".')
+    elif manifest is None:
+        raise HabitError('Skill này chưa được công cụ cài; cần --draft.')
+    for runtime in chosen:
+        root, also_read, _ = roots[runtime]
+        clash = [e for e in same_name(root, name) if runtime not in known or e.name != name]
+        clash += [e for directory in also_read for e in same_name(directory, name)]
+        if clash:
+            raise HabitError(f'Thư mục skills đã có skill cùng tên không do công cụ này ghi: {clash[0]}')
+    if manifest is None:
+        if args.replace:
+            raise HabitError('--replace chỉ dùng cho skill do công cụ này đã cài.')
         if master.exists():
             raise HabitError(f'user-skills đã có "{name}" không do công cụ này ghi.')
     else:
-        if manifest is None:
-            raise HabitError('--replace chỉ dùng cho skill do công cụ này đã cài.')
-        if not master.is_dir() or digests(tree(master)) != manifest['files'] \
-                or existing and digests(tree(target)) != manifest['files']:
+        if args.draft is not None and not args.replace:
+            raise HabitError('Skill này đã được công cụ cài; dùng --replace để cập nhật, '
+                             'hoặc bỏ --draft để cài thêm cho agent khác.')
+        installed = [targets[r] for r in known if targets[r].exists()]
+        if not master.is_dir() or any(digests(tree(d)) != manifest['files'] for d in (master, *installed)):
             raise HabitError('Skill đã được bạn chỉnh sửa sau khi cài; không ghi đè.')
+    if args.draft is None:
+        files = tree(master)
     previous = None
     if args.replace:
         stamp = datetime.now().strftime('%Y%m%d-%H%M%S')
@@ -973,18 +1035,10 @@ def command_install(context, args):
             number += 1
             previous = versions / f'{stamp}-{number}'
         write_tree(tree(master), previous)
-    replace_directory(files, master, context.user_skills)
-    try:
-        replace_directory(files, target, context.claude)
-    except OSError:
-        if not args.replace:
-            shutil.rmtree(master, ignore_errors=True)
-        else:
-            replace_directory(tree(previous), master, context.user_skills)
-        raise
-    write_private(manifest_file, dump({'name': name, 'runtime': args.runtime, 'date': today().isoformat(),
-                                        'files': digests(files)}))
-    return {'name': name, 'runtime': args.runtime, 'master': str(master), 'installed': str(target),
+    record = {'name': name, 'runtimes': chosen, 'date': today().isoformat(), 'files': digests(files)}
+    swap_all(files, [master, *targets.values()], lambda: write_private(manifest_file, dump(record)))
+    return {'name': name, 'runtimes': chosen, 'not_installed': [r for r in RUNTIMES if r not in chosen],
+            'master': str(master), 'installed': {r: str(t) for r, t in targets.items()},
             'previous_version': str(previous) if previous else None, 'files': sorted(files)}
 
 
@@ -1035,9 +1089,10 @@ def build_parser():
     sub.add_argument('--name', required=True)
     sub.add_argument('--answer', required=True, choices=['build', 'later', 'never'])
     sub = add('install')
-    sub.add_argument('--draft', required=True)
+    sub.add_argument('--draft', help='Bỏ trống để cài bản đã duyệt trong user-skills cho agent còn thiếu')
     sub.add_argument('--name', required=True)
-    sub.add_argument('--runtime', choices=RUNTIMES, default=RUNTIMES[0])
+    sub.add_argument('--runtime', choices=('all', *RUNTIMES), default='all',
+                     help='all: mọi agent có trên máy')
     sub.add_argument('--replace', action='store_true')
     add('cleanup').add_argument('--scan', required=True)
     return parser

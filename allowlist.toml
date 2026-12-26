@@ -35,7 +35,7 @@ sha256 = "8ae0ef482478d9585e131ed728ea6f1c714b0a4969d89a6f3c3c2cc30b4dce38"
 [files."allowlist.toml"]
 provenance = "original"
 license = "MIT"
-sha256 = "a5c526e11e393869be2ffe9af9a5f1115f15401931b060cc19eb1f429e3da44e"
+sha256 = "ebc9608beb38321fb3c0d0aa71cef187082de8567f5247dfbc575fd2adfbd07f"
 
 [files."check_env.py"]
 provenance = "original"
@@ -215,12 +215,12 @@ sha256 = "bb2b6f539312db2817028430daac1fb401044876335ecb6b8690283d0fb6a328"
 [files."packs/tools/habit-to-skill/README.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "17ffdb58ab5ef9ae5e46564daf7f50dd9848f7f1f093f7971363c64b6c33a58f"
+sha256 = "eaad6610e6e804288f901a77d392f9892fdc984a01e7747416350bd6dcca694b"
 
 [files."packs/tools/habit-to-skill/SKILL.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "66aa6db9f3cf90a022809b74c3b7eaaf4a7d221b4366f605faa376b386024544"
+sha256 = "5d81a7c153899e92e69f0ff59d45c4ed47e8c9b70363795e7e29998411c94032"
 
 [files."packs/tools/habit-to-skill/adapters/antigravity.json"]
 provenance = "original"
@@ -240,7 +240,7 @@ sha256 = "823255dc720ef2c5db201da7da5153b4d5b40e682c2852803a5e90c9491a1e4d"
 [files."packs/tools/habit-to-skill/habit_scan.py"]
 provenance = "original"
 license = "MIT"
-sha256 = "c58f0e3e6af274f413565aaeed964175ca6ae7ed73c6090818865d059561679e"
+sha256 = "bb44304dc836f5e37d3f96c33558d93b186742b13b818e0412d9c64e26d2dcc1"
 
 [files."packs/tools/habit-to-skill/pack.json"]
 provenance = "original"
@@ -595,7 +595,7 @@ sha256 = "5136e8daf5dea7f3b4f7c68c834b1080b887fb0173539991002078e41040350a"
 [files."tests/test_habit_to_skill.py"]
 provenance = "original"
 license = "MIT"
-sha256 = "15ad75f2524d3fa2441258f7400197a1cfc2bfb3b227cf0f7aaa8ce30478ac5f"
+sha256 = "d63f11f414a5bfc17bfa163f61a7556c36cfb1d8a629d96b0392aff52b379e7b"
 
 [files."tests/test_licenses.py"]
 provenance = "original"

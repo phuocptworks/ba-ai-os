@@ -621,7 +621,7 @@ class InstallTests(Base):
         (self.master / 'viet-tin-nhan').mkdir(parents=True)
         self.assertIn('user-skills', self.refused(draft))
         self.assertFalse(self.skills.exists())
-        self.fail('install', '--draft', draft, '--name', 'viet-tin-nhan', '--runtime', 'codex')
+        self.refused(draft, 'viet-tin-nhan', '--runtime', 'khac')
 
     def test_refuses_missing_skill_file_and_self_draft(self):
         empty = self.root / 'empty'
@@ -645,6 +645,97 @@ class InstallTests(Base):
         self.link(self.skills, outside)
         self.assertIn('symlink', self.refused(draft))
         self.assertEqual(list(outside.iterdir()), [])
+
+    def agents(self, *folders):
+        for folder in folders or ('.codex', '.gemini'):
+            (self.home / folder).mkdir(parents=True, exist_ok=True)
+        return {'claude-code': self.skills, 'codex': self.home / '.agents/skills',
+                'antigravity': self.home / '.gemini/config/skills'}
+
+    def body(self, root):
+        return (root / 'viet-tin-nhan/SKILL.md').read_text(encoding='utf-8')
+
+    def record(self):
+        return json.loads((self.master / '.installed/viet-tin-nhan.json').read_text(encoding='utf-8'))
+
+    def test_installs_for_agents_on_this_machine(self):
+        result = self.install(self.draft())
+        self.assertEqual((result['runtimes'], result['not_installed']), (['claude-code'], ['codex', 'antigravity']))
+        self.assertFalse((self.home / '.agents').exists() or (self.home / '.gemini').exists())
+        roots = self.agents()
+        result = self.install(self.draft(name='viet-email'), 'viet-email')
+        self.assertEqual(result['runtimes'], list(roots))
+        for root in roots.values():
+            self.assertTrue((root / 'viet-email/SKILL.md').is_file())
+            self.assertEqual([p for p in root.parent.iterdir() if p.name.startswith('.ba-habit')], [])
+
+    def test_adds_agents_to_an_old_single_agent_install(self):
+        self.install(self.draft(), 'viet-tin-nhan', '--runtime', 'claude-code')
+        record = self.record()
+        record['runtime'] = record.pop('runtimes')[0]
+        (self.master / '.installed/viet-tin-nhan.json').write_text(json.dumps(record), encoding='utf-8')
+        roots = self.agents()
+        for _ in range(2):
+            result = self.ok('install', '--name', 'viet-tin-nhan')
+            self.assertEqual((result['runtimes'], result['previous_version']), (list(roots), None))
+            self.assertEqual({self.body(root) for root in roots.values()}, {self.body(self.master)})
+        self.assertEqual(self.record()['runtimes'], list(roots))
+        self.assertFalse((self.master / '.versions').exists())
+
+    def test_replace_updates_every_installed_agent(self):
+        roots = self.agents()
+        self.install(self.draft())
+        self.install(self.draft(body='bước 2'), 'viet-tin-nhan', '--replace', '--runtime', 'codex')
+        for root in roots.values():
+            self.assertIn('bước 2', self.body(root))
+        edited = roots['antigravity'] / 'viet-tin-nhan/SKILL.md'
+        edited.write_text('sửa tay', encoding='utf-8')
+        self.assertIn('chỉnh sửa', self.refused(self.draft(body='bước 3'), 'viet-tin-nhan', '--replace'))
+        self.assertIn('chỉnh sửa', self.fail('install', '--name', 'viet-tin-nhan'))
+        self.assertEqual(edited.read_text(encoding='utf-8'), 'sửa tay')
+        self.assertIn('bước 2', self.body(roots['codex']))
+
+    def test_install_without_draft_needs_an_installed_skill(self):
+        self.assertIn('--draft', self.fail('install', '--name', 'viet-tin-nhan'))
+        self.install(self.draft())
+        self.assertIn('--draft', self.fail('install', '--name', 'viet-tin-nhan', '--replace'))
+
+    def test_foreign_skill_in_one_agent_blocks_all(self):
+        roots = self.agents()
+        for folder in (roots['codex'], self.home / '.codex/skills', roots['antigravity']):
+            foreign = folder / 'Viet-Tin-Nhan'
+            foreign.mkdir(parents=True)
+            self.assertIn('không do công cụ này', self.refused(self.draft()))
+            self.assertFalse((self.skills / 'viet-tin-nhan').exists() or (self.master / 'viet-tin-nhan').exists())
+            foreign.rmdir()
+        self.install(self.draft())
+
+    def test_refuses_linked_agent_folder(self):
+        roots = self.agents()
+        outside = self.root / 'outside'
+        outside.mkdir()
+        roots['antigravity'].parent.mkdir(parents=True)
+        self.link(roots['antigravity'], outside)
+        self.assertIn('symlink', self.refused(self.draft()))
+        self.assertEqual(list(outside.iterdir()), [])
+        self.assertFalse((self.skills / 'viet-tin-nhan').exists())
+
+    @unittest.skipIf(os.name == 'nt' or not hasattr(os, 'geteuid') or os.geteuid() == 0, 'Cần quyền thư mục POSIX')
+    def test_write_failure_rolls_every_agent_back(self):
+        roots = self.agents()
+        blocked = roots['antigravity'].parent
+        blocked.mkdir(parents=True)
+        blocked.chmod(0o500)
+        self.addCleanup(blocked.chmod, 0o700)
+        self.refused(self.draft())
+        for root in (self.master, *list(roots.values())[:2]):
+            self.assertFalse((root / 'viet-tin-nhan').exists())
+        blocked.chmod(0o700)
+        self.install(self.draft())
+        blocked.chmod(0o500)
+        self.refused(self.draft(body='bước 2'), 'viet-tin-nhan', '--replace')
+        for root in (self.master, *roots.values()):
+            self.assertIn('bước 1', self.body(root))
 
 
 class PackTests(unittest.TestCase):

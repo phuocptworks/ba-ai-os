@@ -33,12 +33,24 @@ Claude.
 | `count --scan ID --groups FILE` | Đếm ngày theo giờ địa phương cho từng nhóm ID |
 | `samples --scan ID --ids … [--to-file]` | Hội thoại quanh từng ID, tối đa 30 KB mỗi mẫu |
 | `decide --name TÊN --answer build\|later\|never` | Nhớ câu trả lời; `later` ẩn 30 ngày |
-| `install --draft THƯ_MỤC --name TÊN [--replace]` | Cài skill đã được duyệt |
+| `install --draft THƯ_MỤC --name TÊN [--runtime all] [--replace]` | Cài skill đã được duyệt cho các agent |
+| `install --name TÊN [--runtime all]` | Chép bản đã duyệt sang agent còn thiếu |
 | `cleanup --scan ID` | Xóa thư mục tạm của lần quét |
 
 Cách đếm: `repeat_days` = số ngày (giờ địa phương) khác nhau có yêu cầu mới, trừ 1. Đề xuất khi
 `repeat_days >= 3`, tức từ ngày thứ tư. Câu nối tiếp (`continues`) không tính. Cửa sổ 30 ngày lịch,
 tính cả hôm nay.
+
+### Cài cho nhiều agent
+
+`--runtime` nhận `all` (mặc định), `claude-code`, `codex` hoặc `antigravity`. `all` gồm Claude Code và
+các agent có thư mục cấu hình trên máy (`~/.codex`, `~/.gemini`); agent vắng mặt nằm ở `not_installed`.
+Cài agent mới sau này thì chạy lại `install --name TÊN`.
+
+- Agent đã cài luôn được cập nhật cùng lúc, kể cả khi `--runtime` chỉ nêu một agent, nên các bản không lệch nhau.
+- Lệnh từ chối và không ghi gì khi một agent đã có skill trùng tên, hoặc bản gốc hay một bản cài đã bị sửa.
+  Với Codex, lệnh xét cả `~/.codex/skills`.
+- Lỗi ghi giữa chừng thì mọi nơi được trả về như trước.
 
 ### Danh sách câu của `extract`
 
@@ -71,9 +83,11 @@ wildcard. Mẫu không được lưu lại cho lần quét sau.
 |---|---|
 | `~/.ai-os/habit-to-skill/state.json` | Đồng ý và câu trả lời (tên đã chuẩn hóa, ngày); quyền 0600 |
 | `~/.ai-os/user-skills/<tên>/` | Bản gốc skill của bạn; bộ kit và `setup.py sync` không quản lý |
-| `~/.ai-os/user-skills/.installed/<tên>.json` | Hash các file đã cài, để biết bạn có sửa sau đó không |
+| `~/.ai-os/user-skills/.installed/<tên>.json` | Agent đã cài và hash các file, để biết bạn có sửa sau đó không |
 | `~/.ai-os/user-skills/.versions/<tên>/` | Bản cũ giữ lại khi `--replace` |
 | `~/.claude/skills/<tên>/` | Bản Claude Code đang dùng |
+| `~/.agents/skills/<tên>/` | Bản Codex đang dùng |
+| `~/.gemini/config/skills/<tên>/` | Bản Antigravity đang dùng |
 | `<thư mục tạm>/ba-habit-scan-<id>/` | Bảng ID tới vị trí, file nhóm, nháp; quyền 0700 |
 
 ## Riêng tư
@@ -99,7 +113,8 @@ Test dùng lịch sử giả lập trong thư mục tạm, không đọc lịch 
 
 ## Giới hạn
 
-- Chỉ đọc Claude Code. Adapter Codex và Antigravity không khai công cụ nào.
+- Chỉ đọc lịch sử Claude Code và chỉ chạy trong Claude Code; skill tạo ra thì dùng được ở cả ba agent.
+  Adapter Codex và Antigravity không khai công cụ nào.
 - Định dạng lịch sử của Claude Code không có cam kết ổn định. Xem `health`: `readable`, `empty`,
   `unrecognised` theo từng dự án.
 - Câu có chữ `task packet`, `AG_ROLE` hoặc `──── From` bị coi là câu do agent gửi, kể cả khi bạn tự gõ.
@@ -110,4 +125,4 @@ Test dùng lịch sử giả lập trong thư mục tạm, không đọc lịch 
 - Ở `text_limit` thấp, việc gom nhóm dựa trên ít chữ hơn nên kém chắc hơn.
 - Gom nhóm do mô hình làm nên hai lần quét có thể đặt tên khác nhau cho cùng một việc; `never` và
   `later` khớp theo tên.
-- `install` chỉ hỗ trợ `claude-code` và từ chối tên bắt đầu bằng `ba-`.
+- `install` từ chối tên bắt đầu bằng `ba-`.

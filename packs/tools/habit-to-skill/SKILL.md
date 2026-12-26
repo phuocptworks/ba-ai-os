@@ -58,8 +58,10 @@ Every command prints JSON; on a non-zero exit, show the error and go to step 9.
      C's `earlier` turns and `prompt`, never its `later` turns or files, and told to return drafts only.
      Then show that result beside the real one and list the differences.
    - Fix and repeat until the user approves. Without approval, install nothing.
-8. **Install.** `H install --draft work_dir/draft --name NAME`. Add `--replace` only to update a skill this
-   tool installed, after approval; if it refuses, report why and do not copy files by hand.
+8. **Install.** `H install --draft work_dir/draft --name NAME` installs for Claude Code and for Codex and
+   Antigravity when they are on this machine; report `runtimes`. Add `--replace` only to update a skill this
+   tool installed, after approval. Without `--draft`, it copies the approved skill to agents that lack it.
+   If it refuses, report why and do not copy files by hand.
    Tell the user a new session may be needed, and ask them to give a verdict after the first real use.
 9. **Cleanup, always**, including after a refusal, error or stop: `H cleanup --scan ID`.
 
