@@ -83,18 +83,59 @@ class HistoryTests(unittest.TestCase):
             with contextlib.redirect_stderr(io.StringIO()):
                 self.assertEqual(h.main(['--home', str(self.home), *cmd]), 1)
 
-    def test_environment_any_matching_signal_is_enough(self):
+    def test_environment_direct_nested_and_permanent_gemini_home(self):
+        for agent in h.RUNTIMES:
+            self.assertEqual(h.choose_agent(agent), agent)
+            for own in h.AGENT_ENV[agent]:
+                with patch.dict(os.environ, {own: 'synthetic'}):
+                    self.assertEqual(h.choose_agent(agent), agent)
+                    for other in h.RUNTIMES:
+                        if other == agent:
+                            continue
+                        for foreign in h.AGENT_ENV[other]:
+                            with self.subTest(agent=agent, own=own, foreign=foreign), patch.dict(
+                                    os.environ, {foreign: 'synthetic'}):
+                                if foreign == 'GEMINI_HOME':
+                                    self.assertEqual(h.choose_agent(agent), agent)
+                                else:
+                                    with self.assertRaisesRegex(h.HabitError, 'phiên trực tiếp'):
+                                        h.choose_agent(agent)
+            for other in h.RUNTIMES:
+                if other != agent:
+                    for foreign in h.AGENT_ENV[other]:
+                        with patch.dict(os.environ, {foreign: 'synthetic'}):
+                            with self.assertRaises(h.HabitError):
+                                h.choose_agent(agent)
+            with patch.dict(os.environ, {'GEMINI_HOME': str(self.home / 'gemini')}):
+                if agent == 'antigravity':
+                    self.assertEqual(h.choose_agent(agent), agent)
+                else:
+                    with self.assertRaises(h.HabitError):
+                        h.choose_agent(agent)
+
+    def test_refusal_precedes_every_history_and_state_open(self):
+        commands = (['preview'], ['extract'], ['consent', 'status'], ['consent', 'on'],
+                    ['consent', 'off', '--purge'], ['decide', '--name', 'x', '--answer', 'never'],
+                    ['count', '--scan', '0' * 16, '--groups', str(self.home / 'groups.json')],
+                    ['samples', '--scan', '0' * 16, '--ids', 'p00001'],
+                    ['cleanup', '--scan', '0' * 16], ['install', '--name', 'example'])
         for agent in h.RUNTIMES:
             for other in h.RUNTIMES:
-                key = h.AGENT_ENV[other][0]
-                with patch.dict(os.environ, {key: 'synthetic'}):
-                    if other == agent:
-                        self.assertEqual(h.choose_agent(agent), agent)
-                    else:
-                        with self.assertRaises(h.HabitError):
-                            h.choose_agent(agent)
-                        with patch.dict(os.environ, {h.AGENT_ENV[agent][0]: 'synthetic'}):
-                            self.assertEqual(h.choose_agent(agent), agent)
+                if other == agent:
+                    continue
+                for own_present in (False, True):
+                    env = {h.AGENT_ENV[other][0]: 'synthetic'}
+                    if own_present:
+                        env[h.AGENT_ENV[agent][0]] = 'synthetic'
+                    for command in commands:
+                        with self.subTest(agent=agent, other=other, own=own_present, command=command), \
+                                patch.dict(os.environ, env), \
+                                patch.object(h, 'Context', side_effect=AssertionError('context opened')), \
+                                patch('builtins.open', side_effect=AssertionError('file opened')), \
+                                patch.object(Path, 'open', side_effect=AssertionError('path opened')), \
+                                patch.object(os, 'open', side_effect=AssertionError('descriptor opened')), \
+                                contextlib.redirect_stderr(io.StringIO()):
+                            self.assertEqual(h.main(['--home', str(self.home), '--agent', agent, *command]), 1)
 
     def test_one_home_only_chosen_history_is_opened(self):
         for agent in h.RUNTIMES:
@@ -381,6 +422,26 @@ class HistoryTests(unittest.TestCase):
         result = self.scan('codex')
         self.assertEqual(len(result['prompts']), 1)
         self.assertEqual(result['health']['excluded_records']['instructions'], 1)
+
+    def test_codex_known_metadata_and_relayed_text_are_not_prompts(self):
+        records = self.records('codex') + [
+            {'type': 'response_item', 'timestamp': self.when, 'payload': payload} for payload in (
+                {'type': 'additional_tools', 'role': 'developer', 'tools': []},
+                {'type': 'configuration_update', 'reasoning': {'effort': 'medium'}},
+                {'type': 'agent_message', 'author': 'example-agent', 'content': [
+                    {'type': 'input_text', 'text': 'lời người dùng được chuyển tiếp'}]},
+                {'type': 'compaction', 'encrypted_content': 'example-encrypted-summary'})]
+        self.write(self.paths('codex'), records)
+        found = self.scan('codex')
+        self.assertEqual(found['health']['unrecognised'], 0)
+        self.assertEqual(found['health']['readable'], 1)
+        self.assertEqual(len(found['prompts']), 1)
+        self.assertEqual(found['health']['excluded_records']['agent_message'], 1)
+        self.assertEqual(found['health']['excluded_records']['compaction'], 1)
+        scan = self.extract('codex')
+        sample = h.command_samples(self.context('codex'), Namespace(
+            scan=scan['scan_id'], ids=['p00001'], to_file=False))
+        self.assertNotIn('lời người dùng được chuyển tiếp', json.dumps(sample, ensure_ascii=False))
 
     def test_notice_and_adapters_cover_every_agent(self):
         base = Path(h.__file__).parent

@@ -194,6 +194,12 @@ def choose_agent(agent, script=None):
     detected = {r for r, keys in AGENT_ENV.items() if any(os.environ.get(k) for k in keys)}
     if detected and agent not in detected:
         raise HabitError('Biến môi trường của agent đang chạy không khớp ' + AGENT_NAMES[agent] + '.')
+    # GEMINI_HOME có thể là cấu hình thường trực, không chứng minh phiên lồng nhau.
+    foreign = {r for r, keys in AGENT_ENV.items() if r != agent
+               and any(os.environ.get(k) for k in keys if k != 'GEMINI_HOME')}
+    if foreign:
+        raise HabitError('Phát hiện một agent được khởi chạy bên trong agent khác. '
+                         'Hãy chạy yêu cầu trong phiên trực tiếp của ' + AGENT_NAMES[agent] + '.')
     return agent
 
 
@@ -584,7 +590,11 @@ def read_history(context, path):
                 item = normal_record(r, 'user', text, cwd=cwd)
                 if skip:
                     item['_skip'] = skip
-        elif kind == 'compacted' or kind == 'event_msg' and payload.get('type') in ('compaction', 'context_compacted'):
+        elif kind == 'response_item' and payload.get('type') == 'agent_message':
+            # Nội dung chuyển từ agent/tool có thể chép lời người dùng, không phải lượt gõ mới.
+            item = normal_record(r, 'user', '', _skip='agent_message', cwd=cwd)
+        elif kind == 'compacted' or kind == 'event_msg' and payload.get('type') in ('compaction', 'context_compacted') \
+                or kind == 'response_item' and payload.get('type') == 'compaction':
             item = normal_record(r, 'user', '', _skip='compaction', cwd=cwd)
         elif kind == 'response_item' and payload.get('type') in ('function_call', 'custom_tool_call'):
             name = payload.get('name', '')
@@ -604,7 +614,8 @@ def read_history(context, path):
             item = normal_record(r, 'assistant', '', blocks, cwd=cwd)
         elif kind == 'response_item' and payload.get('type') not in (
                 'reasoning', 'function_call_output', 'custom_tool_call_output', 'web_search_call',
-                'local_shell_call', 'image_generation_call', 'ghost_snapshot'):
+                'local_shell_call', 'image_generation_call', 'ghost_snapshot',
+                'additional_tools', 'configuration_update'):
             item = {'type': '__unknown__'}
         elif kind not in ('session_meta', 'turn_context', 'event_msg', 'response_item',
                            'token_usage_record', 'world_state', 'inter_agent_communication_metadata'):

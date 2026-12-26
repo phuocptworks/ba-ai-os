@@ -21,8 +21,8 @@ Gói có `default_enabled: false`. Cả ba agent cần bật gói và khai skill
 3. Đặt `runtime` trong profile thành `claude-code`, `codex` hoặc `antigravity`, rồi chạy
    `python3 -B setup.py sync`. Với profile nhiều agent, làm cùng các bước cho từng agent.
 4. Bản overlay skill giữ đường dẫn nguồn: khi chạy, chọn đường dẫn `H` của agent hiện tại
-   theo bảng trên và hướng dẫn trong SKILL.md. Engine tự viết lại tiền tố `~/.claude/ba-ai-os/`
-   cho các skill do engine quản lý trực tiếp.
+   theo bảng trên và danh sách đường dẫn riêng từng agent trong SKILL.md. Chỉ dùng đường dẫn
+   của agent hiện tại; overlay được chép nguyên trạng, không tự viết lại đường dẫn.
 
 Khi cập nhật bộ kit, chép lại `SKILL.md` rồi sync. Lúc sync, engine in cảnh báo hạ gói xuống chỉ đọc
 vì gói khai `requires_write_guard` mà không có hook. CLI vẫn chỉ ghi khi bạn đồng ý trong phiên chat.
@@ -52,8 +52,12 @@ Nếu bản dự phòng báo `truncated_fields`, prompt và mẫu được đán
 Kiểm tra chéo môi trường dùng `CLAUDECODE`, `CLAUDE_CODE_ENTRYPOINT` (Claude Code),
 `CODEX_THREAD_ID`, `CODEX_INTERNAL_ORIGINATOR_OVERRIDE` (Codex),
 `ANTIGRAVITY_CONVERSATION_ID`, `GEMINI_HOME` (Antigravity, theo T-000/ctx_check.py).
-Nếu có dấu hiệu agent mà không dấu hiệu nào khớp agent đã chọn, lệnh từ chối. Nhiều dấu hiệu
-cùng tồn tại được chấp nhận khi có ít nhất một dấu hiệu khớp.
+Nếu có dấu hiệu agent mà thiếu dấu hiệu của agent đã chọn, lệnh từ chối. Khi có dấu hiệu của
+agent khác, kể cả khi agent đã chọn cũng có dấu hiệu, lệnh từ chối vì có thể là phiên lồng nhau
+và yêu cầu chạy trong phiên trực tiếp của agent. `GEMINI_HOME` có thể là cấu hình thường trực:
+biến này hỗ trợ nhận diện Antigravity nhưng không tính là dấu hiệu agent khác để chặn phiên lồng nhau.
+Không có dấu hiệu nào thì vị trí cài hoặc `--agent` quyết định như trên. Kiểm tra này chạy trước
+khi mở lịch sử hay trạng thái cho mọi lệnh, gồm đồng ý và quyết định.
 
 Trên Codex, sandbox cần cho phép đọc lịch sử Codex và ghi `~/.ai-os/` cùng thư mục tạm.
 Lệnh `install` còn cần quyền ghi các thư mục skill đích được chọn; script không tự vượt sandbox.
@@ -154,6 +158,10 @@ Test dùng lịch sử giả lập trong thư mục tạm, không đọc lịch 
 
 - Codex ghép bản `response_item` với `event_msg.user_message` để không đếm hai lần; bỏ injected context,
   instructions, phiên `codex exec`, subagent và compaction, có đếm lý do loại.
+  `response_item.additional_tools` và `configuration_update` là metadata đã biết, không phải prompt.
+  `response_item.agent_message` có thể chép lời người dùng qua agent/tool: bỏ và đếm dưới
+  `agent_message` vì không phải lượt gõ trực tiếp. `response_item.compaction` cũng bị bỏ và đếm
+  dưới `compaction`; phần mã hóa không được giải mã hay khôi phục thành prompt.
 - Antigravity lấy riêng nội dung `USER_REQUEST`, bỏ các khối bọc khác; câu không có wrapper vẫn qua
   bộ lọc chung. Transcript không có thư mục dự án, nên nhãn luôn là `unknown`.
 - Antigravity không có trường phân biệt dispatcher với người gõ. Chỉ lọc văn bản theo dấu hiệu hiện có;
