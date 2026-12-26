@@ -35,7 +35,7 @@ sha256 = "8ae0ef482478d9585e131ed728ea6f1c714b0a4969d89a6f3c3c2cc30b4dce38"
 [files."allowlist.toml"]
 provenance = "original"
 license = "MIT"
-sha256 = "f1408cb60de9a3f75973990c1242c559a0ab2a0cc47479162d0ad0dd42d6489f"
+sha256 = "0380757602aaa42e4405126cbe2115a70674c79e621fa26b5f975622ff163b15"
 
 [files."check_env.py"]
 provenance = "original"
@@ -70,7 +70,7 @@ sha256 = "173103374f0a6425986031053804d1f8b7e58256956d8cca474c3a35b03817f9"
 [files."core/skills/ba-api-ui-blueprint/SKILL.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "e8575cddc71f6dd59dfc32b762a2b9abe6fa6f491db242a297f56ee60f8ca5d6"
+sha256 = "42e3f4a5ca8cb78c1c80f899c54eb1169190045ac57d44e6a129ac4560c9bbba"
 
 [files."core/skills/ba-backlog-audit/SKILL.md"]
 provenance = "original"
@@ -215,17 +215,17 @@ sha256 = "bb2b6f539312db2817028430daac1fb401044876335ecb6b8690283d0fb6a328"
 [files."packs/tools/habit-to-skill/README.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "eaad6610e6e804288f901a77d392f9892fdc984a01e7747416350bd6dcca694b"
+sha256 = "fe1bc809daeea7cfc04b57e3a4bf67527509f8dff10e3e285a0595282a7d7429"
 
 [files."packs/tools/habit-to-skill/SKILL.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "5d81a7c153899e92e69f0ff59d45c4ed47e8c9b70363795e7e29998411c94032"
+sha256 = "4dbefdfa1d10752c17c97fab4ff3f43f4eff4e7e5099b2fb147d81aa172df4fa"
 
 [files."packs/tools/habit-to-skill/adapters/antigravity.json"]
 provenance = "original"
 license = "MIT"
-sha256 = "64b46ab3979bdd450453125cf81a40c31011109cbb856adde1f9144f972fe137"
+sha256 = "3d9e79a70c665dae1871dfaf3a55f0514f193b630b25e7efb734e560c5f041da"
 
 [files."packs/tools/habit-to-skill/adapters/claude-code.json"]
 provenance = "original"
@@ -235,12 +235,12 @@ sha256 = "e20f236d5db325c545cfe1b38ac169339623472704cd4dcd8ae04b603b71c02e"
 [files."packs/tools/habit-to-skill/adapters/codex.json"]
 provenance = "original"
 license = "MIT"
-sha256 = "823255dc720ef2c5db201da7da5153b4d5b40e682c2852803a5e90c9491a1e4d"
+sha256 = "649b12d8f91f2314a06ddcaf1ee1ace5c773ee86d18c111146ffdc30d08288a8"
 
 [files."packs/tools/habit-to-skill/habit_scan.py"]
 provenance = "original"
 license = "MIT"
-sha256 = "bb44304dc836f5e37d3f96c33558d93b186742b13b818e0412d9c64e26d2dcc1"
+sha256 = "a2c810865e084b0c62cf2865c921a01851ace90bf1e0e410a19fe9deaf963735"
 
 [files."packs/tools/habit-to-skill/pack.json"]
 provenance = "original"
@@ -355,7 +355,7 @@ sha256 = "0f2fe4c9cec48ef6ac233206ae79a4923a1ed0154b09e662ecf6a43ce2f64409"
 [files."packs/tools/spec-validators/README.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "c17e83343a2200548772f555c3aa17e6005235f8d090f753533ff3033acbb536"
+sha256 = "4a5facbb0c6351fc79763377e1a0d446d973f08234bb39288dca618335275404"
 
 [files."packs/tools/spec-validators/adapters/antigravity.json"]
 provenance = "original"
@@ -375,12 +375,17 @@ sha256 = "a291c68ef8010d97f263a6baf4ae464d1c33e3ce88be97d29d6ebc9c5e8980af"
 [files."packs/tools/spec-validators/diagram_checker.py"]
 provenance = "original"
 license = "MIT"
-sha256 = "b0c5ed921bdf32ff16756655b3cde4181e295308154d6194a980a83f36204d34"
+sha256 = "9438bec174ddba061a5025e139635fd9a2efa1d174d86547d4b9ab6561b99e8b"
 
 [files."packs/tools/spec-validators/mermaid_parser.py"]
 provenance = "original"
 license = "MIT"
-sha256 = "8b210fc1f5df0bd47c0cea67a28bbf595cae5adb453550e8ea225729fc99a220"
+sha256 = "55285545b56a1435253a48c45872cec77e01793087152b26076248fa924a07aa"
+
+[files."packs/tools/spec-validators/mermaid_sources.py"]
+provenance = "original"
+license = "MIT"
+sha256 = "ec91d28cb0b0fb596f91ec09abd9e0bd9b1e218497d34af2969ce0a39cdc145b"
 
 [files."packs/tools/spec-validators/mermaid_tools.py"]
 provenance = "original"
@@ -592,10 +597,20 @@ provenance = "original"
 license = "MIT"
 sha256 = "5136e8daf5dea7f3b4f7c68c834b1080b887fb0173539991002078e41040350a"
 
+[files."tests/test_diagram_sources.py"]
+provenance = "original"
+license = "MIT"
+sha256 = "a59f0ff657a28fa763fcdeed1e54054ddbdec45d3411abed65b3632b2a19b086"
+
+[files."tests/test_habit_history.py"]
+provenance = "original"
+license = "MIT"
+sha256 = "db186e35d33c5b1f0f881d2c27578ecd30427739fd1afbe87c77f6ab8f16937f"
+
 [files."tests/test_habit_to_skill.py"]
 provenance = "original"
 license = "MIT"
-sha256 = "d63f11f414a5bfc17bfa163f61a7556c36cfb1d8a629d96b0392aff52b379e7b"
+sha256 = "e76aa4c440137e047d2e4f6345d45f3faac3f68e598ef7ca5202cddda3c72027"
 
 [files."tests/test_licenses.py"]
 provenance = "original"

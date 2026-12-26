@@ -1,8 +1,18 @@
 {
   "runtime": "codex",
   "supports_hooks": false,
-  "read_only_tools": [],
-  "write_tools": [],
+  "read_only_tools": [
+    "preview",
+    "extract",
+    "count",
+    "samples"
+  ],
+  "write_tools": [
+    "consent",
+    "decide",
+    "install",
+    "cleanup"
+  ],
   "mcp_servers": {},
   "hooks": {},
   "rule_snippets": []

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Đọc lịch sử Claude Code của chính người dùng để tìm việc lặp lại.
+"""Đọc lịch sử agent hiện tại của chính người dùng để tìm việc lặp lại.
 
 Script lọc câu người dùng gõ và đếm ngày theo giờ địa phương; mô hình chỉ gom ID.
 Không lưu nội dung chat ngoài thư mục tạm của từng lần quét.
@@ -39,6 +39,10 @@ TURN_CLIP = 4000
 SCAN_PREFIX = 'ba-habit-scan-'
 SCAN_TTL = 24 * 60 * 60
 RUNTIMES = ('claude-code', 'codex', 'antigravity')
+AGENT_NAMES = {'claude-code': 'Claude Code', 'codex': 'Codex', 'antigravity': 'Antigravity'}
+AGENT_ENV = {'claude-code': ('CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT'),
+             'codex': ('CODEX_THREAD_ID', 'CODEX_INTERNAL_ORIGINATOR_OVERRIDE'),
+             'antigravity': ('ANTIGRAVITY_CONVERSATION_ID', 'GEMINI_HOME')}
 NOTICE = ('Khi bạn đồng ý, các câu bạn gõ (đã che bí mật, cắt ngắn) và sau đó vài đoạn hội thoại mẫu '
           'sẽ được gửi tới nhà cung cấp mô hình của agent đang chạy.')
 
@@ -48,7 +52,10 @@ OTHER_TYPES = {'summary', 'system', 'file-history-snapshot', 'file-history-delta
                'mode', 'agent-name', 'agent-setting', 'agent-color', 'tag', 'pr-link', 'worktree-state'}
 NOT_TYPED_PREFIXES = ('<command-', '<local-command-', '<task-notification>', 'Caveat:',
                       '[Request interrupted', 'Stop hook', 'Base directory for this skill',
-                      'This session is being continued')
+                      'This session is being continued', '# AGENTS.md instructions', '<environment_context>',
+                      '<permissions instructions>', '<INSTRUCTIONS>', '<turn_aborted>', '<context_summary>', '<summary>',
+                      'The following is a summary', 'A different language model',
+                      'You are a coding agent', 'You are Codex')
 DISPATCH_MARKS = ('──── From', 'AG_ROLE')
 BASH_PREFIXES = ('<bash-input', '<bash-stdout', '<bash-stderr')
 RELAY_PREFIXES = ('You are working inside Orca', 'Background from the session', 'Task from the session',
@@ -172,13 +179,56 @@ def today():
     return datetime.now().astimezone().date()
 
 
+def choose_agent(agent, script=None):
+    """Vị trí cài là thẩm quyền; biến môi trường chỉ kiểm tra chéo."""
+    parts = Path(script or __file__).resolve().parts
+    installed = None
+    for folder, runtime in (('.claude', 'claude-code'), ('.codex', 'codex'), ('.gemini', 'antigravity')):
+        if any(parts[i:i + 3] == (folder, 'ba-ai-os', 'packs') for i in range(len(parts) - 2)):
+            installed = runtime
+    if installed and agent and agent != installed:
+        raise HabitError('--agent mâu thuẫn với vị trí cài ' + AGENT_NAMES[installed] + '.')
+    agent = installed or agent
+    if not agent:
+        raise HabitError('Chạy từ repository cần --agent claude-code|codex|antigravity.')
+    detected = {r for r, keys in AGENT_ENV.items() if any(os.environ.get(k) for k in keys)}
+    if detected and agent not in detected:
+        raise HabitError('Biến môi trường của agent đang chạy không khớp ' + AGENT_NAMES[agent] + '.')
+    return agent
+
+
 class Context:
-    def __init__(self, home):
-        override = os.environ.get('CLAUDE_CONFIG_DIR') if home is None else None
+    def __init__(self, home, agent='claude-code'):
+        self.agent = agent
+        self.name = AGENT_NAMES[agent]
         self.home = Path(home or Path.home()).resolve()
-        self.claude = Path(override).resolve() if override else self.home / '.claude'
+        def config(variable, fallback):
+            override = os.environ.get(variable) if home is None else None
+            return Path(override).resolve() if override else self.home / fallback
+        self.claude = config('CLAUDE_CONFIG_DIR', '.claude')
+        self.codex = config('CODEX_HOME', '.codex')
+        self.gemini = config('GEMINI_HOME', '.gemini')
         self.projects = self.claude / 'projects'
-        self.state_dir = self.home / '.ai-os' / 'habit-to-skill'
+        self.history_roots = [self.projects]
+        if agent == 'codex':
+            self.history_roots = [self.codex / 'sessions', self.codex / 'archived_sessions']
+        elif agent == 'antigravity':
+            self.history_roots = [self.home / '.gemini' / n / 'brain'
+                                  for n in ('antigravity', 'antigravity-cli', 'antigravity-ide')]
+            if home is None and os.environ.get('GEMINI_HOME'):
+                self.history_roots.insert(0, self.gemini / 'brain')
+            bases = [self.home / '.config/orca']
+            if home is None:
+                if os.environ.get('ORCA_USER_DATA_PATH'):
+                    bases.append(Path(os.environ['ORCA_USER_DATA_PATH']))
+                if os.environ.get('APPDATA'):
+                    bases.append(Path(os.environ['APPDATA']) / 'orca')
+            for base in bases:
+                sessions = base / 'agy-sessions'
+                if sessions.is_dir():
+                    self.history_roots.extend(p / 'brain' for p in sorted(sessions.iterdir()) if p.is_dir())
+        self.state_base = self.home / '.ai-os' / 'habit-to-skill'
+        self.state_dir = self.state_base / agent
         self.state_file = self.state_dir / 'state.json'
         self.user_skills = self.home / '.ai-os' / 'user-skills'
 
@@ -187,11 +237,23 @@ class Context:
 
 def load_state(context):
     refuse_links(context.home, context.state_file)
+    legacy = context.state_base / 'state.json'
+    if context.agent == 'claude-code' and not context.state_file.exists() and legacy.exists():
+        refuse_links(context.home, legacy)
+        try:
+            state = json.loads(legacy.read_text(encoding='utf-8'))
+            if state.get('schema') != 1 or not isinstance(state.get('decisions', {}), dict):
+                raise ValueError
+        except (ValueError, AttributeError):
+            raise HabitError('state.json hỏng; chạy "consent off --purge" rồi bật lại.') from None
+        save_state(context, state)
+        legacy.unlink()
     if not context.state_file.exists():
-        return {'schema': 1, 'consent': False, 'decisions': {}}
+        return {'schema': 2, 'agent': context.agent, 'consent': False, 'decisions': {}}
     try:
         state = json.loads(context.state_file.read_text(encoding='utf-8'))
-        if not isinstance(state, dict) or not isinstance(state.get('decisions', {}), dict):
+        if not isinstance(state, dict) or not isinstance(state.get('decisions', {}), dict) \
+                or state.get('agent') != context.agent:
             raise ValueError
     except ValueError:
         raise HabitError('state.json hỏng; chạy "consent off --purge" rồi bật lại.') from None
@@ -200,6 +262,7 @@ def load_state(context):
 
 
 def save_state(context, state):
+    state.update(schema=2, agent=context.agent)
     refuse_links(context.home, context.state_file)
     write_private(context.state_file, dump(state) + '\n')
     os.chmod(context.state_file, 0o600)
@@ -208,7 +271,7 @@ def save_state(context, state):
 def require_consent(context):
     state = load_state(context)
     if state.get('consent') is not True:
-        raise HabitError('Chưa có đồng ý đọc lịch sử. Chạy "preview", hỏi người dùng, rồi "consent on".')
+        raise HabitError(f'Chưa có đồng ý đọc lịch sử {context.name}. Chạy "preview", hỏi người dùng, rồi "consent on".')
     return state
 
 
@@ -296,6 +359,8 @@ def text_of(blocks):
 
 def typed_text(record):
     """Trả (câu người dùng gõ, None) hoặc (None, lý do loại)."""
+    if record.get('_skip'):
+        return None, record['_skip']
     for key in ('isMeta', 'isSidechain', 'isCompactSummary'):
         if record.get(key):
             return None, key
@@ -347,7 +412,7 @@ def excluded(patterns, cwd, slug):
     return False
 
 
-def history_files(context, since):
+def claude_history_files(context, since):
     """File JSONL cấp phiên còn có thể chứa nội dung trong cửa sổ, cũ trước."""
     cutoff = datetime.combine(since - timedelta(days=1), datetime.min.time()).timestamp()
     found, errors = [], []
@@ -367,6 +432,198 @@ def history_files(context, since):
     return [p for _, p in sorted(found, key=lambda item: (item[0], str(item[1])))], errors
 
 
+def history_files(context, since):
+    if context.agent == 'claude-code':
+        return claude_history_files(context, since)
+    cutoff = datetime.combine(since - timedelta(days=1), datetime.min.time()).timestamp()
+    found, errors, conversations = [], [], {}
+    for root in context.history_roots:
+        if not root.is_dir():
+            continue
+        try:
+            paths = root.rglob('*.jsonl') if context.agent == 'codex' else root.glob('*/.system_generated/logs/transcript*.jsonl')
+            for path in paths:
+                if not path.is_file() or not path.resolve().is_relative_to(root.resolve()):
+                    continue
+                if context.agent == 'antigravity':
+                    if path.name not in ('transcript.jsonl', 'transcript_full.jsonl'):
+                        continue
+                    full = path.with_name('transcript_full.jsonl')
+                    if path.name == 'transcript.jsonl' and full.is_file():
+                        continue
+                modified = path.stat().st_mtime
+                if modified < cutoff:
+                    continue
+                if context.agent == 'antigravity':
+                    key = path.parents[2].name
+                    rank = (path.name == 'transcript_full.jsonl', modified)
+                    if key not in conversations or rank > conversations[key][0]:
+                        conversations[key] = (rank, path)
+                else:
+                    found.append((modified, path))
+        except OSError:
+            errors.append(root)
+    found.extend((rank[1], path) for rank, path in conversations.values())
+    return [p for _, p in sorted(found, key=lambda item: (item[0], str(item[1])))], errors
+
+
+def path_arguments(value):
+    """Lấy đường dẫn từ mọi đối số tool, kể cả chuỗi lệnh và JSON lồng nhau."""
+    if isinstance(value, dict):
+        paths = []
+        for key, argument in value.items():
+            if isinstance(argument, str) and argument and any(
+                    word in key.casefold() for word in ('path', 'file', 'directory', 'folder', 'cwd')):
+                paths.append(argument)
+            paths.extend(path_arguments(argument))
+        return paths
+    if isinstance(value, list):
+        return [p for v in value for p in path_arguments(v)]
+    if not isinstance(value, str):
+        return []
+    # Giữ cả đường dẫn có dấu cách khi đối số là một đường dẫn hoàn chỉnh.
+    complete = [value] if re.match(r'^(?:[A-Za-z]:[\\/]|/|\.\.?[\\/]|~[\\/])', value) else []
+    # Gồm đường dẫn tuyệt đối, tương đối và tên file có phần mở rộng.
+    return complete + re.findall(r"(?:[A-Za-z]:[\\/]|/|\.\.?[\\/]|~[\\/])[^\s\"'<>|;]+|[\w.-]+(?:[\\/][\w. -]+)+|[\w.-]+\.[A-Za-z][\w.-]*", value)
+
+
+def normal_record(record, role, text, blocks=(), **extra):
+    if not isinstance(text, str):
+        return {'type': '__unknown__'}
+    return dict(type=role, timestamp=record.get('timestamp', record.get('created_at')),
+                message={'content': ([{'type': 'text', 'text': text}] if text else []) + list(blocks)}, **extra)
+
+
+def read_history(context, path):
+    """Đọc một lần rồi chuẩn hóa về bản ghi dùng chung với Claude Code."""
+    records, bad, total = read_records(path)
+    if context.agent == 'claude-code':
+        return records, bad, total
+    converted = []
+    if context.agent == 'antigravity':
+        for line, r in records:
+            kind = r.get('type')
+            text = r.get('content', '')
+            if kind == 'USER_INPUT':
+                match = re.search(r'<USER_REQUEST\b[^>]*>(.*?)</USER_REQUEST>', text, re.S) if isinstance(text, str) else None
+                if match:
+                    text = match[1].strip()
+                elif isinstance(text, str):
+                    text = re.sub(r'<([A-Z_]+)\b[^>]*>.*?</\1>', '', text, flags=re.S).strip()
+                item = normal_record(r, 'user', text)
+                item['_incomplete'] = bool(r.get('truncated_fields'))
+            elif kind == 'PLANNER_RESPONSE':
+                blocks = []
+                paths = []
+                tools = r.get('tool_calls', [])
+                if not isinstance(tools, list) or not all(isinstance(t, dict) for t in tools):
+                    converted.append((line, {'type': '__unknown__'}))
+                    continue
+                for tool in tools:
+                    args = tool.get('args', {})
+                    paths.extend(path_arguments(args))
+                    if tool.get('name') in ('write_file', 'edit_file') and isinstance(args, dict) and isinstance(args.get('Path'), str):
+                        blocks.append({'type': 'tool_use', 'name': 'Write', 'input': {'file_path': args['Path']}})
+                item = normal_record(r, 'assistant', text, blocks)
+                item['_paths'] = paths
+            elif kind in ('SYSTEM_MESSAGE', 'GENERIC', 'CHECKPOINT'):
+                item = {'type': 'system'}
+                if kind in ('SYSTEM_MESSAGE', 'CHECKPOINT'):
+                    item = normal_record(r, 'user', '', _skip='compaction' if kind == 'CHECKPOINT' else 'system')
+            else:
+                item = {'type': '__unknown__'}
+            converted.append((line, item))
+        return converted, bad, total
+    meta = next((r['payload'] for _, r in records if r.get('type') == 'session_meta'
+                 and isinstance(r.get('payload'), dict)), {})
+    source = meta.get('source')
+    skip = ('subagent' if (isinstance(source, dict) and 'subagent' in source) or source == 'subagent' or meta.get('parent_thread_id')
+            else 'codex_exec' if source in ('exec', 'codex_exec') or meta.get('originator') == 'codex_exec' else None)
+    cwd = meta.get('cwd')
+    # Một yêu cầu có thể được ghi ở response_item và event_msg. Ghép theo số lần xuất hiện,
+    # giữ nguyên hai câu giống nhau do người dùng thực sự gửi hai lần.
+    response_texts = Counter()
+    for _, r in records:
+        payload = r.get('payload', {})
+        if not isinstance(payload, dict):
+            continue
+        if r.get('type') == 'response_item' and payload.get('type') == 'message' and payload.get('role') == 'user':
+            content = payload.get('content')
+            if isinstance(content, list):
+                response_texts['\n'.join(b['text'] for b in content
+                                         if isinstance(b, dict) and isinstance(b.get('text'), str))] += 1
+    for line, r in records:
+        kind, payload = r.get('type'), r.get('payload', {})
+        if not isinstance(payload, dict):
+            converted.append((line, {'type': '__unknown__'}))
+            continue
+        if kind == 'turn_context':
+            cwd = payload.get('cwd', cwd)
+        item = {'type': 'system'}
+        if kind == 'response_item' and payload.get('type') == 'message':
+            role = payload.get('role')
+            content = payload.get('content')
+            if not isinstance(content, list) or not all(isinstance(b, dict) for b in content):
+                converted.append((line, {'type': '__unknown__'}))
+                continue
+            text = '\n'.join(b['text'] for b in content if isinstance(b.get('text'), str))
+            if role in ('user', 'assistant'):
+                item = normal_record(r, role, text, cwd=cwd)
+                if role == 'user' and skip:
+                    item['_skip'] = skip
+            elif role in ('developer', 'system'):
+                item = normal_record(r, 'user', '', _skip='instructions', cwd=cwd)
+            else:
+                item = {'type': '__unknown__'}
+        elif kind == 'event_msg' and payload.get('type') == 'user_message':
+            text = payload.get('message', '')
+            if isinstance(text, str) and response_texts[text]:
+                response_texts[text] -= 1
+                item = normal_record(r, 'user', '', _skip='duplicate_record', cwd=cwd)
+            else:
+                item = normal_record(r, 'user', text, cwd=cwd)
+                if skip:
+                    item['_skip'] = skip
+        elif kind == 'compacted' or kind == 'event_msg' and payload.get('type') in ('compaction', 'context_compacted'):
+            item = normal_record(r, 'user', '', _skip='compaction', cwd=cwd)
+        elif kind == 'response_item' and payload.get('type') in ('function_call', 'custom_tool_call'):
+            name = payload.get('name', '')
+            raw = payload.get('arguments', payload.get('input', ''))
+            try:
+                args = json.loads(raw) if isinstance(raw, str) else raw
+            except ValueError:
+                args = {}
+            paths = []
+            if isinstance(args, dict) and name in ('write_file', 'edit_file', 'Write', 'Edit'):
+                value = args.get('file_path', args.get('path', args.get('Path')))
+                if isinstance(value, str):
+                    paths.append(value)
+            if name == 'apply_patch' and isinstance(raw, str):
+                paths += re.findall(r'^\*\*\* (?:Add|Update|Delete) File: (.+)$', raw, re.M)
+            blocks = [{'type': 'tool_use', 'name': 'Write', 'input': {'file_path': p}} for p in paths]
+            item = normal_record(r, 'assistant', '', blocks, cwd=cwd)
+        elif kind == 'response_item' and payload.get('type') not in (
+                'reasoning', 'function_call_output', 'custom_tool_call_output', 'web_search_call',
+                'local_shell_call', 'image_generation_call', 'ghost_snapshot'):
+            item = {'type': '__unknown__'}
+        elif kind not in ('session_meta', 'turn_context', 'event_msg', 'response_item',
+                           'token_usage_record', 'world_state', 'inter_agent_communication_metadata'):
+            item = {'type': '__unknown__'}
+        if skip:
+            item['isSidechain'] = True if item.get('type') == 'assistant' else False
+        converted.append((line, item))
+    return converted, bad, total
+
+
+def excluded_conversation(context, records, patterns):
+    if context.agent != 'antigravity' or not patterns:
+        return None
+    paths = [p for _, r in records for p in r.get('_paths', [])]
+    if not paths:
+        return 'excluded_no_path'
+    return 'excluded_file' if any(excluded(patterns, p, '') for p in paths) else None
+
+
 def scan_history(context, days, patterns):
     if not 1 <= days <= 365:
         raise HabitError('--days phải từ 1 đến 365.')
@@ -378,17 +635,20 @@ def scan_history(context, days, patterns):
     unreadable, used = len(errors), 0
     for path in files:
         try:
-            records, bad, total = read_records(path)
+            records, bad, total = read_history(context, path)
         except OSError:
             unreadable += 1
             continue
-        slug = path.parent.name
+        slug = path.parent.name if context.agent == 'claude-code' else ''
         cwd = next((r['cwd'] for _, r in records if isinstance(r.get('cwd'), str)), None)
-        if excluded(patterns, cwd, slug):
-            reasons['excluded_file'] += 1
+        exclusion = excluded_conversation(context, records, patterns)
+        if exclusion or excluded(patterns, cwd, slug):
+            reasons[exclusion or 'excluded_file'] += 1
             continue
         used += 1
         status = classify(records, bad, total)
+        if context.agent != 'claude-code' and any(r.get('type') == '__unknown__' for _, r in records):
+            status = 'unrecognised'
         counts[status] += 1
         label = next((project_label(r) for _, r in records if isinstance(r.get('cwd'), str)), 'unknown')
         groups.setdefault(label, {'readable': 0, 'empty': 0, 'unrecognised': 0})[status] += 1
@@ -401,6 +661,8 @@ def scan_history(context, days, patterns):
             if excluded(patterns, record.get('cwd'), slug):
                 reasons['excluded_project'] += 1
                 continue
+            if record.get('_incomplete'):
+                reasons['possibly_incomplete'] += 1
             text, reason = typed_text(record)
             if text is not None:
                 text = unwrap(text, words_first=True)
@@ -419,7 +681,9 @@ def scan_history(context, days, patterns):
             digest = hashlib.sha256(normalise_text(text).encode('utf-8', 'replace')).digest()
             prompts.append({'moment': moment, 'file': str(path), 'line': line, 'uuid': uuid, 'digest': digest,
                             'date': moment.date().isoformat(), 'time': moment.strftime('%H:%M'),
-                            'session': path.stem[:8], 'project': ' '.join(project_label(record).split()),
+                            'session': (path.stem[:8] if context.agent == 'claude-code' else
+                                        hashlib.sha256(str(path).encode('utf-8', 'replace')).hexdigest()[:8]),
+                            'project': ' '.join(project_label(record).split()),
                             'text': clip(' '.join(redact(text).split()), TEXT_LIMIT)})
     prompts.sort(key=lambda p: (p['moment'], p['file'], p['line']))
     repeated, unique = set(), []
@@ -433,8 +697,13 @@ def scan_history(context, days, patterns):
     prompts = unique
     health = dict(counts, unreadable=unreadable, excluded_records=dict(sorted(reasons.items())),
                   groups=dict(sorted(groups.items())), warnings=[])
-    if not context.projects.is_dir():
-        health['warnings'].append('Không thấy thư mục lịch sử Claude Code.')
+    if not any(p.is_dir() for p in context.history_roots):
+        health['warnings'].append(f'Không thấy thư mục lịch sử {context.name}.')
+    if context.agent == 'antigravity':
+        health['warnings'].append('Antigravity không phân biệt được người gõ với dispatcher; chỉ lọc theo văn bản. '
+                                  'Dự án là unknown; --exclude xét đường dẫn trong đối số tool và bỏ hội thoại không có đường dẫn.')
+        if reasons['possibly_incomplete']:
+            health['warnings'].append('Bản transcript dự phòng có câu bị cắt, có thể không đầy đủ.')
     if counts['unrecognised'] or unreadable:
         health['warnings'].append('Có file không đọc được hoặc lạ định dạng; kết quả có thể thiếu, '
                                   'không kết luận là không có việc lặp lại.')
@@ -530,6 +799,8 @@ def load_scan(context, scan_id):
     if not owned_directory(directory) or is_link(directory / 'map.json') or not (directory / 'map.json').is_file():
         raise HabitError('Không tìm thấy lần quét này; chạy "extract" lại.')
     data = json.loads((directory / 'map.json').read_text(encoding='utf-8'))
+    if data.get('agent', 'claude-code') != context.agent:
+        raise HabitError(f'Lần quét này không thuộc {context.name}.')
     if data.get('home') != str(context.home):
         raise HabitError('Lần quét này thuộc home khác.')
     return directory, data
@@ -554,7 +825,8 @@ def stale(directory):
 def belongs_to(context):
     def match(directory):
         try:
-            return json.loads((directory / 'map.json').read_text(encoding='utf-8')).get('home') == str(context.home)
+            data = json.loads((directory / 'map.json').read_text(encoding='utf-8'))
+            return data.get('home') == str(context.home) and data.get('agent', 'claude-code') == context.agent
         except (OSError, ValueError, AttributeError):
             return False
     return match
@@ -567,24 +839,29 @@ def command_consent(context, args):
         raise HabitError('--purge chỉ đi cùng "consent off".')
     if args.action == 'status':
         state = load_state(context)
-        return {'consent': state.get('consent') is True, 'since': state.get('consent_date'),
+        return {'agent': context.agent, 'consent': state.get('consent') is True, 'since': state.get('consent_date'),
                 'state_file': str(context.state_file)}
     if args.action == 'on':
         state = load_state(context)
         state.update(consent=True, consent_date=today().isoformat())
         save_state(context, state)
-        return {'consent': True, 'since': state['consent_date'], 'state_file': str(context.state_file)}
+        return {'agent': context.agent, 'consent': True, 'since': state['consent_date'], 'state_file': str(context.state_file)}
     removed = remove_scans(belongs_to(context))
     if args.purge:
         refuse_links(context.home, context.state_dir)
         if context.state_dir.exists():
             shutil.rmtree(context.state_dir)
-        return {'consent': False, 'purged': True, 'removed_scans': removed}
+        if context.agent == 'claude-code':
+            legacy = context.state_base / 'state.json'
+            refuse_links(context.home, legacy)
+            if legacy.exists():
+                legacy.unlink()
+        return {'agent': context.agent, 'consent': False, 'purged': True, 'removed_scans': removed}
     state = load_state(context)
     state.update(consent=False)
     state.pop('consent_date', None)
     save_state(context, state)
-    return {'consent': False, 'purged': False, 'removed_scans': removed}
+    return {'agent': context.agent, 'consent': False, 'purged': False, 'removed_scans': removed}
 
 
 def command_preview(context, args):
@@ -606,12 +883,12 @@ def command_preview(context, args):
             'approx_chars_to_send': len(text), 'approx_bytes_to_send': len(text.encode('utf-8')),
             'text_limit': limit, 'prompts_over_cap': dropped,
             'sample_note': f'Mỗi mẫu hội thoại gửi thêm tối đa {SAMPLE_LIMIT // 1024} KB.',
-            'notice': NOTICE, 'health': health}
+            'agent': context.agent, 'notice': context.name + ': ' + NOTICE, 'health': health}
 
 
 def command_extract(context, args):
     state = require_consent(context)
-    remove_scans(stale)
+    remove_scans(lambda directory: stale(directory) and belongs_to(context)(directory))
     found = scan_history(context, args.days, args.exclude)
     scan_id = secrets.token_hex(8)
     directory = scan_directory(scan_id)
@@ -620,7 +897,7 @@ def command_extract(context, args):
     text, identified = compose(kept, limit)
     locations = {i: {k: p[k] for k in ('file', 'line', 'uuid', 'date')} for i, p in identified.items()}
     os.mkdir(directory, 0o700)
-    write_private(directory / 'map.json', dump({'home': str(context.home), 'exclude': args.exclude,
+    write_private(directory / 'map.json', dump({'home': str(context.home), 'agent': context.agent, 'exclude': args.exclude,
                                                  'ids': locations}))
     result = {'scan_id': scan_id, 'work_dir': str(directory)}
     if args.to_file:
@@ -689,15 +966,20 @@ def command_count(context, args):
 def session_turns(context, location, patterns):
     """Trả các lượt hội thoại của một phiên, theo thứ tự trong file."""
     path = Path(location['file'])
-    if not path.resolve().is_relative_to(context.projects.resolve()):
+    if not any(path.resolve().is_relative_to(root.resolve()) for root in context.history_roots):
         raise HabitError('File nguồn nằm ngoài thư mục lịch sử.')
-    records, _, _ = read_records(path)
+    cache = getattr(context, '_sample_cache', {})
+    if path not in cache:
+        cache[path] = read_history(context, path)
+    records, _, _ = cache[path]
+    if excluded_conversation(context, records, patterns):
+        return []
     turns = []
     for line, record in records:
         kind = record.get('type')
         moment = timestamp(record)
         if kind not in ('user', 'assistant') or moment is None or record.get('isSidechain') \
-                or excluded(patterns, record.get('cwd'), path.parent.name):
+                or excluded(patterns, record.get('cwd'), path.parent.name if context.agent == 'claude-code' else ''):
             continue
         if kind == 'user':
             text, _ = typed_text(record)
@@ -705,7 +987,8 @@ def session_turns(context, location, patterns):
             if not text:
                 continue
             turns.append({'role': 'user', 'text': text, 'files': [], 'line': line, 'ack': is_acknowledgement(text),
-                          'uuid': record.get('uuid'), 'moment': moment, 'project': project_label(record)})
+                          'uuid': record.get('uuid'), 'moment': moment, 'project': project_label(record),
+                          'incomplete': record.get('_incomplete', False)})
             continue
         blocks = content_of(record)
         if blocks is None or record.get('isMeta'):
@@ -809,6 +1092,8 @@ def build_sample(context, identifier, location, episodes, ids, patterns):
     earlier, earlier_omitted = fit(before[::-1], budget, flags)
     sample['earlier'] = earlier[::-1]
     incomplete = []
+    if prompt.get('incomplete'):
+        incomplete.append('possibly_incomplete')
     if any(not f['exists'] for f in files):
         incomplete.append('file_missing')
     if any(f['changed_since'] for f in files):
@@ -824,6 +1109,7 @@ def build_sample(context, identifier, location, episodes, ids, patterns):
 
 def command_samples(context, args):
     require_consent(context)
+    context._sample_cache = {}
     directory, data = load_scan(context, args.scan)
     identifiers = [i for value in args.ids for i in value.split(',') if i]
     unknown = [i for i in identifiers if i not in data['ids']]
@@ -1044,6 +1330,8 @@ def command_install(context, args):
 
 def command_cleanup(context, args):
     directory = scan_directory(args.scan)
+    if directory.exists():
+        load_scan(context, args.scan)
     if not directory.exists() and not is_link(directory):
         return {'scan_id': args.scan, 'removed': False}
     if not owned_directory(directory):
@@ -1061,12 +1349,13 @@ class Parser(argparse.ArgumentParser):
 
 def build_parser():
     shared = Parser(add_help=False)
+    shared.add_argument('--agent', choices=RUNTIMES, default=argparse.SUPPRESS, help='Agent hiện tại khi chạy từ repository')
     shared.add_argument('--home', default=argparse.SUPPRESS, help='Thư mục home thay thế (dùng khi kiểm thử)')
     window = Parser(add_help=False)
     window.add_argument('--days', type=int, default=DEFAULT_DAYS)
     window.add_argument('--exclude', nargs='+', action='extend', default=[], metavar='PATTERN',
                         help='Bỏ dự án có đường dẫn khớp mẫu')
-    parser = Parser(description='Tìm việc lặp lại trong lịch sử Claude Code.', parents=[shared])
+    parser = Parser(description='Tìm việc lặp lại trong lịch sử agent hiện tại.', parents=[shared])
     commands = parser.add_subparsers(dest='command', required=True, parser_class=Parser)
 
     def add(name, *parents):
@@ -1105,7 +1394,8 @@ def main(argv=None):
     args = build_parser().parse_args(argv)
     handler = globals()['command_' + args.command]
     try:
-        print(render(handler(Context(getattr(args, 'home', None)), args)))
+        chosen = choose_agent(getattr(args, 'agent', None))
+        print(render(handler(Context(getattr(args, 'home', None), chosen), args)))
         return 0
     except HabitError as exc:
         print(f'LỖI: {exc}', file=sys.stderr)

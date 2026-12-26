@@ -68,11 +68,13 @@ class Base(unittest.TestCase):
         self.home, self.temp = self.root / 'home', self.root / 'tmp'
         self.home.mkdir()
         self.temp.mkdir()
-        self.state_dir = self.home / '.ai-os/habit-to-skill'
+        self.state_dir = self.home / '.ai-os/habit-to-skill/claude-code'
         self.skills = self.home / '.claude/skills'
         self.master = self.home / '.ai-os/user-skills'
         self.env = isolated_env(self.home)
-        self.env.pop('CLAUDE_CONFIG_DIR', None)
+        for key in ('CLAUDE_CONFIG_DIR', 'CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT', 'CODEX_THREAD_ID',
+                    'CODEX_INTERNAL_ORIGINATOR_OVERRIDE', 'CODEX_HOME', 'GEMINI_HOME', 'ANTIGRAVITY_CONVERSATION_ID'):
+            self.env.pop(key, None)
         # Dạng POSIX "ICT-7" nghĩa là UTC+7, dùng được cả trên CRT của Windows.
         self.env.update(TZ='ICT-7', TMPDIR=str(self.temp), TEMP=str(self.temp), TMP=str(self.temp))
 
@@ -84,7 +86,7 @@ class Base(unittest.TestCase):
         return path
 
     def run_cli(self, *args):
-        return subprocess.run([sys.executable, '-B', str(SCRIPT), '--home', str(self.home), *map(str, args)],
+        return subprocess.run([sys.executable, '-B', str(SCRIPT), '--agent', 'claude-code', '--home', str(self.home), *map(str, args)],
                               capture_output=True, encoding='utf-8', env=self.env, timeout=60)
 
     def ok(self, *args):

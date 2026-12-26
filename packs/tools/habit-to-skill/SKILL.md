@@ -1,16 +1,19 @@
 ---
 name: ba-habit-to-skill
 license: MIT
-description: "Use when the user asks what work they keep repeating in Claude Code, or asks to turn a task found in their past sessions into a skill. Vietnamese cues: việc hay lặp lại, biến thành skill, tôi hay làm gì, tôi hay làm lặp lại việc gì. Not for writing one skill the user already described (use a skill-writing skill), and not for weekly or sprint reports (ba-weekly-status)."
+description: "Use when the user asks what work they keep repeating in Claude Code, Codex or Antigravity, or asks to turn a task found in their past sessions into a skill. Vietnamese cues: việc hay lặp lại, biến thành skill, tôi hay làm gì, tôi hay làm lặp lại việc gì. Not for writing one skill the user already described (use a skill-writing skill), and not for weekly or sprint reports (ba-weekly-status)."
 ---
 
 # Turn repeated work into a skill
 
-Answer the user in Vietnamese. Runs only when the user asks, in Claude Code only: the script reads
-Claude Code history, so on any other agent say this version does not support it and stop.
+Answer the user in Vietnamese. Run only when asked, reading only the current agent’s own history.
+Consent and decisions belong to that agent; never send another vendor’s history to this agent.
 
 `H` below means `python3 -B ~/.claude/ba-ai-os/packs/habit-to-skill/habit_scan.py`
-(Windows: `python`; repository checkout: `packs/tools/habit-to-skill/habit_scan.py`).
+(Windows: `python`). Use the current agent’s installed path: the engine rewrites the
+`~/.claude/ba-ai-os/` prefix for Codex and Antigravity. If a local skill overlay retains the source
+prefix, replace it with `~/.codex/ba-ai-os/` or `~/.gemini/ba-ai-os/` before running.
+In a repository checkout, append `--agent claude-code|codex|antigravity` for the current agent.
 Every command prints JSON; on a non-zero exit, show the error and go to step 9.
 
 ## Rules
@@ -31,7 +34,9 @@ Every command prints JSON; on a non-zero exit, show the error and go to step 9.
 1. **Preview and consent.** Run `H consent status` and `H preview`. Tell the user the window, the number
    of sessions, prompts and projects, the unreadable files, the approximate characters, and that the
    content goes to the model provider of this agent. Ask whether to exclude any project. If consent is
-   off, ask and wait; run `H consent on` only after a clear yes. A "no" ends the flow.
+   off, ask and wait; run `H consent on` only after a clear yes for this agent. A "no" ends the flow.
+   Antigravity labels projects `unknown`: exclusions inspect tool argument paths and also omit
+   conversations with no path. Explain this limit before extraction.
 2. **Extract.** `H extract --to-file [--exclude PATTERN…]`, then read `file` (`prompts.txt`) completely,
    in parts. Each `## date session project` header is followed by one prompt per line: `ID time text`.
    Text is cut at `text_limit` characters. Repeats within a day and bare acknowledgements are left out;
@@ -54,8 +59,8 @@ Every command prints JSON; on a non-zero exit, show the error and go to step 9.
    - Draft `work_dir/draft/SKILL.md` from A and B only: frontmatter `name` (lowercase, hyphens,
      no `ba-` prefix) and `description` with Vietnamese cues; then inputs to ask for, steps,
      output format, checks, and what needs approval.
-   - `H samples --scan ID --ids C --to-file`. Run the draft in a fresh subagent given only the draft and
-     C's `earlier` turns and `prompt`, never its `later` turns or files, and told to return drafts only.
+   - `H samples --scan ID --ids C --to-file`. Run the draft in a fresh subagent or, when unavailable,
+     a fresh session of the same agent and provider, given only the draft and C's `earlier` turns and `prompt`, never its `later` turns or files, and told to return drafts only.
      Then show that result beside the real one and list the differences.
    - Fix and repeat until the user approves. Without approval, install nothing.
 8. **Install.** `H install --draft work_dir/draft --name NAME` installs for Claude Code and for Codex and

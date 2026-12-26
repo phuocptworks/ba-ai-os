@@ -53,8 +53,8 @@ HTML prototypes do not implement production APIs, authentication or persistence.
 
 ## Process diagram against requirements
 1. In a temporary folder write `flow.json` with one entry per step, role and branch in the source, copying each `quote` exactly: `{"requirements": [{"id": "BR-01", "kind": "step", "name": "...", "quote": "..."}, {"id": "BR-02", "kind": "branch", "condition": "...", "from": "step name", "to": "step name", "quote": "..."}]}`. Optional: `aliases` (diagram wording), `"terminal": true` (end step), `"status": "open"` (undecided).
-2. Even for short files, because reading alone can skip a requirement, run `python3 -B ~/.claude/ba-ai-os/packs/spec-validators/spec_validators.py check-diagram --input design.md --requirements flow.json --source approved.md`. Exit 1 with `findings` is a result; for `quote_not_found`, correct the quote and rerun.
-3. Report findings with source quotes, then `questions` and `not_checked`; label points found only by reading. For an image or `unsupported` diagram, compare by reading and say the checker did not run. Edit the diagram only when asked.
+2. Pass Mermaid sources in `.md`, `.mmd`, `.docx`, `.html` or `.htm` directly to `check-diagram`; preserve the original DOCX/HTML so extraction retains diagram order and source positions. Even for short files, because reading alone can skip a requirement, run `python3 -B ~/.claude/ba-ai-os/packs/spec-validators/spec_validators.py check-diagram --input design.md --requirements flow.json --source approved.md`. Exit 1 with `findings` is a result; for `quote_not_found`, correct the quote and rerun.
+3. Report findings with source quotes, then `questions` and `not_checked`; label points found only by reading. For an image, a file with no Mermaid source, or an `unsupported` diagram, compare by reading and state which diagrams were not checked. DOCX positions use paragraph numbers; HTML positions use source lines. Edit the diagram only when asked.
 
 ## Handoff limits
 Cite requirement IDs, version and validator receipts. List open technical decisions.

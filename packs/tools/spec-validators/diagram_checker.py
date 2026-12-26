@@ -667,10 +667,13 @@ def _load_inputs(input_path, requirements_path, source_path):
     raw = extract_diagrams(input_path)
     req_text = read_text_checked(requirements_path, 'tệp yêu cầu')
     source = read_text_checked(source_path, 'tệp nguồn') if source_path is not None else None
-    if Path(input_path).suffix.lower() == '.md':
+    suffix = Path(input_path).suffix.lower()
+    if suffix in {'.docx', '.html', '.htm'} and not raw:
+        raise InvalidInputError('Không tìm thấy nguồn Mermaid trong tệp; ảnh sơ đồ phải được đối chiếu bằng cách đọc')
+    if suffix == '.md':
         if not raw:
             raise InvalidInputError('Tệp Markdown không có khối sơ đồ Mermaid nào')
-    else:
+    elif suffix == '.mmd':
         cleaned, error_line, _ = preprocess_lines(raw[0].lines)
         if error_line is None and not cleaned:
             raise InvalidInputError('Tệp đầu vào không có sơ đồ Mermaid nào')
@@ -679,7 +682,12 @@ def _load_inputs(input_path, requirements_path, source_path):
     except json.JSONDecodeError as exc:
         raise InvalidInputError(f'Tệp yêu cầu không phải JSON hợp lệ: {exc}') from exc
     scope, requirements = validate_requirements(data, len(raw))
-    return [parse_diagram(item) for item in raw], scope, requirements, source
+    diagrams = [parse_diagram(item) for item in raw]
+    if suffix == '.docx':
+        for diagram in diagrams:
+            if diagram.error_reason:
+                diagram.error_reason = re.sub(r'Dòng (\d+)', r'Đoạn \1', diagram.error_reason)
+    return diagrams, scope, requirements, source
 
 
 def check_diagram(input_path: Path, requirements_path: Path, source_path: Path | None = None) -> dict:
@@ -700,10 +708,20 @@ def check_diagram(input_path: Path, requirements_path: Path, source_path: Path |
     matched, extras = _compare_diagrams(diagrams, requirements, scope)
     questions, missing, unchecked = _unmatched_requirements(requirements, matched, unsupported)
     findings = quote_findings + missing + extras
-    return {
+    result = {
         'status': 'findings' if findings else 'unsupported' if unsupported else 'ok',
         'findings': findings,
         'questions': questions,
         'not_checked': not_checked + unchecked,
         'diagrams': [{'index': d.index, 'type': d.diagram_type, 'supported': d.supported} for d in diagrams],
     }
+
+    suffix = Path(input_path).suffix.lower()
+    restorations = [dict(item, diagram=d.index) for d in diagrams for item in d.restorations]
+    if restorations:
+        result['restorations'] = restorations
+    if suffix in {'.docx', '.html', '.htm'}:
+        result['position_unit'] = 'paragraph' if suffix == '.docx' else 'line'
+        result['position_note'] = ('Các vị trí line là số đoạn DOCX (kể cả trong bảng)'
+                                   if suffix == '.docx' else 'Các vị trí line là số dòng nguồn HTML')
+    return result

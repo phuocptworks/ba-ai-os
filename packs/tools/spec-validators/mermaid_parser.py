@@ -29,6 +29,8 @@ class RawDiagram:
     lines: list[tuple[int, str]]
     error_line: int | None = None
     error_reason: str | None = None
+    position_unit: str = 'line'
+    restorations: list[dict] = field(default_factory=list)
 
 
 @dataclass
@@ -73,6 +75,7 @@ class ParsedDiagram:
     subgraph_members: dict[str, list[str]] = field(default_factory=dict)
     error_line: int | None = None
     error_reason: str | None = None
+    restorations: list[dict] = field(default_factory=list)
 
 
 def _unsupported(index: int, diagram_type: str, line: int, reason: str) -> ParsedDiagram:
@@ -110,12 +113,20 @@ _FENCE_OPEN_RE = re.compile(r'^\s*(`{3,}|~{3,})(.*)$')
 
 def extract_diagrams(path: Path) -> list[RawDiagram]:
     path = Path(path)
+    if path.suffix.lower() in {'.docx', '.html', '.htm'}:
+        from mermaid_sources import extract_document
+        return extract_document(path)
+    if path.suffix.lower() not in {'.md', '.mmd'}:
+        raise ValueError('Định dạng không hỗ trợ; dùng .md, .mmd, .docx, .html hoặc .htm; .doc cũ/mã hóa không được hỗ trợ')
     text = read_text_checked(path)
     all_lines = list(enumerate(text.splitlines(), 1))
-
-    if path.suffix.lower() != '.md':
+    if path.suffix.lower() == '.mmd':
         return [RawDiagram(index=1, start_line=1, lines=all_lines)]
+    return extract_fenced_lines(all_lines)
 
+
+def extract_fenced_lines(all_lines: list[tuple[int, str]]) -> list[RawDiagram]:
+    """Dùng chung quy tắc fence và vị trí gốc cho các định dạng tài liệu."""
     diagrams: list[RawDiagram] = []
     in_fence = False
     fence_char = ''
@@ -1262,13 +1273,36 @@ def _parse_sequence(index: int, lines: list[tuple[int, str]]) -> ParsedDiagram:
 
 
 def parse_diagram(raw: RawDiagram) -> ParsedDiagram:
+    if raw.position_unit == 'paragraph' and raw.error_line is None:
+        # Parser tính offset theo dòng logic; đổi lại số đoạn sau khi phân tích.
+        positions = {index: number for index, (number, _) in enumerate(raw.lines, 1)}
+        logical = RawDiagram(raw.index, 1, [(index, text) for index, (_, text) in enumerate(raw.lines, 1)])
+        parsed = parse_diagram(logical)
+        parsed.restorations = raw.restorations
+        for node in parsed.nodes.values():
+            node.first_line = positions.get(node.first_line, raw.start_line)
+        for role in parsed.roles:
+            role.first_line = positions.get(role.first_line, raw.start_line)
+        for edge in parsed.edges:
+            edge.line = positions.get(edge.line, raw.start_line)
+        parsed.seq_steps = [(text, positions.get(line, raw.start_line), order)
+                            for text, line, order in parsed.seq_steps]
+        if parsed.error_line is not None:
+            parsed.error_line = positions.get(parsed.error_line, raw.start_line)
+        if parsed.error_reason:
+            parsed.error_reason = re.sub(r'Dòng (\d+)',
+                                         lambda m: f'Đoạn {positions.get(int(m[1]), raw.start_line)}',
+                                         parsed.error_reason)
+        return parsed
     if raw.error_line is not None:
-        return _unsupported(
+        parsed = _unsupported(
             raw.index,
             'unknown',
             raw.error_line,
             raw.error_reason or f'Dòng {raw.error_line}: lỗi khối Mermaid',
         )
+        parsed.restorations = raw.restorations
+        return parsed
 
     cleaned, err_line, err_reason = preprocess_lines(raw.lines)
     if err_line is not None:

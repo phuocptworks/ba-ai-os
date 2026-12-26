@@ -54,10 +54,59 @@ ngay trong trình duyệt. Không dùng thư viện Mermaid hoặc script ngoài
 
 ### Kiểm tra sơ đồ quy trình với yêu cầu (`check-diagram`)
 
-Lệnh chỉ đọc, không ghi file và từ chối mọi file đầu vào lớn hơn 1 MiB. Hỗ trợ
-`flowchart`/`graph`, `stateDiagram`/`stateDiagram-v2` và `sequenceDiagram` trong
-`.md` hoặc `.mmd`; sơ đồ có dòng không hiểu hoặc loại khác bị đánh dấu
-`unsupported` kèm số dòng gốc (không sinh findings).
+Lệnh chỉ đọc, không ghi file. Hỗ trợ `flowchart`/`graph`,
+`stateDiagram`/`stateDiagram-v2` và `sequenceDiagram` trong `.md`, `.mmd`,
+`.docx`, `.html` và `.htm`; sơ đồ có dòng không hiểu hoặc loại khác bị đánh dấu
+`unsupported` kèm vị trí gốc (không sinh findings cho sơ đồ đó).
+
+Đầu vào văn bản (kể cả HTML), `--requirements` và `--source` giữ giới hạn 1 MiB,
+mã hóa UTF-8 (chấp nhận BOM). DOCX có giới hạn riêng: tệp tối đa 50 MiB,
+2.000 ZIP entry, `word/document.xml` giải nén tối đa 8 MiB; số byte XML được
+kiểm tra từng khối 64 KiB trong khi đọc, độ sâu XML tối đa 64. Ảnh không được
+giải nén. Từ chối ZIP hỏng, mã hóa, đường dẫn/symlink không an toàn, tên entry
+trùng (kể cả NFC/khác hoa thường), DTD/ENTITY, XML sai mã hóa và `.doc` cũ.
+Không tải mạng, thực thi script, theo relationship hoặc giải nén ra đĩa.
+
+HTML lấy phần tử có token class `mermaid`, `language-mermaid`, `lang-mermaid`,
+fence `mermaid` trong `pre` thường, và `pre.source` do `diagram-html` xuất.
+`pre.source` ở trang khác chỉ được nhận trực tiếp khi dòng không trắng đầu tiên
+là header Mermaid mà pack nhận diện; fence bên trong vẫn được nhận như `pre` thường.
+Preview của pack được nhận diện bằng cả `title`, `h1` mang nội dung
+`Offline Diagram Preview` và CSP đặc trưng do `diagram-html` xuất, nên vẫn giữ
+nguồn sai header để báo `unsupported` và giữ số thứ tự.
+`pre` bọc `code` chỉ tính một lần. Entity HTML được giải mã; thẻ `<br>` giữ
+nguyên nghĩa ngắt nhãn Mermaid. Bỏ qua comment, `template`, script, style và
+vùng đã chứa SVG render. `<!doctype html>` thông thường được chấp nhận.
+
+DOCX đọc đoạn trong `word/document.xml` theo thứ tự tài liệu, kể cả trong bảng;
+ghép text qua các run, giữ ngắt dòng, tab và non-breaking hyphen. Bỏ tracked
+deletion/`moveFrom`, giữ insertion; `mc:AlternateContent` lấy nhánh đầu tiên
+(`Choice` hoặc `Fallback`) để tránh đếm lặp. Tìm fence `mermaid` và nguồn không
+fence có header Mermaid hoàn chỉnh ở đầu dòng; câu như “graph databases …”
+không phải header. Nguồn không fence kết thúc trước header mới, fence mới,
+hoặc dòng văn xuôi không có dấu cú pháp Mermaid, từ khóa lệnh
+hay ID đơn. Văn bản trong quote nhiều dòng, note nhiều dòng hoặc `accDescr`
+đang mở tiếp tục thuộc nguồn. Đoạn/dòng trắng không đóng nguồn. Nếu sau dòng
+văn xuôi còn dòng giống Mermaid trước header hoặc fence kế tiếp, sơ đồ trả
+`unsupported` kèm số đoạn và cảnh báo ranh giới mơ hồ; không sinh findings trên
+nguồn có khả năng bị cắt. Dùng fence để xác định chính xác phạm vi.
+
+Dấu en/em dash, curly quote và glyph mũi tên bên trong nhãn node/cạnh được giữ
+như văn bản. Cặp `“…”` bao trọn vị trí delimiter nhãn được phục hồi thành
+`"…"`; cặp ở khai báo `subgraph`/`state` rõ nghĩa cũng được phục hồi.
+`–>`/`—>` ở vị trí mũi tên flowchart/state được phục hồi thành `-->`;
+sequence không tự phục hồi vì `->` và `-->` có nghĩa khác nhau.
+Output `restorations` liệt kê từng lần sửa với `diagram`, `paragraph`,
+`original`, `replacement`. Trường hợp mơ hồ trả `unsupported` kèm ký tự, mã
+Unicode và số đoạn. Ký hiệu OOXML `w:sym` được giữ trong nguồn dưới dạng
+`⟦w:sym font=… char=…⟧` và trả `unsupported` nêu font/mã ký hiệu, kể cả trong
+nhãn; không suy đoán glyph từ font hoặc để ký hiệu biến mất.
+
+Sơ đồ giữ thứ tự và đánh số từ 1, dùng được với trường `diagram` của yêu cầu.
+HTML/DOCX thêm `position_unit` (`line`/`paragraph`) và `position_note`: các trường
+`line` là dòng nguồn HTML hoặc số đoạn DOCX nhìn thấy (kể cả trong bảng);
+thông báo DOCX dùng “Đoạn”. Không tìm thấy nguồn Mermaid trả `invalid`, exit 1,
+và nhắc ảnh sơ đồ phải được đối chiếu bằng cách đọc. Hành vi `.md` giữ nguyên.
 
 File `--requirements` (JSON) khai báo `scope` tùy chọn (`step`, `role`, `branch`)
 và danh sách `requirements` (`id` duy nhất, `kind`, `quote`, `name` hoặc `condition`,
@@ -145,12 +194,13 @@ default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline';
 | `spec_validators.py` | CLI, stream UTF-8, atomic write và overwrite guard. |
 | `openapi_tools.py` | JSON loading, reference graph, validation và Field Mapping. |
 | `mermaid_tools.py` | Fenced blocks, lint, DAG SVG renderer và preview HTML. |
+| `mermaid_sources.py` | Trích nguồn HTML/DOCX, vị trí gốc và biên bảo mật ZIP/XML. |
 | `mermaid_parser.py` | Tách và phân tích tuyến tính Mermaid (`flowchart`, `state`, `sequence`). |
 | `diagram_checker.py` | Kiểm tra lược đồ yêu cầu, đối chiếu, trích dẫn và phát hiện `dead_end`. |
 | `wireframe.py` | Schema/caps/XSS checks, stylesheet và DOM builder cố định. |
 
 ```sh
-python3 -B -m unittest tests.test_spec_validators tests.test_diagram_checker tests.test_pack_contract -v
+python3 -B -m unittest tests.test_diagram_sources tests.test_diagram_checker tests.test_spec_validators tests.test_pack_contract -v
 python3 packs/tools/spec-validators/spec_validators.py --help
 ```
 
