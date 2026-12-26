@@ -1,7 +1,7 @@
 ---
 name: ba-api-ui-blueprint
 license: MIT
-description: "Use when requirements need Dev/UI handoff: OpenAPI 3.0/3.1 JSON contract, UI ↔ API ↔ DB Field Mapping, interactive HTML wireframe, Mermaid validation or Offline Diagram Preview. Vietnamese cues: thiết kế API contract, viết OpenAPI, lập bảng mapping UI API DB, vẽ wireframe HTML bấm thử, kiểm tra sơ đồ Mermaid, tài liệu bàn giao Dev. Not for business SRS/User Stories/AC (ba-requirement-spec), QA Test Cases/RTM/seed data (ba-verify-and-demo), or solution discovery."
+description: "Use when requirements need Dev/UI handoff: OpenAPI 3.0/3.1 JSON contract, UI ↔ API ↔ DB Field Mapping, interactive HTML wireframe, Mermaid validation or Offline Diagram Preview; also when an existing process/flow diagram, even a short one, must be compared with its requirements for missing or wrong steps, roles or branches. Vietnamese cues: thiết kế API contract, viết OpenAPI, lập bảng mapping UI API DB, vẽ wireframe HTML bấm thử, kiểm tra sơ đồ Mermaid, sơ đồ quy trình có khớp yêu cầu không, sơ đồ thiếu bước nào, flow vẽ đúng chưa, tài liệu bàn giao Dev. Not for business SRS/User Stories/AC (ba-requirement-spec), QA Test Cases/RTM/seed data (ba-verify-and-demo), or solution discovery."
 ---
 
 # ba-api-ui-blueprint
@@ -47,13 +47,14 @@ sample data, then run
 `python3 -B ~/.claude/ba-ai-os/packs/spec-validators/spec_validators.py build-wireframe --input wireframe.json --output wireframe.html`.
 Run `spec_validators.py validate-mermaid design.md` before
 `spec_validators.py diagram-html --input design.md --output diagram.html`.
-When a process diagram must match approved requirements, run
-`spec_validators.py check-diagram --input design.md --requirements flow.json --source approved.md`.
-Give every requirement an exact `quote` from the source and mark undecided points `status: "open"`.
-Label **Offline Diagram Preview**; unsupported diagrams display escaped source.
-Inspect output and check interactions in the target browser when available; disclose
-unexecuted interaction checks. A static lint cannot prove complete Mermaid semantics.
+Label **Offline Diagram Preview**; unsupported diagrams display escaped source. Inspect output and check
+interactions in the target browser when available; disclose unexecuted interaction checks. A static lint cannot prove complete Mermaid semantics.
 HTML prototypes do not implement production APIs, authentication or persistence.
+
+## Process diagram against requirements
+1. In a temporary folder write `flow.json` with one entry per step, role and branch in the source, copying each `quote` exactly: `{"requirements": [{"id": "BR-01", "kind": "step", "name": "...", "quote": "..."}, {"id": "BR-02", "kind": "branch", "condition": "...", "from": "step name", "to": "step name", "quote": "..."}]}`. Optional: `aliases` (diagram wording), `"terminal": true` (end step), `"status": "open"` (undecided).
+2. Even for short files, because reading alone can skip a requirement, run `python3 -B ~/.claude/ba-ai-os/packs/spec-validators/spec_validators.py check-diagram --input design.md --requirements flow.json --source approved.md`. Exit 1 with `findings` is a result; for `quote_not_found`, correct the quote and rerun.
+3. Report findings with source quotes, then `questions` and `not_checked`; label points found only by reading. For an image or `unsupported` diagram, compare by reading and say the checker did not run. Edit the diagram only when asked.
 
 ## Handoff limits
 Cite requirement IDs, version and validator receipts. List open technical decisions.

@@ -324,11 +324,14 @@ class SkillTests(unittest.TestCase):
                 'payloads, or backlog hygiene (ba-backlog-audit).'
             ),
             'ba-api-ui-blueprint': (
-                'Use when requirements need Dev/UI handoff: OpenAPI 3.0/3.1 JSON contract, UI ↔ API ↔ DB '
-                'Field Mapping, interactive HTML wireframe, Mermaid validation or Offline Diagram Preview. '
-                'Vietnamese cues: thiết kế API contract, viết OpenAPI, lập bảng mapping UI API DB, vẽ '
-                'wireframe HTML bấm thử, kiểm tra sơ đồ Mermaid, tài liệu bàn giao Dev. Not for business '
-                'SRS/User Stories/AC (ba-requirement-spec), QA Test Cases/RTM/seed data '
+                'Use when requirements need Dev/UI handoff: OpenAPI 3.0/3.1 JSON contract, UI ↔ API ↔'
+                ' DB Field Mapping, interactive HTML wireframe, Mermaid validation or Offline Diagram'
+                ' Preview; also when an existing process/flow diagram, even a short one, must be '
+                'compared with its requirements for missing or wrong steps, roles or branches. '
+                'Vietnamese cues: thiết kế API contract, viết OpenAPI, lập bảng mapping UI API DB, vẽ'
+                ' wireframe HTML bấm thử, kiểm tra sơ đồ Mermaid, sơ đồ quy trình có khớp yêu cầu '
+                'không, sơ đồ thiếu bước nào, flow vẽ đúng chưa, tài liệu bàn giao Dev. Not for '
+                'business SRS/User Stories/AC (ba-requirement-spec), QA Test Cases/RTM/seed data '
                 '(ba-verify-and-demo), or solution discovery.'
             ),
             'ba-work-item-intake': (

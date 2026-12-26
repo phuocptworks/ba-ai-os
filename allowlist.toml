@@ -35,7 +35,7 @@ sha256 = "8ae0ef482478d9585e131ed728ea6f1c714b0a4969d89a6f3c3c2cc30b4dce38"
 [files."allowlist.toml"]
 provenance = "original"
 license = "MIT"
-sha256 = "babba23d2bd04c60a5a7f35554cc296105c440600ca24e87962888fc120b746d"
+sha256 = "f1408cb60de9a3f75973990c1242c559a0ab2a0cc47479162d0ad0dd42d6489f"
 
 [files."check_env.py"]
 provenance = "original"
@@ -70,7 +70,7 @@ sha256 = "173103374f0a6425986031053804d1f8b7e58256956d8cca474c3a35b03817f9"
 [files."core/skills/ba-api-ui-blueprint/SKILL.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "84e26cf8e09ce172ff9f5e824343add287846e79b4ff53acb50917935361f0b4"
+sha256 = "e8575cddc71f6dd59dfc32b762a2b9abe6fa6f491db242a297f56ee60f8ca5d6"
 
 [files."core/skills/ba-backlog-audit/SKILL.md"]
 provenance = "original"
@@ -620,7 +620,7 @@ sha256 = "26bbe53dff3872f60a447be4266647d5d45cab7210bc0741b89867db13c923e0"
 [files."tests/test_p2_skills.py"]
 provenance = "original"
 license = "MIT"
-sha256 = "637e89b0f91fd8f2d8d56d0aeb0c59ca4b67877e3b8bb71ef79311099afe473b"
+sha256 = "8537d250e7d5f18f7a7a49e7292f4f570f27cfbee6e15dd0200a8fb483a8c20e"
 
 [files."tests/test_pack_contract.py"]
 provenance = "original"
