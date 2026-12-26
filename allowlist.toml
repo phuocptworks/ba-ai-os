@@ -5,7 +5,7 @@ schema_version = 1
 [files.".githooks/pre-push"]
 provenance = "original"
 license = "MIT"
-sha256 = "0b756ed32ec2b7e57b5200754411db2ebbc2e4b463e25cc35aec7606a54a02ac"
+sha256 = "48b31109b6f0f614e95fc94198c65a17f022da1217890f3e9f3a3c24271ab45f"
 
 [files.".gitignore"]
 provenance = "original"
@@ -35,7 +35,7 @@ sha256 = "8ae0ef482478d9585e131ed728ea6f1c714b0a4969d89a6f3c3c2cc30b4dce38"
 [files."allowlist.toml"]
 provenance = "original"
 license = "MIT"
-sha256 = "ebc9608beb38321fb3c0d0aa71cef187082de8567f5247dfbc575fd2adfbd07f"
+sha256 = "babba23d2bd04c60a5a7f35554cc296105c440600ca24e87962888fc120b746d"
 
 [files."check_env.py"]
 provenance = "original"
@@ -540,7 +540,7 @@ sha256 = "a9e375b13e7cb55aebce008962c9b39430ae586bcb8535a7035d09d409655afc"
 [files."scripts/README.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "3e70ee335ad642e547a3860504f9c046274929bff79012b1bd20a49c0961d7fb"
+sha256 = "f90775e7c0b9ec862914cd79614771e46c33b32bb16cc9cac72467fe5a72fd53"
 
 [files."scripts/__init__.py"]
 provenance = "original"
@@ -580,7 +580,7 @@ sha256 = "62392eb67cdcc19366d8d32d6868cbc98c224e58b2cd200020a4e0940c893d9f"
 [files."tests/test_clean_room.py"]
 provenance = "original"
 license = "MIT"
-sha256 = "93ce2c68e73b2f3d16575a58f7f60250f610ce11036d4236c13906d3309a3a2b"
+sha256 = "7c2cb3c04faca434ff38d20a6e08965bf40df01127558d2ba3c7b000f0a753a8"
 
 [files."tests/test_data_factory.py"]
 provenance = "original"

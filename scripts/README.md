@@ -18,7 +18,8 @@ fail-closed; không extract hoặc thực thi nội dung, không đọc XML bằ
 có khả năng tải entity. XML được chặn DTD/entity/depth rồi quét cả text/attribute
 đã decode entity, nhờ đó phát hiện nội dung bị chia giữa các XML text node. Các archive lồng nhau không được giải nén đệ quy.
  `install_git_hooks.py` cài gate pre-push khi được phép thay đổi
-Git. Các script chỉ dùng Python stdlib; denylist ngoài repo được hỗ trợ bằng flag.
+Git. Hook gỡ các biến `GIT_*` do git đặt nên push được từ cả clone chính và worktree phụ.
+Các script chỉ dùng Python stdlib; denylist ngoài repo được hỗ trợ bằng flag.
 
 ```sh
 python3 scripts/allowlist_tool.py --generate

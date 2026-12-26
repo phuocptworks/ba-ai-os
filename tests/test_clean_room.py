@@ -139,6 +139,22 @@ class CleanRoomTests(unittest.TestCase):
             hook = subprocess.run([shell, '.githooks/pre-push'], cwd=self.root, env=self.env,
                                   capture_output=True, text=True)
             self.assertNotEqual(hook.returncode, 0)
+            (self.root / 'leak.txt').unlink()
+            self.check_push_from_linked_worktree()
+
+    def check_push_from_linked_worktree(self):
+        # Từ worktree phụ, git đặt GIT_DIR cho hook; kiểm tra không được đọc nhầm kho vì biến đó.
+        with tempfile.TemporaryDirectory() as tmp:
+            remote, linked = Path(tmp) / 'remote.git', Path(tmp) / 'linked'
+            self.git('init', '--bare', str(remote))
+            self.git('worktree', 'add', '-b', 'feature', str(linked))
+            def push():
+                return subprocess.run(['git', '-C', str(linked), 'push', str(remote), 'HEAD:main'],
+                                      env=self.env, capture_output=True, text=True)
+            result = push()
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            (linked / 'leak.txt').write_text('gh' + 'p_' + 'a' * 24)
+            self.assertNotEqual(push().returncode, 0)
 
     def test_w1_scan_compressed_office_and_zip_text_members_utf8_utf16_utf32(self):
         deny = {'literals': ['synthetic-archive-deny']}
