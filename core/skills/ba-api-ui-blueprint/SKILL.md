@@ -47,6 +47,9 @@ sample data, then run
 `python3 -B ~/.claude/ba-ai-os/packs/spec-validators/spec_validators.py build-wireframe --input wireframe.json --output wireframe.html`.
 Run `spec_validators.py validate-mermaid design.md` before
 `spec_validators.py diagram-html --input design.md --output diagram.html`.
+When a process diagram must match approved requirements, run
+`spec_validators.py check-diagram --input design.md --requirements flow.json --source approved.md`.
+Give every requirement an exact `quote` from the source and mark undecided points `status: "open"`.
 Label **Offline Diagram Preview**; unsupported diagrams display escaped source.
 Inspect output and check interactions in the target browser when available; disclose
 unexecuted interaction checks. A static lint cannot prove complete Mermaid semantics.

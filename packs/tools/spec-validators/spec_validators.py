@@ -14,6 +14,7 @@ from pathlib import Path
 
 from openapi_tools import load_openapi, validate_openapi, extract_field_map
 from mermaid_tools import validate_mermaid, diagram_html
+from diagram_checker import check_diagram
 from wireframe import build_wireframe
 
 
@@ -49,6 +50,10 @@ def main(argv=None):
         cmd.add_argument('--input', type=Path, required=True)
         cmd.add_argument('--output', type=Path, required=True)
         cmd.add_argument('--force', action='store_true')
+    check_cmd = commands.add_parser('check-diagram')
+    check_cmd.add_argument('--input', type=Path, required=True)
+    check_cmd.add_argument('--requirements', type=Path, required=True)
+    check_cmd.add_argument('--source', type=Path)
     args = parser.parse_args(argv)
     try:
         if args.command in {'validate-openapi', 'extract-field-map'}:
@@ -63,12 +68,14 @@ def main(argv=None):
             content, validation = diagram_html(args.input)
             atomic_output(args.output, content, args.force)
             result = {'status': 'ok', 'output': str(args.output), 'lint_status': validation['status'], 'bytes': len(content.encode('utf-8'))}
+        elif args.command == 'check-diagram':
+            result = check_diagram(args.input, args.requirements, args.source)
         else:
             content = build_wireframe(json.loads(args.input.read_text(encoding='utf-8')))
             atomic_output(args.output, content, args.force)
             result = {'status': 'ok', 'output': str(args.output), 'bytes': len(content.encode('utf-8'))}
         print(json.dumps(result, ensure_ascii=False, indent=2))
-        return int(result['status'] in {'invalid', 'error'})
+        return int(result['status'] in {'findings', 'invalid', 'error'})
     except Exception as exc:
         print(json.dumps({'status': 'error', 'message': str(exc)}, ensure_ascii=False))
         return 1

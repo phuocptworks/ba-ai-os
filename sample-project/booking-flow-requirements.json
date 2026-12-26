@@ -1,0 +1,68 @@
+{
+  "scope": [
+    "step",
+    "role",
+    "branch"
+  ],
+  "requirements": [
+    {
+      "id": "BR-01",
+      "kind": "step",
+      "name": "Tạo yêu cầu đặt lịch",
+      "quote": "Khách hàng chọn thiết bị và khung giờ còn chỗ theo ADR-001, sau đó gửi yêu cầu đặt lịch."
+    },
+    {
+      "id": "BR-02",
+      "kind": "step",
+      "name": "Phân công kỹ thuật viên",
+      "quote": "Điều phối viên tiếp nhận yêu cầu và phân công kỹ thuật viên phù hợp."
+    },
+    {
+      "id": "BR-03",
+      "kind": "step",
+      "name": "Đã hủy lịch",
+      "quote": "Với yêu cầu đã tạo, nếu khách hủy trước giờ hẹn, hệ thống cập nhật trạng thái đã hủy."
+    },
+    {
+      "id": "BR-04",
+      "kind": "step",
+      "name": "Gửi xác nhận lịch hẹn",
+      "quote": "Nếu có kỹ thuật viên nhận lịch, hệ thống gửi xác nhận lịch hẹn cho khách hàng."
+    },
+    {
+      "id": "BR-05",
+      "kind": "role",
+      "name": "Khách hàng",
+      "quote": "Khách hàng chọn thiết bị và khung giờ còn chỗ theo ADR-001, sau đó gửi yêu cầu đặt lịch."
+    },
+    {
+      "id": "BR-06",
+      "kind": "role",
+      "name": "Điều phối viên",
+      "quote": "Điều phối viên tiếp nhận yêu cầu và phân công kỹ thuật viên phù hợp."
+    },
+    {
+      "id": "BR-07",
+      "kind": "branch",
+      "from": "Tạo yêu cầu đặt lịch",
+      "condition": "Còn kỹ thuật viên",
+      "to": "Phân công kỹ thuật viên",
+      "quote": "Với yêu cầu đã tạo, nếu còn kỹ thuật viên, điều phối viên phân công kỹ thuật viên."
+    },
+    {
+      "id": "BR-08",
+      "kind": "branch",
+      "from": "Tạo yêu cầu đặt lịch",
+      "condition": "Khách hủy trước giờ hẹn",
+      "to": "Đã hủy lịch",
+      "quote": "Với yêu cầu đã tạo, nếu khách hủy trước giờ hẹn, hệ thống cập nhật trạng thái đã hủy."
+    },
+    {
+      "id": "BR-09",
+      "kind": "branch",
+      "condition": "Thu phí hủy muộn",
+      "quote": "Chính sách thu phí hủy muộn chưa được chốt trong cuộc họp gần nhất.",
+      "status": "open"
+    }
+  ]
+}

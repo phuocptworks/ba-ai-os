@@ -79,10 +79,12 @@ python3 -B packs/tools/spec-validators/spec_validators.py validate-openapi sampl
 python3 -B packs/tools/spec-validators/spec_validators.py extract-field-map sample-project/api-booking.openapi.json --output local/field-map.json
 python3 -B packs/tools/office-docs/office_docs.py write-xlsx --input local/field-map.json --output local/field-map.xlsx
 python3 -B packs/tools/spec-validators/spec_validators.py build-wireframe --input sample-project/wireframe-booking.json --output local/booking.html
-python3 -B packs/tools/spec-validators/spec_validators.py validate-mermaid local/design.md
-python3 -B packs/tools/spec-validators/spec_validators.py diagram-html --input local/design.md --output local/diagram.html
+python3 -B packs/tools/spec-validators/spec_validators.py validate-mermaid sample-project/booking-flow.md
+python3 -B packs/tools/spec-validators/spec_validators.py check-diagram --input sample-project/booking-flow.md --requirements sample-project/booking-flow-requirements.json --source sample-project/booking-flow-source.md
+python3 -B packs/tools/spec-validators/spec_validators.py diagram-html --input sample-project/booking-flow.md --output local/diagram.html
 ```
 
-Hai lệnh sơ đồ cần design.md do bài tập đặc tả tạo ra. YAML phải chuyển sang JSON
+Ví dụ `booking-flow.md` và `booking-flow-requirements.json` là dữ liệu giả lập có
+kèm một câu hỏi mở (`BR-09`, phí hủy muộn). YAML phải chuyển sang JSON
 trước validate-openapi. UI Field/DB Column chưa có chứng cứ giữ TBD; prototype
 chỉ kiểm cục bộ, không gọi API thật. Lint không thay kiểm thử tương tác trình duyệt.

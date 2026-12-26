@@ -35,7 +35,7 @@ sha256 = "8ae0ef482478d9585e131ed728ea6f1c714b0a4969d89a6f3c3c2cc30b4dce38"
 [files."allowlist.toml"]
 provenance = "original"
 license = "MIT"
-sha256 = "f5ba4245569ce40b0b75e6414517cc5b35c52bf7a9dc0ffb52977bd722552781"
+sha256 = "be73a4657662ea96e1999762a4131526bd8f4b1275d2c6445ef82786404443cf"
 
 [files."check_env.py"]
 provenance = "original"
@@ -70,7 +70,7 @@ sha256 = "173103374f0a6425986031053804d1f8b7e58256956d8cca474c3a35b03817f9"
 [files."core/skills/ba-api-ui-blueprint/SKILL.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "3ca057378bf4cfd9d850e978cfe91359dd47a1f2ce196d7d211babcacd970f28"
+sha256 = "84e26cf8e09ce172ff9f5e824343add287846e79b4ff53acb50917935361f0b4"
 
 [files."core/skills/ba-backlog-audit/SKILL.md"]
 provenance = "original"
@@ -320,22 +320,32 @@ sha256 = "0f2fe4c9cec48ef6ac233206ae79a4923a1ed0154b09e662ecf6a43ce2f64409"
 [files."packs/tools/spec-validators/README.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "8873dea2ee2aee35ddc2c08a76143ba2b688d7de7fd60ddadd9c1427c034dd91"
+sha256 = "c17e83343a2200548772f555c3aa17e6005235f8d090f753533ff3033acbb536"
 
 [files."packs/tools/spec-validators/adapters/antigravity.json"]
 provenance = "original"
 license = "MIT"
-sha256 = "b9b4ddedd0038bfc696ac467dd609e6bcdb33a39301d1149dc9f251a83d5e3fc"
+sha256 = "6c84cf89ea0311befc4d376635131bcebb514ad03bd9169ac652a7fa8f76f7d3"
 
 [files."packs/tools/spec-validators/adapters/claude-code.json"]
 provenance = "original"
 license = "MIT"
-sha256 = "9d527bf0329bc7ee413a3bd707ebe31059760cea77e4cc49f1b4cbdab13ec71a"
+sha256 = "907bf02e2c11e25ebd5e899c635ee067c0dbd51cef90346df05181405bde994b"
 
 [files."packs/tools/spec-validators/adapters/codex.json"]
 provenance = "original"
 license = "MIT"
-sha256 = "d431a066e586ec4061f7b68f9302ab387fe54f2ab7802b002f25a14a698d8623"
+sha256 = "a291c68ef8010d97f263a6baf4ae464d1c33e3ce88be97d29d6ebc9c5e8980af"
+
+[files."packs/tools/spec-validators/diagram_checker.py"]
+provenance = "original"
+license = "MIT"
+sha256 = "b0c5ed921bdf32ff16756655b3cde4181e295308154d6194a980a83f36204d34"
+
+[files."packs/tools/spec-validators/mermaid_parser.py"]
+provenance = "original"
+license = "MIT"
+sha256 = "8b210fc1f5df0bd47c0cea67a28bbf595cae5adb453550e8ea225729fc99a220"
 
 [files."packs/tools/spec-validators/mermaid_tools.py"]
 provenance = "original"
@@ -355,7 +365,7 @@ sha256 = "7ea4b219e3ce4655f0460063b895f9df8bb22ab6c7b292963beb6543dae40ed1"
 [files."packs/tools/spec-validators/spec_validators.py"]
 provenance = "original"
 license = "MIT"
-sha256 = "7eb154ef52498450b808848021d00c5e9d40fdd699b05e196aaee673002eb472"
+sha256 = "b3f20a7cd9e9d4a0ee5f9a97afaaac2f2b234b174a90bd2133544accd0a9e6c2"
 
 [files."packs/tools/spec-validators/wireframe.py"]
 provenance = "original"
@@ -415,7 +425,7 @@ sha256 = "0446a90e0552d137f0bfde08e5f6bdd98c3ab99248963da7f52230515265f7ef"
 [files."sample-project/README.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "ca820f5db9b0b901794b9da76ca8b57c88fa384d91b5ea01869dfac692599b3f"
+sha256 = "91c00f935716d8773505d6bb24094b9fabad06f50e98efbe881e8c1e6e4108b1"
 
 [files."sample-project/api-booking.openapi.json"]
 provenance = "original"
@@ -431,6 +441,21 @@ sha256 = "457f06fddb37c26867a529e517c018f8abb5dec4e6311df5b57139b2d2572930"
 provenance = "original"
 license = "MIT"
 sha256 = "764fe354ccf9f348177764a4f511778c0610d84910f963df5d9de2ea5402c4dc"
+
+[files."sample-project/booking-flow-requirements.json"]
+provenance = "original"
+license = "MIT"
+sha256 = "fd818c8805519e781cd5b06aafef1b8c555ba509844cd420cdbc0ece9cda1215"
+
+[files."sample-project/booking-flow-source.md"]
+provenance = "original"
+license = "MIT"
+sha256 = "f76c2e819ed7d2bf6de29fc031677566ada8df386bcc74bf0739c03a798fe8c6"
+
+[files."sample-project/booking-flow.md"]
+provenance = "original"
+license = "MIT"
+sha256 = "77602563ef212acacbaac844cf3e8dd045ba1ea5b8f45b091a41ea277716c3da"
 
 [files."sample-project/bug-report.md"]
 provenance = "original"
@@ -526,6 +551,11 @@ sha256 = "93ce2c68e73b2f3d16575a58f7f60250f610ce11036d4236c13906d3309a3a2b"
 provenance = "original"
 license = "MIT"
 sha256 = "88cafb1121a45725dc3da0528558a62ce2d3e591d298a45813ef6746c388b064"
+
+[files."tests/test_diagram_checker.py"]
+provenance = "original"
+license = "MIT"
+sha256 = "5136e8daf5dea7f3b4f7c68c834b1080b887fb0173539991002078e41040350a"
 
 [files."tests/test_licenses.py"]
 provenance = "original"
