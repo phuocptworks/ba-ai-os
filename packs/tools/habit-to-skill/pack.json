@@ -1,0 +1,19 @@
+{
+  "name": "habit-to-skill",
+  "version": "1.0.0",
+  "license": "MIT",
+  "provenance": "original",
+  "category": "tools",
+  "capability": "repeated-work-to-skill",
+  "default_enabled": false,
+  "requires_write_guard": true,
+  "dependencies": [],
+  "skills": [
+    "SKILL.md"
+  ],
+  "doctor_checks": [
+    "manifest",
+    "sha256",
+    "python3 -B {pack_dir}/habit_scan.py --help"
+  ]
+}

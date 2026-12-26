@@ -1,0 +1,1065 @@
+# SPDX-License-Identifier: MIT
+"""Đọc lịch sử Claude Code của chính người dùng để tìm việc lặp lại.
+
+Script lọc câu người dùng gõ và đếm ngày theo giờ địa phương; mô hình chỉ gom ID.
+Không lưu nội dung chat ngoài thư mục tạm của từng lần quét.
+"""
+import argparse
+import fnmatch
+import hashlib
+import heapq
+import json
+import os
+import re
+import secrets
+import shutil
+import stat
+import sys
+import tempfile
+import time
+import unicodedata
+from collections import Counter
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+DEFAULT_DAYS = 30
+THRESHOLD = 3
+LATER_DAYS = 30
+TEXT_LIMIT = 280
+# Vượt trần thì rút ngắn từng câu theo các bậc này trước, sau đó mới bỏ câu.
+TEXT_STEPS = (TEXT_LIMIT, 200, 140, 100)
+OUTPUT_LIMIT = 200 * 1024
+SAMPLE_LIMIT = 30 * 1024
+EARLIER_TURNS = 12
+EARLIER_SHARE = 12 * 1024
+LATER_TURNS = 30
+TOPIC_GAP = timedelta(hours=4)
+PROMPT_CLIP = 8000
+TURN_CLIP = 4000
+SCAN_PREFIX = 'ba-habit-scan-'
+SCAN_TTL = 24 * 60 * 60
+RUNTIMES = ('claude-code',)
+NOTICE = ('Khi bạn đồng ý, các câu bạn gõ (đã che bí mật, cắt ngắn) và sau đó vài đoạn hội thoại mẫu '
+          'sẽ được gửi tới nhà cung cấp mô hình của agent đang chạy.')
+
+# Loại bản ghi không phải hội thoại đã biết. Loại lạ làm file bị báo unrecognised.
+OTHER_TYPES = {'summary', 'system', 'file-history-snapshot', 'file-history-delta', 'queue-operation',
+               'attachment', 'progress', 'custom-title', 'ai-title', 'last-prompt', 'permission-mode',
+               'mode', 'agent-name', 'agent-setting', 'agent-color', 'tag', 'pr-link', 'worktree-state'}
+NOT_TYPED_PREFIXES = ('<command-', '<local-command-', '<task-notification>', 'Caveat:',
+                      '[Request interrupted', 'Stop hook', 'Base directory for this skill',
+                      'This session is being continued')
+DISPATCH_MARKS = ('──── From', 'AG_ROLE')
+BASH_PREFIXES = ('<bash-input', '<bash-stdout', '<bash-stderr')
+RELAY_PREFIXES = ('You are working inside Orca', 'Background from the session', 'Task from the session',
+                  'Conversation context carrie')
+# Danh sách đóng, so cả câu đã chuẩn hóa. Chỉ loại khỏi "extract"; "samples" vẫn giữ.
+ACKNOWLEDGEMENTS = frozenset({
+    'ok', 'oke', 'okie', 'okay', 'ok em', 'ok anh', 'ok nhé', 'ok em nhé', 'oke em', 'yes', 'đồng ý',
+    'được', 'được rồi', 'duyệt', 'làm đi', 'làm đi em', 'tiếp đi', 'tiếp đi em', 'tiếp tục',
+    'tiếp tục đi', 'continue', 'handoff'})
+PASTED = re.compile(r'<pasted_content\b[^>]*>(.*?)(?:</pasted_content\b[^>]*>|\Z)', re.S)
+REMINDER = re.compile(r'<system-reminder>.*?</system-reminder>', re.S)
+SKILL_NAME = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*')
+
+# Lookbehind ở đầu mẫu giữ thời gian tuyến tính trên đoạn dán rất dài.
+REDACTIONS = (
+    (re.compile(r'-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z)', re.S), '[KEY]'),
+    (re.compile(r'(?<![a-zA-Z0-9+.\-])([a-zA-Z][a-zA-Z0-9+.\-]*://)[^/\s:@]+:[^/\s@]+@'), r'\1[SECRET]@'),
+    (re.compile(r'(?<![a-zA-Z0-9+.\-])([a-zA-Z][a-zA-Z0-9+.\-]*://[^\s?#"\'<>]*)[?#][^\s"\'<>)\]]+'), r'\1?[QUERY]'),
+    (re.compile(r'(?<![\w.+\-])[\w.+\-]+@[\w\-]+(?:\.[\w\-]+)+'), '[EMAIL]'),
+    (re.compile(r'\b(?:sk-|ghp_|gho_|ghs_|github_pat_|glpat-|xox[abprs]-|AKIA|AIza|ya29\.)[A-Za-z0-9_\-.]{8,}'), '[SECRET]'),
+    (re.compile(r'\beyJ[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]*'), '[SECRET]'),
+    (re.compile(r'(?i)\b(bearer|basic)\s+[A-Za-z0-9._~+/=\-]{8,}'), r'\1 [SECRET]'),
+    (re.compile(r'(?i)((?:password|passwd|pwd|secret|token|api[_\- ]?key|mật khẩu|mat khau)[\w\-]{0,30}["\']?'
+                r'\s*(?:[:=]|là)\s*["\']?)[^\s"\',;]+'), r'\1[SECRET]'),
+    (re.compile(r'(?<![\w.\-])(?:\+\d{1,3}[ .\-]?(?:\(\d{1,4}\)[ .\-]?)?\d(?:[ .\-]?\d){6,11}'
+                r'|0\d(?:[ .\-]?\d){7,9}|\(\d{3}\)[ .\-]?\d{3}[ .\-]?\d{4}|\d{3}[.\-]\d{3}[.\-]\d{4})(?![\w])'), '[PHONE]'),
+)
+LONG_TOKEN = re.compile(r'(?<![A-Za-z0-9_+=\-])(?=[A-Za-z0-9_+=\-]*\d)(?=[A-Za-z0-9_+=\-]*[A-Za-z])'
+                        r'[A-Za-z0-9_+=\-]{32,}')
+USER_DIRS = (re.compile(r'(?<![\w.])/(?:home|Users)/[^/\s"\'`]+'),
+             re.compile(r'[A-Za-z]:[\\/]+Users[\\/]+[^\\/\s"\'`]+'))
+
+
+class HabitError(Exception):
+    """Lỗi có thông báo tiếng Việt cho người dùng."""
+
+
+# ---------- tiện ích ----------
+
+def redact(text, long_tokens=True):
+    text = text.encode('utf-8', 'replace').decode('utf-8')
+    for pattern, replacement in REDACTIONS:
+        text = pattern.sub(replacement, text)
+    if long_tokens:
+        text = LONG_TOKEN.sub('[TOKEN]', text)
+    for pattern in USER_DIRS:
+        text = pattern.sub('~', text)
+    return text
+
+
+def clip(text, limit):
+    return text if len(text) <= limit else text[:limit - 1] + '…'
+
+
+def dump(value):
+    return json.dumps(value, ensure_ascii=False, separators=(',', ':'))
+
+
+def render(result):
+    """JSON mỗi phần tử danh sách một dòng để agent đọc từng đoạn."""
+    fields = []
+    for key, value in result.items():
+        if isinstance(value, list) and value:
+            fields.append(dump(key) + ':[\n' + ',\n'.join(dump(v) for v in value) + '\n]')
+        else:
+            fields.append(dump(key) + ':' + dump(value))
+    return '{' + ',\n'.join(fields) + '}'
+
+
+def is_link(path):
+    """Symlink, hoặc junction trên Windows."""
+    try:
+        info = os.lstat(path)
+    except FileNotFoundError:
+        return False
+    return stat.S_ISLNK(info.st_mode) or getattr(info, 'st_reparse_tag', 0) in {0xA000000C, 0xA0000003}
+
+
+def refuse_links(boundary, target):
+    current = target
+    while current != boundary and current != current.parent:
+        if is_link(current):
+            raise HabitError(f'Không ghi hoặc xóa qua symlink: {current}')
+        current = current.parent
+
+
+def write_private(path, text):
+    """Ghi nguyên tử, quyền 0600."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name('.' + path.name + '.' + secrets.token_hex(4))
+    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(descriptor, 'w', encoding='utf-8', newline='\n') as stream:
+        stream.write(text)
+    os.replace(temporary, path)
+
+
+def normalise_text(text):
+    return unicodedata.normalize('NFC', ' '.join(text.split())).casefold()
+
+
+def is_acknowledgement(text):
+    return normalise_text(text).strip(' .!,…~:;') in ACKNOWLEDGEMENTS
+
+
+def unwrap(text, words_first=False):
+    """Bỏ thẻ <pasted_content>; words_first đưa lời của người dùng lên trước phần dán."""
+    if '<pasted_content' not in text:
+        return text
+    if not words_first:
+        return PASTED.sub(lambda m: '\n' + m[1].strip() + '\n', text).strip()
+    parts = [PASTED.sub(' ', text), *PASTED.findall(text)]
+    return '\n'.join(p.strip() for p in parts if p.strip())
+
+
+def normalise_name(name):
+    value = unicodedata.normalize('NFC', redact(name)).casefold()
+    return re.sub(r'[\W_]+', '-', value).strip('-')[:80]
+
+
+def today():
+    return datetime.now().astimezone().date()
+
+
+class Context:
+    def __init__(self, home):
+        override = os.environ.get('CLAUDE_CONFIG_DIR') if home is None else None
+        self.home = Path(home or Path.home()).resolve()
+        self.claude = Path(override).resolve() if override else self.home / '.claude'
+        self.projects = self.claude / 'projects'
+        self.state_dir = self.home / '.ai-os' / 'habit-to-skill'
+        self.state_file = self.state_dir / 'state.json'
+        self.user_skills = self.home / '.ai-os' / 'user-skills'
+
+
+# ---------- trạng thái ----------
+
+def load_state(context):
+    refuse_links(context.home, context.state_file)
+    if not context.state_file.exists():
+        return {'schema': 1, 'consent': False, 'decisions': {}}
+    try:
+        state = json.loads(context.state_file.read_text(encoding='utf-8'))
+        if not isinstance(state, dict) or not isinstance(state.get('decisions', {}), dict):
+            raise ValueError
+    except ValueError:
+        raise HabitError('state.json hỏng; chạy "consent off --purge" rồi bật lại.') from None
+    state.setdefault('decisions', {})
+    return state
+
+
+def save_state(context, state):
+    refuse_links(context.home, context.state_file)
+    write_private(context.state_file, dump(state) + '\n')
+    os.chmod(context.state_file, 0o600)
+
+
+def require_consent(context):
+    state = load_state(context)
+    if state.get('consent') is not True:
+        raise HabitError('Chưa có đồng ý đọc lịch sử. Chạy "preview", hỏi người dùng, rồi "consent on".')
+    return state
+
+
+def suppressed_list(state):
+    result = []
+    for name, record in sorted(state['decisions'].items()):
+        answer, when = record.get('answer'), record.get('date', '')
+        if answer == 'never' or answer == 'later' and (today() - date.fromisoformat(when)).days < LATER_DAYS:
+            result.append({'name': name, 'answer': answer, 'date': when})
+    return result
+
+
+# ---------- đọc lịch sử ----------
+
+def read_records(path):
+    """Trả (danh sách (số dòng, object), số dòng hỏng, số dòng không trống)."""
+    with open(path, 'rb') as stream:
+        lines = stream.read().decode('utf-8', errors='replace').split('\n')
+    records, bad, total = [], 0, 0
+    for number, line in enumerate(lines):
+        if not line.strip():
+            continue
+        try:
+            value = json.loads(line)
+        except (ValueError, RecursionError):
+            # Dòng cuối chưa có ký tự xuống dòng là phiên đang ghi dở.
+            if number != len(lines) - 1:
+                bad += 1
+                total += 1
+            continue
+        total += 1
+        if isinstance(value, dict):
+            records.append((number, value))
+        else:
+            bad += 1
+    return records, bad, total
+
+
+def timestamp(record):
+    value = record.get('timestamp')
+    if not isinstance(value, str):
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.replace('Z', '+00:00'))
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        return parsed.astimezone()
+    except (ValueError, OverflowError, OSError):
+        return None
+
+
+def content_of(record):
+    message = record.get('message')
+    content = message.get('content') if isinstance(message, dict) else None
+    if isinstance(content, str):
+        return [{'type': 'text', 'text': content}]
+    if isinstance(content, list) and all(isinstance(b, dict) and isinstance(b.get('type'), str) for b in content):
+        return content
+    return None
+
+
+def classify(records, bad, total):
+    good, users, unknown, assistants = 0, 0, 0, 0
+    for _, record in records:
+        kind = record.get('type')
+        if kind in ('user', 'assistant'):
+            users += kind == 'user'
+            if content_of(record) is None or timestamp(record) is None:
+                bad += 1
+            else:
+                good += 1
+                assistants += kind == 'assistant'
+        elif not isinstance(kind, str) or kind not in OTHER_TYPES:
+            unknown += 1
+    if not total:
+        return 'empty'
+    if bad > good or not good and (bad or unknown) or assistants and unknown and not users:
+        return 'unrecognised'
+    return 'readable' if good else 'empty'
+
+
+def text_of(blocks):
+    return '\n'.join(b['text'] for b in blocks if b['type'] == 'text' and isinstance(b.get('text'), str))
+
+
+def typed_text(record):
+    """Trả (câu người dùng gõ, None) hoặc (None, lý do loại)."""
+    for key in ('isMeta', 'isSidechain', 'isCompactSummary'):
+        if record.get(key):
+            return None, key
+    if record.get('entrypoint') == 'sdk-cli':
+        return None, 'sdk-cli'
+    origin = record.get('origin')
+    if origin:
+        kind = origin.get('kind') if isinstance(origin, dict) else origin
+        if kind not in (None, 'human'):
+            return None, 'origin'
+    blocks = content_of(record)
+    if blocks is None:
+        return None, 'shape'
+    if any(b['type'] == 'tool_result' for b in blocks):
+        return None, 'tool_result'
+    text = REMINDER.sub('', text_of(blocks)).strip()
+    if not text:
+        return None, 'no_text'
+    if text.startswith(NOT_TYPED_PREFIXES):
+        return None, 'generated'
+    if text.startswith(BASH_PREFIXES):
+        return None, 'bash_io'
+    if text.startswith(RELAY_PREFIXES):
+        return None, 'session_relay'
+    if 'side-sessions-event' in text:
+        return None, 'side_sessions_event'
+    if any(mark in text for mark in DISPATCH_MARKS) or 'task packet' in text.casefold():
+        return None, 'dispatch'
+    return text, None
+
+
+def project_label(record):
+    cwd = record.get('cwd')
+    if not isinstance(cwd, str) or not cwd.strip('\\/'):
+        return 'unknown'
+    return clip(redact(re.split(r'[\\/]+', cwd.rstrip('\\/'))[-1]), 60)
+
+
+def excluded(patterns, cwd, slug):
+    targets = [v.replace('\\', '/').casefold() for v in (cwd, slug) if isinstance(v, str) and v]
+    for pattern in patterns:
+        wanted = pattern.replace('\\', '/').casefold()
+        for target in targets:
+            if any(c in wanted for c in '*?['):
+                if fnmatch.fnmatchcase(target, wanted) or fnmatch.fnmatchcase(target, '*' + wanted + '*'):
+                    return True
+            elif wanted and wanted in target:
+                return True
+    return False
+
+
+def history_files(context, since):
+    """File JSONL cấp phiên còn có thể chứa nội dung trong cửa sổ, cũ trước."""
+    cutoff = datetime.combine(since - timedelta(days=1), datetime.min.time()).timestamp()
+    found, errors = [], []
+    if not context.projects.is_dir():
+        return found, errors
+    for folder in sorted(context.projects.iterdir()):
+        try:
+            if not folder.is_dir():
+                continue
+            for path in sorted(folder.iterdir()):
+                if path.suffix == '.jsonl' and path.is_file():
+                    modified = path.stat().st_mtime
+                    if modified >= cutoff:
+                        found.append((modified, path))
+        except OSError:
+            errors.append(folder)
+    return [p for _, p in sorted(found, key=lambda item: (item[0], str(item[1])))], errors
+
+
+def scan_history(context, days, patterns):
+    if not 1 <= days <= 365:
+        raise HabitError('--days phải từ 1 đến 365.')
+    until = today()
+    since = until - timedelta(days=days - 1)
+    files, errors = history_files(context, since)
+    counts = Counter(readable=0, empty=0, unrecognised=0)
+    groups, reasons, seen, prompts = {}, Counter(), set(), []
+    unreadable, used = len(errors), 0
+    for path in files:
+        try:
+            records, bad, total = read_records(path)
+        except OSError:
+            unreadable += 1
+            continue
+        slug = path.parent.name
+        cwd = next((r['cwd'] for _, r in records if isinstance(r.get('cwd'), str)), None)
+        if excluded(patterns, cwd, slug):
+            reasons['excluded_file'] += 1
+            continue
+        used += 1
+        status = classify(records, bad, total)
+        counts[status] += 1
+        label = next((project_label(r) for _, r in records if isinstance(r.get('cwd'), str)), 'unknown')
+        groups.setdefault(label, {'readable': 0, 'empty': 0, 'unrecognised': 0})[status] += 1
+        for line, record in records:
+            if record.get('type') != 'user':
+                continue
+            moment = timestamp(record)
+            if moment is None or not since <= moment.date() <= until:
+                continue
+            if excluded(patterns, record.get('cwd'), slug):
+                reasons['excluded_project'] += 1
+                continue
+            text, reason = typed_text(record)
+            if text is not None:
+                text = unwrap(text, words_first=True)
+                reason = None if text else 'no_text'
+            if reason:
+                reasons[reason] += 1
+                continue
+            uuid = record.get('uuid') if isinstance(record.get('uuid'), str) else None
+            if uuid:
+                if uuid in seen:
+                    continue
+                seen.add(uuid)
+            if is_acknowledgement(text):
+                reasons['acknowledgement'] += 1
+                continue
+            digest = hashlib.sha256(normalise_text(text).encode('utf-8', 'replace')).digest()
+            prompts.append({'moment': moment, 'file': str(path), 'line': line, 'uuid': uuid, 'digest': digest,
+                            'date': moment.date().isoformat(), 'time': moment.strftime('%H:%M'),
+                            'session': path.stem[:8], 'project': ' '.join(project_label(record).split()),
+                            'text': clip(' '.join(redact(text).split()), TEXT_LIMIT)})
+    prompts.sort(key=lambda p: (p['moment'], p['file'], p['line']))
+    repeated, unique = set(), []
+    for prompt in prompts:
+        key = (prompt['date'], prompt.pop('digest'))
+        if key in repeated:
+            reasons['duplicate_same_day'] += 1
+            continue
+        repeated.add(key)
+        unique.append(prompt)
+    prompts = unique
+    health = dict(counts, unreadable=unreadable, excluded_records=dict(sorted(reasons.items())),
+                  groups=dict(sorted(groups.items())), warnings=[])
+    if not context.projects.is_dir():
+        health['warnings'].append('Không thấy thư mục lịch sử Claude Code.')
+    if counts['unrecognised'] or unreadable:
+        health['warnings'].append('Có file không đọc được hoặc lạ định dạng; kết quả có thể thiếu, '
+                                  'không kết luận là không có việc lặp lại.')
+    if used and not prompts:
+        health['warnings'].append('Không thấy câu người dùng gõ trong cửa sổ; kiểm tra định dạng lịch sử.')
+    return {'since': since, 'until': until, 'files': used, 'unreadable': unreadable,
+            'prompts': prompts, 'health': health}
+
+
+def header_of(prompt):
+    return f"## {prompt['date']} {prompt['session']} {prompt['project']}"
+
+
+def line_of(identifier, prompt, limit):
+    return f"{identifier} {prompt['time']} {clip(prompt['text'], limit)}"
+
+
+def encoded_size(line):
+    """Byte của một dòng khi nằm trong chuỗi JSON, gồm cả ký tự xuống dòng đã escape."""
+    return len(dump(line).encode('utf-8'))
+
+
+def fit_prompts(prompts, budget):
+    """Trả (câu giữ lại, giới hạn chữ, số câu bỏ).
+
+    Rút ngắn chữ trước. Nếu ở bậc thấp nhất vẫn vượt, bỏ câu cũ nhất của ngày đông nhất và luôn
+    chừa lại ít nhất một câu cho mỗi ngày.
+    """
+    headers = Counter(header_of(p) for p in prompts)
+    for limit in TEXT_STEPS:
+        sizes = [encoded_size(line_of('p00000', p, limit)) for p in prompts]
+        total = sum(sizes) + sum(encoded_size(h) for h in headers)
+        if total <= budget:
+            return prompts, limit, 0
+    days = {}
+    for index, prompt in enumerate(prompts):
+        days.setdefault(prompt['date'], []).append(index)
+    heap = [(-len(indexes), day, indexes[::-1]) for day, indexes in days.items() if len(indexes) > 1]
+    heapq.heapify(heap)
+    dropped = set()
+    while total > budget and heap:
+        _, day, indexes = heapq.heappop(heap)
+        index = indexes.pop()
+        dropped.add(index)
+        total -= sizes[index]
+        header = header_of(prompts[index])
+        headers[header] -= 1
+        if not headers[header]:
+            total -= encoded_size(header)
+        if len(indexes) > 1:
+            heapq.heappush(heap, (-len(indexes), day, indexes))
+    return [p for i, p in enumerate(prompts) if i not in dropped], limit, len(dropped)
+
+
+def compose(prompts, limit):
+    """Trả (văn bản nhóm theo ngày, phiên, dự án; {ID: câu}). ID tăng theo thời gian."""
+    groups, identified = {}, {}
+    for number, prompt in enumerate(prompts, 1):
+        identifier = f'p{number:05d}'
+        identified[identifier] = prompt
+        groups.setdefault(header_of(prompt), []).append(line_of(identifier, prompt, limit))
+    return '\n'.join('\n'.join([header, *lines]) for header, lines in groups.items()), identified
+
+
+def list_budget(suppressed, health):
+    """Số byte còn lại cho danh sách câu sau phần metadata của "extract"."""
+    frame = {'scan_id': '0' * 16, 'work_dir': str(scan_directory('0' * 16)), 'prompts': '',
+             'prompt_count': 999999, 'text_limit': TEXT_LIMIT, 'truncated': 999999,
+             'suppressed': suppressed, 'health': health}
+    return OUTPUT_LIMIT - len(render(frame).encode('utf-8')) - 256
+
+
+# ---------- thư mục tạm của một lần quét ----------
+
+def temp_root():
+    return Path(tempfile.gettempdir())
+
+
+def owned_directory(path):
+    if is_link(path) or not path.is_dir():
+        return False
+    return not hasattr(os, 'getuid') or path.stat().st_uid == os.getuid()
+
+
+def scan_directory(scan_id):
+    if not re.fullmatch(r'[0-9a-f]{16}', scan_id or ''):
+        raise HabitError('Scan ID không hợp lệ.')
+    return temp_root() / (SCAN_PREFIX + scan_id)
+
+
+def load_scan(context, scan_id):
+    directory = scan_directory(scan_id)
+    if not owned_directory(directory) or is_link(directory / 'map.json') or not (directory / 'map.json').is_file():
+        raise HabitError('Không tìm thấy lần quét này; chạy "extract" lại.')
+    data = json.loads((directory / 'map.json').read_text(encoding='utf-8'))
+    if data.get('home') != str(context.home):
+        raise HabitError('Lần quét này thuộc home khác.')
+    return directory, data
+
+
+def remove_scans(match):
+    removed = 0
+    for directory in temp_root().glob(SCAN_PREFIX + '*'):
+        try:
+            if owned_directory(directory) and match(directory):
+                shutil.rmtree(directory)
+                removed += 1
+        except OSError:
+            continue
+    return removed
+
+
+def stale(directory):
+    return time.time() - directory.stat().st_mtime > SCAN_TTL
+
+
+def belongs_to(context):
+    def match(directory):
+        try:
+            return json.loads((directory / 'map.json').read_text(encoding='utf-8')).get('home') == str(context.home)
+        except (OSError, ValueError, AttributeError):
+            return False
+    return match
+
+
+# ---------- lệnh ----------
+
+def command_consent(context, args):
+    if args.purge and args.action != 'off':
+        raise HabitError('--purge chỉ đi cùng "consent off".')
+    if args.action == 'status':
+        state = load_state(context)
+        return {'consent': state.get('consent') is True, 'since': state.get('consent_date'),
+                'state_file': str(context.state_file)}
+    if args.action == 'on':
+        state = load_state(context)
+        state.update(consent=True, consent_date=today().isoformat())
+        save_state(context, state)
+        return {'consent': True, 'since': state['consent_date'], 'state_file': str(context.state_file)}
+    removed = remove_scans(belongs_to(context))
+    if args.purge:
+        refuse_links(context.home, context.state_dir)
+        if context.state_dir.exists():
+            shutil.rmtree(context.state_dir)
+        return {'consent': False, 'purged': True, 'removed_scans': removed}
+    state = load_state(context)
+    state.update(consent=False)
+    state.pop('consent_date', None)
+    save_state(context, state)
+    return {'consent': False, 'purged': False, 'removed_scans': removed}
+
+
+def command_preview(context, args):
+    found = scan_history(context, args.days, args.exclude)
+    prompts = found['prompts']
+    try:
+        suppressed = suppressed_list(load_state(context))
+    except HabitError:
+        suppressed = []
+    kept, limit, dropped = fit_prompts(prompts, list_budget(suppressed, found['health']))
+    text = compose(kept, limit)[0]
+    health = {k: found['health'][k]
+              for k in ('readable', 'empty', 'unrecognised', 'unreadable', 'excluded_records', 'warnings')}
+    return {'days': args.days, 'window_from': found['since'].isoformat(), 'window_to': found['until'].isoformat(),
+            'files': found['files'], 'prompts': len(prompts),
+            'first_date': prompts[0]['date'] if prompts else None,
+            'last_date': prompts[-1]['date'] if prompts else None,
+            'projects': len({p['project'] for p in prompts}), 'unreadable_files': found['unreadable'],
+            'approx_chars_to_send': len(text), 'approx_bytes_to_send': len(text.encode('utf-8')),
+            'text_limit': limit, 'prompts_over_cap': dropped,
+            'sample_note': f'Mỗi mẫu hội thoại gửi thêm tối đa {SAMPLE_LIMIT // 1024} KB.',
+            'notice': NOTICE, 'health': health}
+
+
+def command_extract(context, args):
+    state = require_consent(context)
+    remove_scans(stale)
+    found = scan_history(context, args.days, args.exclude)
+    scan_id = secrets.token_hex(8)
+    directory = scan_directory(scan_id)
+    suppressed = suppressed_list(state)
+    kept, limit, dropped = fit_prompts(found['prompts'], list_budget(suppressed, found['health']))
+    text, identified = compose(kept, limit)
+    locations = {i: {k: p[k] for k in ('file', 'line', 'uuid', 'date')} for i, p in identified.items()}
+    os.mkdir(directory, 0o700)
+    write_private(directory / 'map.json', dump({'home': str(context.home), 'exclude': args.exclude,
+                                                 'ids': locations}))
+    result = {'scan_id': scan_id, 'work_dir': str(directory)}
+    if args.to_file:
+        write_private(directory / 'prompts.txt', text + '\n')
+        result['file'] = str(directory / 'prompts.txt')
+    else:
+        result['prompts'] = text
+    result.update(prompt_count=len(kept), text_limit=limit, truncated=dropped, suppressed=suppressed,
+                  health=found['health'])
+    return result
+
+
+def load_groups(path, locations):
+    value = json.loads(Path(path).read_text(encoding='utf-8-sig'))
+    shape = 'File nhóm phải có dạng [{"name": "...", "episodes": [{"id": "p00001", "continues": null}]}].'
+    if not isinstance(value, list):
+        raise HabitError(shape)
+    used, names, groups = set(), set(), []
+    for group in value:
+        if not isinstance(group, dict) or not isinstance(group.get('name'), str) \
+                or not isinstance(group.get('episodes'), list) or not normalise_name(group['name']):
+            raise HabitError(shape)
+        key = normalise_name(group['name'])
+        if key in names:
+            raise HabitError('Hai nhóm trùng tên: ' + key)
+        names.add(key)
+        episodes = []
+        for episode in group['episodes']:
+            if not isinstance(episode, dict) or not isinstance(episode.get('id'), str):
+                raise HabitError(shape)
+            identifier, previous = episode['id'], episode.get('continues')
+            if identifier not in locations:
+                raise HabitError('ID không có trong lần quét: ' + identifier)
+            if identifier in used:
+                raise HabitError('ID bị dùng hai lần: ' + identifier)
+            used.add(identifier)
+            if previous is not None:
+                if not isinstance(previous, str) or previous not in locations:
+                    raise HabitError('"continues" trỏ tới ID không có trong lần quét.')
+                if previous >= identifier:
+                    raise HabitError('"continues" phải trỏ tới câu có trước: ' + identifier)
+            episodes.append({'id': identifier, 'continues': previous})
+        groups.append({'name': group['name'], 'key': key, 'episodes': episodes})
+    return groups
+
+
+def command_count(context, args):
+    state = require_consent(context)
+    directory, data = load_scan(context, args.scan)
+    groups = load_groups(args.groups, data['ids'])
+    suppressed = {item['name']: item['answer'] for item in suppressed_list(state)}
+    result = []
+    for group in groups:
+        evidence = sorted(e['id'] for e in group['episodes'] if e['continues'] is None)
+        dates = sorted({data['ids'][i]['date'] for i in evidence})
+        repeat_days = max(len(dates) - 1, 0)
+        result.append({'name': group['name'], 'dates': dates, 'repeat_days': repeat_days,
+                       'eligible': repeat_days >= THRESHOLD, 'evidence': evidence,
+                       'suppressed': suppressed.get(group['key'])})
+    result.sort(key=lambda g: (not g['eligible'], -g['repeat_days'], g['name']))
+    # Chỉ lưu ID để "samples" biết chủ đề kết thúc ở đâu.
+    write_private(directory / 'episodes.json', dump([e for g in groups for e in g['episodes']]))
+    return {'scan_id': args.scan, 'threshold': THRESHOLD, 'groups': result}
+
+
+def session_turns(context, location, patterns):
+    """Trả các lượt hội thoại của một phiên, theo thứ tự trong file."""
+    path = Path(location['file'])
+    if not path.resolve().is_relative_to(context.projects.resolve()):
+        raise HabitError('File nguồn nằm ngoài thư mục lịch sử.')
+    records, _, _ = read_records(path)
+    turns = []
+    for line, record in records:
+        kind = record.get('type')
+        moment = timestamp(record)
+        if kind not in ('user', 'assistant') or moment is None or record.get('isSidechain') \
+                or excluded(patterns, record.get('cwd'), path.parent.name):
+            continue
+        if kind == 'user':
+            text, _ = typed_text(record)
+            text = unwrap(text) if text else text
+            if not text:
+                continue
+            turns.append({'role': 'user', 'text': text, 'files': [], 'line': line, 'ack': is_acknowledgement(text),
+                          'uuid': record.get('uuid'), 'moment': moment, 'project': project_label(record)})
+            continue
+        blocks = content_of(record)
+        if blocks is None or record.get('isMeta'):
+            continue
+        files = [(b['input']['file_path'], moment) for b in blocks
+                 if b['type'] == 'tool_use' and b.get('name') in ('Write', 'Edit')
+                 and isinstance(b.get('input'), dict) and isinstance(b['input'].get('file_path'), str)]
+        text = text_of(blocks).strip()
+        if turns and turns[-1]['role'] == 'assistant':
+            last = turns[-1]
+            last['text'] = '\n'.join(t for t in (last['text'], text) if t)
+            last['files'] += files
+            last['moment'] = moment
+        elif text or files:
+            turns.append({'role': 'assistant', 'text': text, 'files': files, 'line': line, 'moment': moment})
+    return turns
+
+
+def turn_output(turn, flags, limit=TURN_CLIP):
+    text = redact(turn['text'])
+    if len(text) > limit:
+        flags['clipped'] += 1
+    return {'role': turn['role'], 'text': clip(text, limit)}
+
+
+def size(value):
+    return len(dump(value).encode('utf-8')) + 1
+
+
+def fit(turns, budget, flags):
+    """Chọn lần lượt tới khi hết ngân sách; câu xác nhận được giữ chỗ trước. Trả (kết quả, số bị bỏ)."""
+    chosen = {}
+    for index, turn in enumerate(turns):
+        if turn.get('ack'):
+            item = turn_output(turn, flags)
+            if size(item) <= budget:
+                budget -= size(item)
+                chosen[index] = item
+    for index, turn in enumerate(turns):
+        if index in chosen:
+            continue
+        item = turn_output(turn, flags)
+        if size(item) > budget:
+            break
+        budget -= size(item)
+        chosen[index] = item
+    return [chosen[i] for i in sorted(chosen)], len(turns) - len(chosen)
+
+
+def build_sample(context, identifier, location, episodes, ids, patterns):
+    turns = session_turns(context, location, patterns)
+    index = next((i for i, t in enumerate(turns) if t['role'] == 'user'
+                  and (t['uuid'] == location['uuid'] if location['uuid'] else t['line'] == location['line'])), None)
+    if index is None:
+        return {'id': identifier, 'error': 'Không còn thấy câu này trong file lịch sử.',
+                'incomplete': ['prompt_missing']}
+    prompt = turns[index]
+    by_line = {v['line']: k for k, v in ids.items() if v['file'] == location['file']}
+    later, previous, end_reason = [], prompt['moment'], 'session_end'
+    for turn in turns[index + 1:]:
+        episode = episodes.get(by_line.get(turn['line'])) if turn['role'] == 'user' else None
+        continuation = episode is not None and episode['continues'] is not None
+        if episode is not None and not continuation:
+            end_reason = 'next_episode'
+            break
+        if turn['role'] == 'user' and not continuation and not turn['ack'] and turn['moment'] - previous > TOPIC_GAP:
+            end_reason = 'time_gap'
+            break
+        if len(later) >= LATER_TURNS:
+            end_reason = 'turn_limit'
+            break
+        later.append(turn)
+        previous = turn['moment']
+    written = {}
+    for turn in later:
+        for name, moment in turn['files']:
+            written[name] = moment
+    files = []
+    for name, moment in list(written.items())[:30]:
+        try:
+            exists = Path(name).exists()
+            changed = exists and Path(name).stat().st_mtime > moment.timestamp() + 120
+        except (OSError, ValueError):
+            exists, changed = False, False
+        # Giữ nguyên tên file để agent mở được; chỉ che thư mục người dùng và bí mật rõ ràng.
+        files.append({'path': redact(name, long_tokens=False), 'exists': exists, 'changed_since': changed})
+    flags = Counter(clipped=0)
+    sample = {'id': identifier, 'date': prompt['moment'].date().isoformat(),
+              'time': prompt['moment'].strftime('%H:%M'), 'project': prompt['project'],
+              'earlier': [], 'prompt': turn_output(prompt, flags, PROMPT_CLIP)['text'], 'later': [],
+              'files': files, 'end_reason': end_reason}
+    while size(sample) > SAMPLE_LIMIT - 512 and sample['files']:
+        sample['files'].pop()
+    while size(sample) > SAMPLE_LIMIT - 512:
+        sample['prompt'] = clip(sample['prompt'], len(sample['prompt']) // 2)
+    budget = SAMPLE_LIMIT - 512 - size(sample)
+    before = turns[max(0, index - EARLIER_TURNS):index]
+    reserve = min(EARLIER_SHARE, budget, sum(size(turn_output(t, Counter())) for t in before))
+    sample['later'], later_omitted = fit(later, budget - reserve, flags)
+    budget -= sum(size(t) for t in sample['later'])
+    earlier, earlier_omitted = fit(before[::-1], budget, flags)
+    sample['earlier'] = earlier[::-1]
+    incomplete = []
+    if any(not f['exists'] for f in files):
+        incomplete.append('file_missing')
+    if any(f['changed_since'] for f in files):
+        incomplete.append('file_changed_since')
+    if not any(t['role'] == 'assistant' for t in sample['later']):
+        incomplete.append('no_reply')
+    if later_omitted or earlier_omitted or flags['clipped'] or len(sample['files']) < len(written):
+        incomplete.append('truncated')
+    sample.update(omitted={'earlier': earlier_omitted, 'later': later_omitted},
+                  clipped=flags['clipped'], incomplete=incomplete)
+    return sample
+
+
+def command_samples(context, args):
+    require_consent(context)
+    directory, data = load_scan(context, args.scan)
+    identifiers = [i for value in args.ids for i in value.split(',') if i]
+    unknown = [i for i in identifiers if i not in data['ids']]
+    if unknown or not identifiers:
+        raise HabitError('ID không có trong lần quét: ' + ', '.join(unknown))
+    episodes = {}
+    if (directory / 'episodes.json').is_file():
+        episodes = {e['id']: e for e in json.loads((directory / 'episodes.json').read_text(encoding='utf-8'))}
+    samples = []
+    for identifier in identifiers:
+        try:
+            samples.append(build_sample(context, identifier, data['ids'][identifier], episodes,
+                                        data['ids'], data['exclude']))
+        except OSError:
+            samples.append({'id': identifier, 'error': 'Không đọc được file lịch sử.',
+                            'incomplete': ['prompt_missing']})
+    result = {'scan_id': args.scan, 'samples': samples}
+    if args.to_file:
+        target = directory / f'samples-{secrets.token_hex(4)}.json'
+        write_private(target, render(result) + '\n')
+        return {'scan_id': args.scan, 'file': str(target), 'samples': len(samples)}
+    return result
+
+
+def command_decide(context, args):
+    state = require_consent(context)
+    name = normalise_name(args.name)
+    if not name:
+        raise HabitError('Tên không hợp lệ.')
+    state['decisions'][name] = {'answer': args.answer, 'date': today().isoformat()}
+    save_state(context, state)
+    return {'name': name, 'answer': args.answer, 'date': state['decisions'][name]['date']}
+
+
+# ---------- cài skill ----------
+
+def tree(directory):
+    """Trả {đường dẫn tương đối: bytes}; từ chối symlink và file đặc biệt."""
+    if is_link(directory) or not directory.is_dir():
+        raise HabitError(f'Cần thư mục thật, không phải symlink: {directory}')
+    files = {}
+
+    def failed(error):
+        raise error
+
+    for current, folders, names in os.walk(directory, onerror=failed, followlinks=False):
+        folders[:] = sorted(f for f in folders if f != '__pycache__')
+        for name in folders + sorted(names):
+            path = Path(current) / name
+            if is_link(path):
+                raise HabitError(f'Từ chối symlink: {path}')
+        for name in sorted(names):
+            path = Path(current) / name
+            if not stat.S_ISREG(os.lstat(path).st_mode):
+                raise HabitError(f'Từ chối file đặc biệt: {path}')
+            files[path.relative_to(directory).as_posix()] = path.read_bytes()
+    return files
+
+
+def digests(files):
+    return {name: hashlib.sha256(data).hexdigest() for name, data in files.items()}
+
+
+def frontmatter_name(data):
+    lines = data.decode('utf-8-sig', errors='replace').splitlines()
+    if not lines or lines[0].strip() != '---':
+        return None
+    found = None
+    for line in lines[1:]:
+        if line.strip() == '---':
+            return found
+        match = re.fullmatch(r'name:\s*(["\']?)([^"\']*)\1\s*', line)
+        if match:
+            found = match[2].strip()
+    return None
+
+
+def write_tree(files, directory):
+    for name, data in files.items():
+        target = directory / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+
+
+def replace_directory(files, target, stage_parent):
+    """Dựng bản mới ở thư mục tạm cạnh đích rồi đổi tên, để đích không dở dang."""
+    stage_parent.mkdir(parents=True, exist_ok=True)
+    stage = Path(tempfile.mkdtemp(prefix='.ba-habit-stage-', dir=stage_parent))
+    try:
+        write_tree(files, stage / 'new')
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if target.exists():
+            os.rename(target, stage / 'old')
+        try:
+            os.rename(stage / 'new', target)
+        except OSError:
+            if (stage / 'old').exists():
+                os.rename(stage / 'old', target)
+            raise
+    finally:
+        shutil.rmtree(stage, ignore_errors=True)
+
+
+def command_install(context, args):
+    name = args.name
+    if len(name) > 64 or not SKILL_NAME.fullmatch(name):
+        raise HabitError('Tên skill chỉ gồm chữ thường a-z, số và dấu gạch ngang (tối đa 64 ký tự).')
+    if name.startswith('ba-'):
+        raise HabitError('Tiền tố "ba-" dành cho skill của bộ kit; chọn tên khác.')
+    skills = context.claude / 'skills'
+    target, master = skills / name, context.user_skills / name
+    manifest_file = context.user_skills / '.installed' / (name + '.json')
+    versions = context.user_skills / '.versions' / name
+    for path in (target, skills):
+        refuse_links(context.claude.parent, path)
+    for path in (master, manifest_file, versions):
+        refuse_links(context.home, path)
+    draft = Path(args.draft)
+    files = tree(draft)
+    resolved = draft.resolve()
+    if any(resolved.is_relative_to(p.resolve()) for p in (skills, context.user_skills)):
+        raise HabitError('Thư mục nháp phải nằm ngoài thư mục skills và user-skills.')
+    if 'SKILL.md' not in files or frontmatter_name(files['SKILL.md']) != name:
+        raise HabitError(f'Bản nháp cần SKILL.md có frontmatter "name: {name}".')
+    manifest = None
+    if manifest_file.is_file():
+        manifest = json.loads(manifest_file.read_text(encoding='utf-8'))
+    existing = [e for e in skills.iterdir() if e.name.casefold() == name.casefold()] if skills.is_dir() else []
+    if existing and (manifest is None or existing[0].name != name):
+        raise HabitError('Thư mục skills đã có skill cùng tên không do công cụ này ghi: ' + existing[0].name)
+    if not args.replace:
+        if manifest is not None:
+            raise HabitError('Skill này đã được công cụ cài; dùng --replace để cập nhật.')
+        if master.exists():
+            raise HabitError(f'user-skills đã có "{name}" không do công cụ này ghi.')
+    else:
+        if manifest is None:
+            raise HabitError('--replace chỉ dùng cho skill do công cụ này đã cài.')
+        if not master.is_dir() or digests(tree(master)) != manifest['files'] \
+                or existing and digests(tree(target)) != manifest['files']:
+            raise HabitError('Skill đã được bạn chỉnh sửa sau khi cài; không ghi đè.')
+    previous = None
+    if args.replace:
+        stamp = datetime.now().strftime('%Y%m%d-%H%M%S')
+        previous, number = versions / stamp, 1
+        while previous.exists():
+            number += 1
+            previous = versions / f'{stamp}-{number}'
+        write_tree(tree(master), previous)
+    replace_directory(files, master, context.user_skills)
+    try:
+        replace_directory(files, target, context.claude)
+    except OSError:
+        if not args.replace:
+            shutil.rmtree(master, ignore_errors=True)
+        else:
+            replace_directory(tree(previous), master, context.user_skills)
+        raise
+    write_private(manifest_file, dump({'name': name, 'runtime': args.runtime, 'date': today().isoformat(),
+                                        'files': digests(files)}))
+    return {'name': name, 'runtime': args.runtime, 'master': str(master), 'installed': str(target),
+            'previous_version': str(previous) if previous else None, 'files': sorted(files)}
+
+
+def command_cleanup(context, args):
+    directory = scan_directory(args.scan)
+    if not directory.exists() and not is_link(directory):
+        return {'scan_id': args.scan, 'removed': False}
+    if not owned_directory(directory):
+        raise HabitError('Thư mục quét không an toàn để xóa.')
+    shutil.rmtree(directory)
+    return {'scan_id': args.scan, 'removed': True}
+
+
+# ---------- CLI ----------
+
+class Parser(argparse.ArgumentParser):
+    def error(self, message):
+        self.exit(2, f'LỖI: tham số không hợp lệ ({message}). Xem --help.\n')
+
+
+def build_parser():
+    shared = Parser(add_help=False)
+    shared.add_argument('--home', default=argparse.SUPPRESS, help='Thư mục home thay thế (dùng khi kiểm thử)')
+    window = Parser(add_help=False)
+    window.add_argument('--days', type=int, default=DEFAULT_DAYS)
+    window.add_argument('--exclude', nargs='+', action='extend', default=[], metavar='PATTERN',
+                        help='Bỏ dự án có đường dẫn khớp mẫu')
+    parser = Parser(description='Tìm việc lặp lại trong lịch sử Claude Code.', parents=[shared])
+    commands = parser.add_subparsers(dest='command', required=True, parser_class=Parser)
+
+    def add(name, *parents):
+        return commands.add_parser(name, parents=[shared, *parents])
+
+    sub = add('consent')
+    sub.add_argument('action', choices=['status', 'on', 'off'])
+    sub.add_argument('--purge', action='store_true')
+    add('preview', window)
+    add('extract', window).add_argument('--to-file', action='store_true',
+                                        help='Ghi danh sách câu vào prompts.txt trong thư mục quét')
+    sub = add('count')
+    sub.add_argument('--scan', required=True)
+    sub.add_argument('--groups', required=True)
+    sub = add('samples')
+    sub.add_argument('--scan', required=True)
+    sub.add_argument('--ids', required=True, nargs='+')
+    sub.add_argument('--to-file', action='store_true', help='Ghi JSON vào thư mục quét')
+    sub = add('decide')
+    sub.add_argument('--name', required=True)
+    sub.add_argument('--answer', required=True, choices=['build', 'later', 'never'])
+    sub = add('install')
+    sub.add_argument('--draft', required=True)
+    sub.add_argument('--name', required=True)
+    sub.add_argument('--runtime', choices=RUNTIMES, default=RUNTIMES[0])
+    sub.add_argument('--replace', action='store_true')
+    add('cleanup').add_argument('--scan', required=True)
+    return parser
+
+
+def main(argv=None):
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, 'reconfigure'):
+            stream.reconfigure(encoding='utf-8')
+    args = build_parser().parse_args(argv)
+    handler = globals()['command_' + args.command]
+    try:
+        print(render(handler(Context(getattr(args, 'home', None)), args)))
+        return 0
+    except HabitError as exc:
+        print(f'LỖI: {exc}', file=sys.stderr)
+    except OSError as exc:
+        print(f'LỖI: không đọc hoặc ghi được file ({exc}).', file=sys.stderr)
+    except (ValueError, KeyError, TypeError, AttributeError) as exc:
+        print(f'LỖI: dữ liệu không hợp lệ ({type(exc).__name__}: {exc}).', file=sys.stderr)
+    return 1
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

@@ -1,0 +1,9 @@
+{
+  "runtime": "codex",
+  "supports_hooks": false,
+  "read_only_tools": [],
+  "write_tools": [],
+  "mcp_servers": {},
+  "hooks": {},
+  "rule_snippets": []
+}
