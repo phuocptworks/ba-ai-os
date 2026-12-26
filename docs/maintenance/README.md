@@ -3,7 +3,7 @@
 # Bảo trì ba-ai-os
 
 Hướng dẫn này mô tả các hợp đồng cần giữ khi sửa nguồn. Người dùng mới có thể bắt
-đầu với [README](../../README.md) và [HomeCare Booking](../../sample-project/README.md).
+đầu với [README](../../README.vi.md) và [HomeCare Booking](../../sample-project/README.md).
 
 ### Sync và công cụ
 

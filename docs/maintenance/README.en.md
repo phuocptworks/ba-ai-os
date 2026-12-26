@@ -3,7 +3,7 @@
 # Maintaining ba-ai-os
 
 This guide records the contracts that source changes must preserve. New users
-can start with the [README](../../README.en.md) and [sample walkthrough](../../sample-project/README.md).
+can start with the [README](../../README.md) and [sample walkthrough](../../sample-project/README.md).
 
 ### Sync and tools
 

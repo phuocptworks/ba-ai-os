@@ -59,12 +59,12 @@ class LicenseTests(unittest.TestCase):
             self.assertTrue((ROOT / name).read_text().startswith('# SPDX-License-Identifier: MIT'))
 
     def test_optional_office_toolkit_is_listed_and_not_bundled(self):
-        for name in ['THIRD_PARTY_NOTICES.md', 'README.md', 'README.en.md', 'packs/tools/office-docs/README.md']:
+        for name in ['THIRD_PARTY_NOTICES.md', 'README.md', 'README.vi.md', 'packs/tools/office-docs/README.md']:
             self.assertIn('https://github.com/phuocptworks/agent-office-toolkit', (ROOT / name).read_text(encoding='utf-8'), name)
         self.assertEqual(list(ROOT.glob('packs/**/office.py')), [])
 
     def test_w2_humanized_main_guides(self):
-        for name in ['README.md', 'README.en.md', 'docs/maintenance/README.md', 'docs/maintenance/README.en.md']:
+        for name in ['README.md', 'README.vi.md', 'docs/maintenance/README.md', 'docs/maintenance/README.en.md']:
             text = (ROOT / name).read_text(encoding='utf-8')
             for phrase in ['—', 'Thay vì', 'Instead of', 'purpose-built', 'enforces disciplined']:
                 self.assertNotIn(phrase, text, name)
