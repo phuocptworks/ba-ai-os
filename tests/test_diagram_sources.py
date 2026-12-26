@@ -19,7 +19,7 @@ if str(PACK) not in sys.path:
     sys.path.insert(0, str(PACK))
 
 from diagram_checker import check_diagram
-from mermaid_parser import extract_diagrams, parse_diagram
+from mermaid_parser import extract_diagrams, parse_diagram, _parse_fc_arrow
 from mermaid_sources import MAX_DOCUMENT_XML_BYTES, MAX_DOCX_BYTES, MAX_ZIP_ENTRIES
 from mermaid_tools import diagram_html
 
@@ -302,6 +302,130 @@ class DiagramSourcesTests(unittest.TestCase):
                 self.assertIn('Word autocorrect', reason)
                 self.assertIn(f'U+{ord(symbol):04X}', reason)
                 self.assertIn('Đoạn 2', reason)
+
+    def test_docx_subgraph_dashes_cannot_hide_quote_restoration(self):
+        self.assertIsNone(_parse_fc_arrow('-- Tiêu đề\nA[X] --> B', 0, True))
+        source = 'flowchart TD\nsubgraph Quy trình -- Bản 1\nA[“Gửi đơn”] --> B[Duyệt đơn]\nend'
+        path = self.docx(''.join(paragraph(t) for t in source.split('\n')))
+        req = self.write('steps.json', json.dumps({'scope': ['step'], 'requirements': [
+            {'id': str(i), 'kind': 'step', 'name': name, 'quote': name, 'terminal': i == 1}
+            for i, name in enumerate(['Gửi đơn', 'Duyệt đơn'])]}))
+        result = check_diagram(path, req)
+        self.assertEqual(result['status'], 'ok', result)
+        self.assertEqual(result['findings'], [])
+        self.assertEqual(result['restorations'][0]['paragraph'], 3)
+        self.assertEqual(parse_diagram(extract_diagrams(path)[0]).nodes['A'].label, 'Gửi đơn')
+
+    def test_docx_punctuated_prose_ends_unfenced_source(self):
+        for tail in [['Lưu ý: trưởng phòng duyệt trong 2 ngày.'],
+                     ['Giải thích.', 'Áp dụng cho nhân viên (trừ thực tập sinh).'],
+                     ['Lưu ý [nội bộ].'], ['Giải thích; áp dụng sau.'],
+                     ['Áp dụng cho “nhân viên”.'], ['Áp dụng cho "nhân viên".']]:
+            with self.subTest(tail=tail):
+                source = ['flowchart TD', 'A[Gửi đơn] --> B[Duyệt đơn]']
+                raw, = extract_diagrams(self.docx(''.join(paragraph(t) for t in source + tail)))
+                self.assertEqual([t for _, t in raw.lines], source)
+                self.assertTrue(parse_diagram(raw).supported, raw.error_reason)
+                for broken in ['B --> C[Lưu', 'B --> C[Xong]']:
+                    raw, = extract_diagrams(self.docx(''.join(paragraph(t) for t in source + tail + [broken])))
+                    self.assertFalse(parse_diagram(raw).supported)
+                    self.assertIn('ranh giới', raw.error_reason)
+        raw, = extract_diagrams(self.docx(paragraph('flowchart TD') + paragraph('B --> C[Lưu')))
+        self.assertFalse(parse_diagram(raw).supported)
+
+    def test_docx_supported_statement_forms_match_markdown(self):
+        # Mỗi mẫu giữ nguyên vị trí văn bản tự do mà parser thật chấp nhận.
+        text = 'Cấp 1 – trưởng phòng — gửi “đơn” và ‘phiếu’ → duyệt'
+        cases = {
+            'flowchart TD': [
+                'subgraph ' + text + '\nA[X]\nend',
+                'subgraph S[' + text + ']\nA[X]\nend',
+                'subgraph "' + text + '"\nA[X]\nend',
+                'subgraph "' + text + '\n' + text + '"\nA[X]\nend',
+                'A["' + text + '\n' + text + '"] --> B',
+                'A[' + text + '] -->|' + text + '| B[Xong]',
+                'A -- ' + text + ' --> B', 'A -. ' + text + ' .-> B',
+                'A == ' + text + ' ==> B',
+                'direction LR\nA\nclassDef c fill:red\nclass A c\nstyle A fill:red\n'
+                'linkStyle default stroke:red\nclick A "' + text + '"',
+                'A:::c\nB & C\nD;E\nA[' + text + ']:::c',
+            ],
+            'sequenceDiagram': [
+                'participant A as ' + text + '\nactor B as ' + text + '\nA->>B: ' + text,
+                'create participant A as ' + text + '\ncreate actor B as ' + text + '\nA->>B: ' + text,
+                'title ' + text + '\nlink A: ' + text + '\nlinks A: {"x": "' + text + '"}',
+                'alt ' + text + '\nelse ' + text + '\nend',
+                'opt ' + text + '\nend', 'break ' + text + '\nend',
+                'loop ' + text + '\nend', 'par ' + text + '\nand ' + text + '\nend',
+                'critical ' + text + '\noption ' + text + '\nend',
+                'rect rgb(1,2,3)\nend\nbox ' + text + '\nparticipant A\nend',
+                'Note over A,B: ' + text, 'Note left of A: ' + text,
+                'Note right of A\n' + text + '\nend note',
+                'autonumber\nautonumber 2 3\nautonumber off\nactivate A\ndeactivate A\ndestroy A',
+            ],
+            'stateDiagram-v2': [
+                'A: ' + text, 'state "' + text + '" as A',
+                'state "' + text + '\n' + text + '" as A',
+                'state "' + text + '" as A {\nstate B\n--\nstate C\n}',
+                '[*] --> A\nA --> B: ' + text + '\nB --> [*]',
+                'note left of A: ' + text, 'note right of A\n' + text + '\nend note',
+                'state A <<choice>>\nstate B <<fork>>\nstate C <<join>>',
+                'state A [[choice]]\nstate B [[fork]]\nstate C [[join]]',
+                'state A\ndirection LR\nclassDef c fill:red\nclass A c\nstyle A fill:red',
+            ],
+        }
+        for opening, closing in [('(((', ')))'), ('((', '))'), ('([', '])'),
+                                 ('[[', ']]'), ('[(', ')]'), ('[/', '/]'), ('[/', '\\]'),
+                                 ('[\\', '\\]'), ('[\\', '/]'), ('{{', '}}'),
+                                 ('>', ']'), ('[', ']'), ('(', ')'), ('{', '}')]:
+            cases['flowchart TD'].append('A' + opening + text + closing)
+        cases['flowchart TD'].append('A[' + text + '] ~~~ B[' + text + ']')
+        for arrow in ['-->', '<-->', 'o--o', 'x--x', '---', '-.-', '===']:
+            cases['flowchart TD'].append('A ' + arrow + '|' + text + '| B')
+        for arrow in ['<<-->>', '<<->>', '-->>', '->>', '--x', '-x', '--)', '-)', '-->', '->']:
+            cases['sequenceDiagram'].append('A' + arrow + 'B: ' + text)
+        for kind in ['sequenceDiagram', 'stateDiagram-v2']:
+            for side in ['left', 'right']:
+                cases[kind] += ['note ' + side + ' of A: ' + text,
+                                'note ' + side + ' of A\n' + text + '\nend note']
+        for kind in cases:
+            cases[kind] += ['accTitle: ' + text, 'accDescr: ' + text,
+                            'accDescr {\n' + text + '\n}']
+
+        def semantics(parsed):
+            return ({key: (n.label, n.order, n.parent, n.is_pseudo, n.is_end_shape)
+                     for key, n in parsed.nodes.items()},
+                    [(r.name, r.order) for r in parsed.roles],
+                    [(e.srcs, e.dsts, e.condition, e.order) for e in parsed.edges],
+                    [(name, order) for name, _, order in parsed.seq_steps])
+
+        for kind, statements in cases.items():
+            for statement in statements:
+                with self.subTest(kind=kind, statement=statement):
+                    source = kind + '\n' + statement
+                    md = self.write('forms.md', '```mermaid\n' + source + '\n```')
+                    expected = parse_diagram(extract_diagrams(md)[0])
+                    self.assertTrue(expected.supported, expected.error_reason)
+                    raw, = extract_diagrams(self.docx(''.join(paragraph(t) for t in source.split('\n'))))
+                    actual = parse_diagram(raw)
+                    self.assertTrue(actual.supported, actual.error_reason)
+                    self.assertEqual(raw.restorations, [])
+                    self.assertEqual(semantics(actual), semantics(expected))
+
+    def test_docx_many_punctuated_labels_and_prose_is_bounded(self):
+        lines = ['flowchart TD']
+        for index in range(1500):
+            lines += [f'subgraph Quy trình -- Bản {index}',
+                      f'A{index}[“Gửi đơn”] --> B{index}[Cấp 1 – trưởng phòng]', 'end']
+        path = self.docx(''.join(paragraph(t) for t in lines +
+                                ['Giải thích.', 'Áp dụng cho nhân viên (trừ thực tập sinh).']))
+        started = time.monotonic()
+        raw, = extract_diagrams(path)
+        parsed = parse_diagram(raw)
+        self.assertTrue(parsed.supported, parsed.error_reason)
+        self.assertEqual(len(parsed.nodes), 3000)
+        self.assertEqual(len(raw.restorations), 1500)
+        self.assertLess(time.monotonic() - started, 5)
 
     def test_positions_numbering_and_requirements(self):
         self.req.write_text(json.dumps({'scope': ['step'], 'requirements': [

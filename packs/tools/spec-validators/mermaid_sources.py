@@ -13,7 +13,8 @@ from mermaid_parser import (
     RawDiagram, extract_fenced_lines, read_text_checked, _FENCE_OPEN_RE,
     _FC_HEADER_RE, _ST_HEADER_RE, _SEQ_HEADER_RE, _strip_inline_comment,
     _FC_NODE_ID_RE, _FC_SHAPES, _find_closing_delim, _parse_fc_arrow,
-    preprocess_lines,
+    preprocess_lines, source_statement_hint, source_free_text, _statement_parts,
+    _SEQ_NOTE_START_RE, _ST_NOTE_START_RE,
 )
 from mermaid_tools import CSP, HEADERS
 
@@ -24,7 +25,6 @@ MAX_XML_DEPTH = 64
 _W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main}'
 _WS = 'http://purl.oclc.org/ooxml/wordprocessingml/main}'
 _MC = 'http://schemas.openxmlformats.org/markup-compatibility/2006}'
-_BODY = re.compile(r'^(?:\w[\w-]*|\[\*\])$|[\[\]{}():;"|<>~\u2010-\u2015\u2190-\u21ff]|--|==|^%%|^(?:subgraph|end|direction|state|note|participant|actor|alt|else|opt|loop|par|and|rect|critical|break|autonumber|title|activate|deactivate|classDef|class|style|linkStyle|click|accTitle|accDescr)\b', re.IGNORECASE)
 _AUTOCORRECT = re.compile('[\u2018\u2019\u201c\u201d\u2013\u2014\u2190-\u21ff]')
 _WORD_SYMBOL = re.compile(r'⟦w:sym [^⟧]*⟧')
 
@@ -325,8 +325,49 @@ def _restore_word_typography(diagram):
     first = cleaned[0][1].strip() if cleaned else ''
     flowchart = bool(_FC_HEADER_RE.fullmatch(_strip_inline_comment(first).partition(';')[0].strip()))
     sequence = first.startswith('sequenceDiagram')
+    kind = 'flowchart' if flowchart else 'sequenceDiagram' if sequence else 'stateDiagram'
+    # Lấy biên văn bản tự do từ parser trước khi quét delimiter và mũi tên.
+    # Không thử parse lại mọi tiền tố: tổng số ký tự được duyệt vẫn tuyến tính.
+    free_regions = {}
+    offset = 0
+    in_note = in_description = False
+    note_start = _SEQ_NOTE_START_RE if sequence else _ST_NOTE_START_RE
+    for _, line in diagram.lines:
+        stripped = line.strip()
+        if in_note:
+            free_regions[offset] = (offset + len(line), False)
+            in_note = stripped.casefold() != 'end note'
+        elif in_description:
+            close = line.find('}')
+            end = len(line) if close < 0 else close
+            free_regions[offset] = (offset + end, False)
+            in_description = close < 0
+        elif re.match(r'accDescr\s*\{', stripped):
+            start = line.index('{') + 1
+            close = line.find('}', start)
+            end = len(line) if close < 0 else close
+            free_regions[offset + start] = (offset + end, False)
+            in_description = close < 0
+        else:
+            if not flowchart and note_start.fullmatch(stripped):
+                in_note = True
+            part_offset = offset
+            for part in _statement_parts(line, split=True):
+                leading = len(part) - len(part.lstrip())
+                if region := source_free_text(kind, part.strip()):
+                    start, end, delimiter = region
+                    free_regions[part_offset + leading + start] = (part_offset + leading + end, delimiter)
+                part_offset += len(part) + 1
+        offset += len(line) + 1
     pos = 0
     while pos < len(text) and diagram.error_line is None:
+        if pos in free_regions:
+            end, delimiter = free_regions[pos]
+            if delimiter:
+                label(pos, end)
+            if end > pos:
+                pos = end
+                continue
         char = text[pos]
         if text.startswith('%%', pos):
             end = text.find('\n', pos)
@@ -404,7 +445,8 @@ def _restore_word_typography(diagram):
                 pos = end
                 continue
             if text.startswith(('--', '-.', '=='), pos):
-                match = _AUTOCORRECT.search(text, pos)
+                line_end = text.find('\n', pos)
+                match = _AUTOCORRECT.search(text, pos, len(text) if line_end < 0 else line_end)
                 if match:
                     fail(match.start(), f'Word autocorrect {match[0]!r} (U+{ord(match[0]):04X}): cú pháp cạnh không xác định')
                 break
@@ -491,13 +533,13 @@ def _word_sources(paragraphs):
                 active = RawDiagram(0, number, [line])
                 track(text.partition(';')[2])
             elif active is not None:
-                if not (in_quote or in_note or in_description) and stripped and not _BODY.search(stripped):
+                if not (in_quote or in_note or in_description) and stripped and not source_statement_hint(kind, stripped):
                     ended = active
                     flush()
                 else:
                     active.lines.append(line)
                     track(text)
-            elif ended is not None and stripped and _BODY.search(stripped):
+            elif ended is not None and stripped and source_statement_hint(kind, stripped):
                 if ended.error_line is None:
                     ended.error_line = number
                     ended.error_reason = (f'Đoạn {number}: còn dòng giống Mermaid sau chỗ kết thúc nguồn; '

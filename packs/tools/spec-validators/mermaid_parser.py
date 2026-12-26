@@ -500,6 +500,8 @@ def _scan_inline_closer(stmt: str, start: int, kind: str) -> tuple[int, str, str
     i = start
     while i < n:
         ch = stmt[i]
+        if ch == '\n' and not in_quote:
+            return None
         if in_quote:
             if escaped:
                 escaped = False
@@ -1120,6 +1122,73 @@ _SEQ_AND_RE = re.compile(r'^and(?:\s+(.*))?$')
 _SEQ_OPTION_RE = re.compile(r'^option(?:\s+(.*))?$')
 _SEQ_ARROW_RE = re.compile(r'<<-->>|<<->>|-->>|->>|--x|-x|--\)|-\)|-->|->')
 _SEQ_METADATA_RE = re.compile(r'^(?:title\s++\S.*|link\s++[^:]+:\s*\S.*|links\s++[^:]+:\s*\{.*\})$')
+
+
+def source_statement_hint(kind: str, stmt: str) -> bool:
+    """Nhận diện dòng cần giữ để parser kiểm tra, kể cả cú pháp Mermaid hỏng."""
+    if stmt.startswith('%%') or '⟦w:sym ' in stmt or re.search(r'--|->|==|~~~|-[.x)]|[–—][>]|[←-⇿]', stmt):
+        return True
+    node = _FC_NODE_ID_RE.match(stmt)
+    if node and re.fullmatch(r'\s*[–—]\s*\w[\w-]*', stmt[node.end():]):
+        return True
+    if node and any(stmt.startswith(opener, node.end()) for opener, _, _ in _FC_SHAPES):
+        return True
+    common = {'accTitle', 'accDescr'}
+    if kind in {'graph', 'flowchart'}:
+        keywords = common | {'subgraph', 'end', 'direction', 'classDef', 'class', 'style', 'linkStyle', 'click'}
+        # ID đơn, gắn class và nhóm node cũng là câu lệnh flowchart hợp lệ.
+        parsed = _parse_fc_node_spec(stmt, 0)
+        if parsed and (parsed[-1] == len(stmt) or stmt[parsed[-1]:].lstrip().startswith(('&', ';'))):
+            return True
+    elif kind == 'sequenceDiagram':
+        keywords = common | {'participant', 'actor', 'create', 'destroy', 'activate', 'deactivate',
+                             'autonumber', 'title', 'link', 'links', 'rect', 'box', 'alt', 'else',
+                             'opt', 'break', 'loop', 'par', 'and', 'critical', 'option', 'end', 'note'}
+    else:
+        keywords = common | {'state', 'direction', 'classDef', 'class', 'style', 'end', 'note'}
+        if stmt == '}' or _ST_DESC_RE.fullmatch(stmt):
+            return True
+    keyword = re.match(r'([A-Za-z]+)(?=\s|:|\{|$)', stmt)
+    return bool(keyword and (keyword[1] in keywords or
+                            (keyword[1].lower() == 'note' and 'note' in keywords)))
+
+
+def source_free_text(kind: str, stmt: str) -> tuple[int, int, bool] | None:
+    """Biên văn bản tự do từ cùng các mẫu mà parser dùng; bool chỉ vị trí delimiter."""
+    if re.match(r'acc(?:Title|Descr)\s*:', stmt):
+        return stmt.index(':') + 1, len(stmt), False
+    if kind in {'graph', 'flowchart'}:
+        for pattern, group in ((_FC_SUBGRAPH_ID_TITLE_RE, 2),
+                               (_FC_SUBGRAPH_PLAIN_RE, 1)):
+            if match := pattern.fullmatch(stmt):
+                # Quote chuẩn do bộ quét delimiter xử lý, kể cả nhãn nhiều dòng.
+                if match[group].lstrip().startswith('"'):
+                    return None
+                return *match.span(group), True
+        patterns = (_FC_CLASSDEF_RE, _FC_STYLE_RE, _FC_LINKSTYLE_RE, _FC_CLICK_RE)
+    elif kind == 'sequenceDiagram':
+        patterns = (_SEQ_PARTICIPANT_RE, _SEQ_RECT_RE, _SEQ_BOX_RE, _SEQ_BRANCH_OPEN_RE,
+                    _SEQ_ELSE_RE, _SEQ_LOOP_PAR_CRIT_RE, _SEQ_AND_RE, _SEQ_OPTION_RE,
+                    _SEQ_METADATA_RE)
+        if _SEQ_NOTE_SINGLE_RE.fullmatch(stmt):
+            return stmt.index(':') + 1, len(stmt), False
+        if _sequence_message(stmt):
+            return stmt.index(':') + 1, len(stmt), False
+    else:
+        if match := _ST_QUOTED_AS_RE.fullmatch(stmt):
+            return *match.span(1), False
+        if match := _ST_DESC_RE.fullmatch(stmt):
+            return *match.span(2), False
+        if match := _ST_TRANSITION_RE.fullmatch(stmt):
+            if match[3] is not None:
+                return *match.span(3), False
+        if _ST_NOTE_SINGLE_RE.fullmatch(stmt):
+            return stmt.index(':') + 1, len(stmt), False
+        patterns = (_FC_CLASSDEF_RE, _FC_STYLE_RE)
+    if any(pattern.fullmatch(stmt) for pattern in patterns):
+        # Các lệnh này được parser xử lý trước khi đọc node hay message.
+        return 0, len(stmt), False
+    return None
 
 
 def _sequence_message(stmt: str) -> tuple[str, str, str] | None:

@@ -84,15 +84,23 @@ deletion/`moveFrom`, giữ insertion; `mc:AlternateContent` lấy nhánh đầu 
 (`Choice` hoặc `Fallback`) để tránh đếm lặp. Tìm fence `mermaid` và nguồn không
 fence có header Mermaid hoàn chỉnh ở đầu dòng; câu như “graph databases …”
 không phải header. Nguồn không fence kết thúc trước header mới, fence mới,
-hoặc dòng văn xuôi không có dấu cú pháp Mermaid, từ khóa lệnh
-hay ID đơn. Văn bản trong quote nhiều dòng, note nhiều dòng hoặc `accDescr`
+hoặc dòng văn xuôi không có cạnh/mũi tên Mermaid, khai báo node (ID liền
+ngoặc mở) hay từ khóa của đúng loại sơ đồ. Dấu `:`, ngoặc, `;` và quote
+trong văn xuôi không tự biến dòng đó thành Mermaid. ID đơn, nhóm node và
+node gắn class hợp lệ của flowchart vẫn thuộc nguồn; mô tả `ID: …` thuộc
+stateDiagram. Dòng có cạnh hoặc khai báo node hỏng vẫn được giữ để parser
+trả `unsupported`. Văn bản trong quote nhiều dòng, note nhiều dòng hoặc `accDescr`
 đang mở tiếp tục thuộc nguồn. Đoạn/dòng trắng không đóng nguồn. Nếu sau dòng
 văn xuôi còn dòng giống Mermaid trước header hoặc fence kế tiếp, sơ đồ trả
 `unsupported` kèm số đoạn và cảnh báo ranh giới mơ hồ; không sinh findings trên
 nguồn có khả năng bị cắt. Dùng fence để xác định chính xác phạm vi.
 
-Dấu en/em dash, curly quote và glyph mũi tên bên trong nhãn node/cạnh được giữ
-như văn bản. Cặp `“…”` bao trọn vị trí delimiter nhãn được phục hồi thành
+Dấu en/em dash, curly quote và glyph mũi tên ở mọi vị trí văn bản tự do được giữ
+như văn bản: nhãn node/cạnh, tiêu đề subgraph, alias participant/actor, title,
+nhãn khối sequence, message, note một/nhiều dòng, mô tả state và
+`accTitle`/`accDescr`. Các biên này dùng cùng mẫu lệnh với parser của từng
+loại sơ đồ. Bộ quét nhãn cạnh nội tuyến không vượt qua ngắt dòng ngoài quote.
+Cặp `“…”` bao trọn vị trí delimiter nhãn được phục hồi thành
 `"…"`; cặp ở khai báo `subgraph`/`state` rõ nghĩa cũng được phục hồi.
 `–>`/`—>` ở vị trí mũi tên flowchart/state được phục hồi thành `-->`;
 sequence không tự phục hồi vì `->` và `-->` có nghĩa khác nhau.
