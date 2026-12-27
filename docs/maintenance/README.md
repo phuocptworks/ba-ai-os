@@ -7,7 +7,7 @@ Hướng dẫn này mô tả các hợp đồng cần giữ khi sửa nguồn. N
 
 ### Sync và công cụ
 
-`CORE_SKILLS` trong `core/engine.py` là nguồn danh sách 9 skill. Sync quản lý đúng
+`CORE_SKILLS` trong `core/engine.py` là nguồn danh sách 10 skill. Sync quản lý đúng
 các thư mục đó, skill cá nhân đã chọn cùng pack đã bật, chỉ gộp key `ba_ai_os_managed` của settings.json.
 File sửa tay, collision và symlink được bảo vệ; rollback xác minh hash trước khi ghi.
 
@@ -41,7 +41,7 @@ python3 -B scripts/clean_room_scan.py
 python3 -B scripts/allowlist_tool.py --verify
 ```
 
-Routing có dev 72 và held_out 60 prompt. Harness tính phân bố theo CORE_SKILLS,
+Routing có dev 81 và held_out 68 prompt. Harness tính phân bố theo CORE_SKILLS,
 yêu cầu ít nhất 6/5 positive mỗi skill ở dev/held_out và có negative. Gate cần ít
 nhất 2 repeats, ≥90% tổng, ≥80% từng skill, ≤10% negative false positive và 0 INVALID.
 Pilot không đạt gate. Offline/mock chỉ kiểm harness; xem [live eval](../../evals/README.md).
@@ -107,3 +107,46 @@ Kiểm `managed_local_skills`, ownership SHA-256 và `post_hashes` khi sửa eng
 Skill chưa quản lý phải được giữ nguyên, kể cả collision khi `--force`; rollback
 phải khôi phục ownership trước khi overlay bị bỏ chọn. Xem [hợp đồng engine](../../core/README.md)
 và [test runtime/overlay](../../tests/test_multiruntime_and_overlay.py).
+
+
+### Bảo trì local-memory 2.0
+
+Runtime kèm một model MIT 3,16 MB, chỉ cần Python stdlib. Dựng lại bằng
+`scripts/build_memory_model.py --source CACHE` (numpy chỉ dùng khi bảo trì).
+Hai lần dựng phải cùng SHA-256
+`7f15753c4a309f2077fbeb15801cb26d6aa6d6ba9773d90269aa256e8b9818d0`.
+Đo hai quy tắc tokenizer, BA top-3, XQuAD, thời gian và dung lượng 1.000 fact bằng
+`scripts/measure_memory.py --source CACHE --lab LAB`. Không đọc golden/full.
+Allowlist chỉ chấp nhận third-party cho
+`packs/tools/local-memory/memory_model.bin`; pack vẫn original/MIT. Xem README
+gói về các ngưỡng và THIRD_PARTY_NOTICES về toàn văn MIT và copyright model2vec đã được Coordinator xác minh.
+Sync thành công giữ năm backup mới nhất của mỗi runtime và luôn giữ bản state
+đang trỏ; không dọn symlink hay tên lạ.
+
+| Phép đo | Kết quả | Ngưỡng |
+| --- | --- | --- |
+| BA top 3, bộ chỉnh | 18/24 | ≥18/24 |
+| XQuAD vi→vi, 0 / mặc định | 95,75% / 95,75% | ≥94% ở mặc định |
+| XQuAD en→vi, 0 / mặc định | 77,50% / 76,75% | ≥74% ở mặc định |
+| XQuAD không dấu, 0 / mặc định | 94,25% / 94,25% | ≥91% ở mặc định |
+| Câu vô đáp án trả rỗng | **15/42 = 35,71%** | Mục tiêu ≥70%, **không đạt** |
+| Dựng chỉ mục 1.000 fact | 1,4057 giây | <10 giây |
+| Search 1.000 fact gồm khởi động, 5 lần | 0,2421–0,2742 giây | <0,4 giây |
+| Chỉ mục 1.000 fact | 827.392 byte | ≤2.700.000 byte |
+| Model | 3.163.062 byte | ≤5.000.000 byte |
+
+Quy tắc theo từng từ đạt XQuAD 95,75% / 76,75% / 94,25% ở threshold=0,
+và 95,75% / 76,25% / 94,25% ở mặc định; BA cũng 18/24. Giữ quy tắc 60% cả
+câu vì en→vi cao hơn. Chỉ chạy XQuAD một lượt sau khi chốt phần xếp hạng.
+
+Tỉ lệ trả rỗng **chưa đạt mục tiêu**. Giữ ngưỡng 0,25 để bảo toàn BA 18/24 và
+khả năng hỏi diễn đạt khác; đánh đổi là nhiều câu tiếng Việt không có đáp án
+vẫn ra ứng viên. Không tăng ngưỡng hoặc thay câu thử để làm đẹp số. Kết quả tìm
+kiếm không chứng minh kho có đáp án; agent cần đọc nội dung và kiểm nguồn.
+
+Khi kiểm bằng index/object Git tạm, giữ biến môi trường cho inventory nguồn.
+Fixture Git tự tạo trong test phải bỏ biến index, object và alternate-object;
+khi quét lịch sử fixture, thay toàn bộ môi trường để không trộn object nguồn.
+
+
+Đo lại T-010: nhãn khớp yếu ở kết quả đầu xuất hiện trên **6/24 câu có đáp án** và **9/42 câu không có đáp án**; kết quả rỗng không tính là khớp yếu. Nhãn dùng điểm <0,43 đồng thời trùng <60% từ có nghĩa, không đổi ngưỡng 0,25. `--json` là định dạng máy đọc: search/list/add giữ mảng, context trả object `notice` và `items`; dữ liệu bên trong vẫn cần kiểm nguồn.

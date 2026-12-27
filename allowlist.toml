@@ -20,22 +20,22 @@ sha256 = "0f0bf7c109cb2531aabbf4be030e34bba35386e4ab4b56c8e6a3e58ac7a65b1b"
 [files."README.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "50e239bd572c960bce8a6eb18b0eba99f08889040c4fd0a8b66addfe952c94d5"
+sha256 = "c40d1dc02a96a302e0397f4616f2425d609aadf3fb2b0da45b5c6d15103ddd26"
 
 [files."README.vi.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "6b8c2497e41a14f4efde431b936f2e42f5b91b6a5aee10e8e8a6eef55aec0a16"
+sha256 = "3b1178a4b156991fb1afbc6c932ff2332e7e4a38a20e693a489228744b578c74"
 
 [files."THIRD_PARTY_NOTICES.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "8ae0ef482478d9585e131ed728ea6f1c714b0a4969d89a6f3c3c2cc30b4dce38"
+sha256 = "ecbfaa63c52c81590957a77b9f0e02e00f57699a94d0104bf64d10cdf004c138"
 
 [files."allowlist.toml"]
 provenance = "original"
 license = "MIT"
-sha256 = "404f8e8fd599ef9934826b2709415387c112f4ca94d53a0ce2cba9318cec8516"
+sha256 = "461aecda4d20e62756d8e313e46776b05ec97db4efbd96dfcf8cc28f93f7d0e9"
 
 [files."check_env.py"]
 provenance = "original"
@@ -45,7 +45,7 @@ sha256 = "b9ba14c61675eaa8e0de496dc1c8ec8b1137a450aa38fd32c0353cded12eb771"
 [files."core/README.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "3637c910dee5f4b8cb3e2122a5851b20bae57b849210e463c71a56e5c7a54fb3"
+sha256 = "a4bb7eee3e2d02d4a1f0c7165881c3190ef094383c4e7337547c28f5c1b025ba"
 
 [files."core/__init__.py"]
 provenance = "original"
@@ -55,7 +55,7 @@ sha256 = "5be230fa13a76b43315ce684e1e849c7104db7aa30af69f7d91144b4b665e2d3"
 [files."core/engine.py"]
 provenance = "original"
 license = "MIT"
-sha256 = "81279bb1d39453ed9299d4d1106012befe012642590f7961adeacfc3af355e54"
+sha256 = "8a73e22dcadd3c02b9c745929e9c3c870ff7f177348b7f59a943c6a0f27d5a88"
 
 [files."core/pack_schema.py"]
 provenance = "original"
@@ -85,12 +85,17 @@ sha256 = "617fed860c1e8b15d29991f34ed22dc421bf49b0ab539b8b79fc27939045b0fa"
 [files."core/skills/ba-discovery-and-options/SKILL.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "16e8667fe376197ceba833787d57af9f74a8b6782e33b4aee1b48823a90be527"
+sha256 = "f057c5df8fa6fa6c6d1cc0b45276999452ec936d2092255f72b9380255e53633"
 
 [files."core/skills/ba-meeting-to-action/SKILL.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "9e27d26eed52b3d1dc000a781504a12a476c273eebfdae42c955cd0bbb6b7600"
+sha256 = "f98397d43717856ca21d308956c3db020bc9534197e456ae7f3f9e52dc5bee40"
+
+[files."core/skills/ba-memory/SKILL.md"]
+provenance = "original"
+license = "MIT"
+sha256 = "cd3a7bd50570980e39b2141d0f00c5ea512f7b5d55fc44b690674956dfeb3b5c"
 
 [files."core/skills/ba-requirement-spec/SKILL.md"]
 provenance = "original"
@@ -105,7 +110,7 @@ sha256 = "56763e3795a2f722ee1e1e1fe525f05dc363a8ba7af3d276ea5f0574847904db"
 [files."core/skills/ba-weekly-status/SKILL.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "bba625079756c04396ea4bce502e2fd4f00bff18298fbd91a99f1b84b11e7727"
+sha256 = "28521a309a0d84649b0c74ba86618bf2672dd26a8f1733e8901b3b83dde2fb41"
 
 [files."core/skills/ba-work-item-intake/SKILL.md"]
 provenance = "original"
@@ -130,7 +135,7 @@ sha256 = "722a8392877b2845db058ea75eaf9c92c8dde0f6051f3b439b49114a8a7ff2a7"
 [files."docs/ba-ai-pitfalls.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "b299ca8f589a93c1cb6a28b3dbabaafc6ee2783bfeedbac6fd5e11fd8b9612e9"
+sha256 = "9e9c1684f62fe387c0083d51387090f4e36e2cf358eecc87a136ef04522a0fc2"
 
 [files."docs/configuration.en.md"]
 provenance = "original"
@@ -145,17 +150,17 @@ sha256 = "657a3fddcf585b8fbf8a7f8a9e191c85ef2b1039ecd8321032d691ad9c3bc1b6"
 [files."docs/maintenance/README.en.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "5193180c9a9e57b1da1ac37b0e3e40aa82c56f4fef024ebe5a7849549089732d"
+sha256 = "6ddc7902e7199b0e60921e2439d25f09cc63eab4ab3f65c328e027be283bd985"
 
 [files."docs/maintenance/README.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "7d52ce179cb686c149b1fa84e5b792e77babcb88768a8512b459e225d4e6a3ff"
+sha256 = "776eba8538d00a71e1fa9c8e44c55b393132d94eb1c4ce455a4ce63bc4dbb52b"
 
 [files."evals/README.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "700503843b4ff125dc83cd7c893a7a1b4794b87128f2e5334ed482fc269623ff"
+sha256 = "29e396e2aad31900037fc99a248d822c1f59c6fd8b0c798c66452697193b743c"
 
 [files."evals/routing_eval.py"]
 provenance = "original"
@@ -165,7 +170,7 @@ sha256 = "058a5bf2870b23e03752a42c77254b70bb200b7e970af720ef303cb70ebc5031"
 [files."evals/routing_prompts.json"]
 provenance = "original"
 license = "MIT"
-sha256 = "fd1f801d26c584b6345a059571720197b123e906eb713056692a4b3b05b44d05"
+sha256 = "b32081f593e3c9828e05dd006ae982082d32ea89cd4440fa95e20506ac943074"
 
 [files."evals/spec_lock.py"]
 provenance = "original"
@@ -250,32 +255,47 @@ sha256 = "1e86e042b5a49503aabc739a4d931d4e838acf2126904ddb680dcd7e231821a7"
 [files."packs/tools/local-memory/README.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "e397b83d6935d31d0a7867c320c2e93a9c6e6eccc4d13295faa1c218c4021a40"
+sha256 = "b409079f3f1e27db965c8f8e75f6e385f4ace898d34ba470cef62d0647c331dd"
 
 [files."packs/tools/local-memory/adapters/antigravity.json"]
 provenance = "original"
 license = "MIT"
-sha256 = "eacc9d96cf022951edeab547055408cf77382c693b91ab4368fc326c44a8a81c"
+sha256 = "6e286a36c1a661566d72f49c96b9a32cd2a808311cc23cd3cb631cb56f51a095"
 
 [files."packs/tools/local-memory/adapters/claude-code.json"]
 provenance = "original"
 license = "MIT"
-sha256 = "02013d8f5223d5c1843aa77188d91ff610bb75cb50c1ab8a30bedfd477f1685e"
+sha256 = "77813c2f6acfbc99bf0d8fb5548d6979d6888304354541eebbf1cf1f7da05c3f"
 
 [files."packs/tools/local-memory/adapters/codex.json"]
 provenance = "original"
 license = "MIT"
-sha256 = "dcfebc00d3ff4bf8435bb169779d75add7b19ca40a352ca7fd13f3b11699d1a9"
+sha256 = "15194b0e361fc44d9770b3c7f3fb56117fd1443537b8351419af9e66f564fdcf"
 
 [files."packs/tools/local-memory/local_memory.py"]
 provenance = "original"
 license = "MIT"
-sha256 = "bb4e22152b9202b5146b54bd6220a855d2e3ac8bea6c7429cffbbc8bcc07ca22"
+sha256 = "f4f17640cfeb3ebd751abc164eeb235b45156805018aee750fa8570424092578"
+
+[files."packs/tools/local-memory/memory_model.bin"]
+provenance = "third-party"
+license = "MIT"
+sha256 = "7f15753c4a309f2077fbeb15801cb26d6aa6d6ba9773d90269aa256e8b9818d0"
+
+[files."packs/tools/local-memory/memory_store.py"]
+provenance = "original"
+license = "MIT"
+sha256 = "dd3980dca47ea3de21a4980de2587ed762b5b76ee1f489c1b49a668aa155dffc"
+
+[files."packs/tools/local-memory/memory_vectors.py"]
+provenance = "original"
+license = "MIT"
+sha256 = "ef36af046d0c932cad6c8bdd4cf24267f20758fbf2114462dd39c5db6005a4ef"
 
 [files."packs/tools/local-memory/pack.json"]
 provenance = "original"
 license = "MIT"
-sha256 = "fcaacd9844dc64881f66670f553bf7fbbce5a868e7c7caaedf9a9eceecafb0e1"
+sha256 = "94978b17d15b993292faf822980edb052427738d75fad0651d15e33659b39648"
 
 [files."packs/tools/office-docs/README.md"]
 provenance = "original"
@@ -465,7 +485,7 @@ sha256 = "0446a90e0552d137f0bfde08e5f6bdd98c3ab99248963da7f52230515265f7ef"
 [files."sample-project/README.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "91c00f935716d8773505d6bb24094b9fabad06f50e98efbe881e8c1e6e4108b1"
+sha256 = "94b7ae001804a65091d881df8ce4812ea71ad4935e4109d92a1f2b0b3cdcc84d"
 
 [files."sample-project/api-booking.openapi.json"]
 provenance = "original"
@@ -545,7 +565,7 @@ sha256 = "a9e375b13e7cb55aebce008962c9b39430ae586bcb8535a7035d09d409655afc"
 [files."scripts/README.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "f90775e7c0b9ec862914cd79614771e46c33b32bb16cc9cac72467fe5a72fd53"
+sha256 = "e14da2ce36b7fec1da2588f000d290a68020e48c0980d6284584201a974c385a"
 
 [files."scripts/__init__.py"]
 provenance = "original"
@@ -555,7 +575,12 @@ sha256 = "5be230fa13a76b43315ce684e1e849c7104db7aa30af69f7d91144b4b665e2d3"
 [files."scripts/allowlist_tool.py"]
 provenance = "original"
 license = "MIT"
-sha256 = "922a8918c49fcd6d5c24a12fdf6c12af03eae4d7a401aa4b08b2f53a33c29a57"
+sha256 = "ee810da2de140ee8a64ed4542fdc25223d714df640ab8427b608da677d12e4f3"
+
+[files."scripts/build_memory_model.py"]
+provenance = "original"
+license = "MIT"
+sha256 = "e22f748771cde9db0359250946f2966ed45e724cb040707e09a10862ce475c65"
 
 [files."scripts/clean_room_scan.py"]
 provenance = "original"
@@ -566,6 +591,11 @@ sha256 = "6a107b21749b6cee0b8e278f7fc276ea683ad85d39740907b4a109269456798f"
 provenance = "original"
 license = "MIT"
 sha256 = "38f70a48b897dd63aa89a5ec198e5f7494b8e213279aa60a7c635de15f27adc0"
+
+[files."scripts/measure_memory.py"]
+provenance = "original"
+license = "MIT"
+sha256 = "8b5155c72f690ae87f475d8f4f965a1df7449dd3ce986416a7102a20e5584f7f"
 
 [files."setup.py"]
 provenance = "original"
@@ -580,12 +610,12 @@ sha256 = "09d43b617b4627f661f62c243d704d5b8cc4d04a52c13d76b82b6bb29352b8de"
 [files."tests/helpers.py"]
 provenance = "original"
 license = "MIT"
-sha256 = "62392eb67cdcc19366d8d32d6868cbc98c224e58b2cd200020a4e0940c893d9f"
+sha256 = "8a006b71f7e67b41d82220f757a6a4f83e2c4121eb0cdc3df7720fe1e2fb47be"
 
 [files."tests/test_clean_room.py"]
 provenance = "original"
 license = "MIT"
-sha256 = "7c2cb3c04faca434ff38d20a6e08965bf40df01127558d2ba3c7b000f0a753a8"
+sha256 = "8642473a567cdf9f4a06da501a8b142e29263dab039a48b474822b51f2176ec8"
 
 [files."tests/test_data_factory.py"]
 provenance = "original"
@@ -622,6 +652,16 @@ provenance = "original"
 license = "MIT"
 sha256 = "a14ba83751f55ed83a233cfb56a58303a857ab39bfac81945c08b5ee4cd1945e"
 
+[files."tests/test_memory_review.py"]
+provenance = "original"
+license = "MIT"
+sha256 = "83d64ed4e458d643c1ce0845c0e66a65a04f750a1d4be2f1eed9eb1f74457a82"
+
+[files."tests/test_memory_v2.py"]
+provenance = "original"
+license = "MIT"
+sha256 = "52eb71c0cd8b6c2aea78386504c4d803134fd11798d8403253d729d83a63bd7d"
+
 [files."tests/test_multiruntime_and_overlay.py"]
 provenance = "original"
 license = "MIT"
@@ -635,7 +675,7 @@ sha256 = "26bbe53dff3872f60a447be4266647d5d45cab7210bc0741b89867db13c923e0"
 [files."tests/test_p2_skills.py"]
 provenance = "original"
 license = "MIT"
-sha256 = "8537d250e7d5f18f7a7a49e7292f4f570f27cfbee6e15dd0200a8fb483a8c20e"
+sha256 = "0dbf1b60fd5fe76c848b2e25aa8024d786e0b296704969aebd2403f77bcb7b29"
 
 [files."tests/test_pack_contract.py"]
 provenance = "original"
@@ -645,7 +685,7 @@ sha256 = "73c809a4215a0bdd186273b28322e3c0cae1c83f8eb509e852db7801d43b5cbc"
 [files."tests/test_routing_eval.py"]
 provenance = "original"
 license = "MIT"
-sha256 = "97eaf721bb3f1b6fbd73ca9f1e6109598e08457355dfec8ec333bd2f98071c5f"
+sha256 = "99ef3d646f97d064ee48cb23ada30711cc64f16726027a382b943ce9dc34ddf4"
 
 [files."tests/test_semantic_contract.py"]
 provenance = "original"
@@ -655,7 +695,7 @@ sha256 = "c4c389c26fa713b5daabf588aa82f5743ddc44d4bf84144ddf678f00497866c1"
 [files."tests/test_setup_sync.py"]
 provenance = "original"
 license = "MIT"
-sha256 = "6606ec51b2e6226328462f1da1640385b395af64006e614c5f10530923ba7e46"
+sha256 = "cec3c4e2dc895da5173a2345893fff0a3262978d62acb62ee94a847248381b36"
 
 [files."tests/test_spec_lock.py"]
 provenance = "original"

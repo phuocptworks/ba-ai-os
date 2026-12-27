@@ -30,3 +30,29 @@ python3 -m unittest tests.test_licenses tests.test_clean_room tests.test_p2_skil
 
 Manifest cũ sẽ làm test SHA thất bại sau sửa nguồn cho tới khi Coordinator tái sinh.
 Worker không được sửa manifest hoặc Git theo task packet thì phải báo rõ gate này.
+
+### Model bộ nhớ cục bộ
+
+`build_memory_model.py --source CACHE --output MODEL` dùng numpy khi bảo trì,
+đọc `potion/tokenizer.json`, `model.safetensors` và `data/freq.pkl` đã có cục bộ;
+không tải mạng. Cache pickle phải đến từ nguồn tin cậy. Chọn 30.000 token từ
+bảng tần suất Wikipedia tiếng Việt/Simple English, thêm ký tự đơn và token bỏ
+dấu theo cấu hình (30000, 2). Lượng tử trực tiếp 256 chiều/4 bit, nén zlib xác
+định. Hai lần dựng cùng input phải có cùng SHA-256. Runtime không cần numpy.
+
+`measure_memory.py --source CACHE --lab LAB` cần pyarrow để đọc XQuAD, đọc duy
+nhất `lab/t.py` bằng AST để lấy bộ BA, không đọc golden/full. Thử cả quy tắc
+60% cả câu và theo từ bằng `Model`/`Store.search` thật, in top-3, thời gian
+index/search 1.000 fact, dung lượng chỉ mục và model. XQuAD đo cùng một lượt
+với threshold=0 và ngưỡng mặc định; thêm 42 câu vô đáp án tự viết, chia đều
+có dấu/không dấu/English trên kho BA. Bộ BA 24 câu đã dùng hạ ngưỡng 0,43
+xuống 0,25 nên là bộ chỉnh, không phải số đo độc lập. Dùng dữ liệu tổng hợp
+trong TemporaryDirectory, không thêm dữ liệu thử vào repo.
+
+Allowlist giữ pack original/MIT. Chỉ đường dẫn cứng
+`packs/tools/local-memory/memory_model.bin` có provenance `third-party`; tên
+file cùng loại ở đường dẫn khác hoặc binary khác đều không được dùng ngoại lệ.
+Worker dùng index/object tạm theo [hướng dẫn bảo trì](../docs/maintenance/README.md)
+để kiểm file mới mà không sửa index thật.
+
+`measure_memory.py` also counts weak top hits separately for the 24 answerable BA questions and 42 unanswerable questions; empty results are not weak hits.

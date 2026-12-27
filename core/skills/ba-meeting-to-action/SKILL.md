@@ -32,7 +32,9 @@ what did not run and which pack would enable it.
 4. Use Decision ID | Agreed text | Evidence | Consequence. Pending proposals
    remain open questions; silence does not establish consent.
 5. When local recording is requested, read .ba-os first and preserve unrelated text.
-   Use `python3 -B ~/.claude/ba-ai-os/packs/local-memory/local_memory.py . write --path facts.md --text CONTENT`
+   Retrieve related facts with `local_memory.py . context "meeting topic" "English paraphrase"`.
+   Show standalone facts with source/entities/relations for approval, then use
+   `python3 -B ~/.claude/ba-ai-os/packs/local-memory/local_memory.py . add --text CONTENT --source MEETING_ID`
    for agreed facts, and `write --path decisions/ADR-NNN.md --text CONTENT` for
    supported decisions with an unused ID. Keep meeting date and evidence references.
 6. Read back every changed note. Track unresolved actions locally; do not create

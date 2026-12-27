@@ -23,7 +23,8 @@ tables/spec text. If spec-validators is disabled, mark validation unexecuted. St
 what did not run and which pack would enable it.
 
 ## Discovery and decision proposal
-1. Read the problem brief and cited evidence. Identify stakeholders only from
+1. Retrieve earlier evidence using `local_memory.py . context "problem topic" "English paraphrase"`.
+   Read the problem brief and cited evidence. Identify stakeholders only from
    sources; mark unknown constraints, costs, ownership and deadlines TBD.
 2. State the problem, affected actors, desired outcomes, constraints and evidence gaps.
    Confirm that the requested deliverable is a direction choice without approval.
@@ -36,6 +37,8 @@ what did not run and which pack would enable it.
 6. If local saving is requested, use
    `python3 -B ~/.claude/ba-ai-os/packs/local-memory/local_memory.py . write --path decisions/ADR-NNN.md --text CONTENT`.
    Read back; only label Accepted after explicit evidence of agreement.
+   For approved standalone facts, show their source/entities/relations first, then
+   use `local_memory.py . add --text CONTENT --source ADR-NNN --entity ENTITY`.
 
 ## Optional decision deck
 Build decision.json with `slides` (layout title, bullets or table) then run

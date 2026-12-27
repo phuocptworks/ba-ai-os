@@ -503,6 +503,69 @@
       "prompt": "How does a SHA-256 file cache work? Explain the idea without changing code.",
       "expected_skill": null,
       "rationale": "The request asks for general assistance or format conversion without a core BA deliverable."
+    },
+    {
+      "id": "dev-073",
+      "split": "dev",
+      "prompt": "Nhớ giúp dự án có .ba-os/: API trả 409 khi trùng lịch; nguồn ADR-002.",
+      "expected_skill": "ba-memory",
+      "rationale": "Route by the requested deliverable; local recall is distinct from minutes, weekly synthesis and connected Agent Memory."
+    },
+    {
+      "id": "dev-074",
+      "split": "dev",
+      "prompt": "Dự án này đã chốt gì về thời hạn lưu dữ liệu? Có .ba-os/ và chưa nối Agent Memory.",
+      "expected_skill": "ba-memory",
+      "rationale": "Route by the requested deliverable; local recall is distinct from minutes, weekly synthesis and connected Agent Memory."
+    },
+    {
+      "id": "dev-075",
+      "split": "dev",
+      "prompt": "Recall the earlier booking convention from this project .ba-os/ memory.",
+      "expected_skill": "ba-memory",
+      "rationale": "Route by the requested deliverable; local recall is distinct from minutes, weekly synthesis and connected Agent Memory."
+    },
+    {
+      "id": "dev-076",
+      "split": "dev",
+      "prompt": "Lưu vào bộ nhớ cục bộ quy tắc đã duyệt này, chưa cần biên bản họp.",
+      "expected_skill": "ba-memory",
+      "rationale": "Route by the requested deliverable; local recall is distinct from minutes, weekly synthesis and connected Agent Memory."
+    },
+    {
+      "id": "dev-077",
+      "split": "dev",
+      "prompt": "Ghi fact độc lập cho quyết định đã được xác nhận vào .ba-os/, kèm nguồn và thực thể.",
+      "expected_skill": "ba-memory",
+      "rationale": "Route by the requested deliverable; local recall is distinct from minutes, weekly synthesis and connected Agent Memory."
+    },
+    {
+      "id": "dev-078",
+      "split": "dev",
+      "prompt": "Hỏi lại quyết định trong báo cáo tuần cũ từ .ba-os/; chỉ tìm quyết định đó.",
+      "expected_skill": "ba-memory",
+      "rationale": "Route by the requested deliverable; local recall is distinct from minutes, weekly synthesis and connected Agent Memory."
+    },
+    {
+      "id": "dev-079",
+      "split": "dev",
+      "prompt": "Từ transcript này viết MOM rồi lưu các fact đã đồng thuận vào bộ nhớ cục bộ.",
+      "expected_skill": "ba-meeting-to-action",
+      "rationale": "Route by the requested deliverable; local recall is distinct from minutes, weekly synthesis and connected Agent Memory."
+    },
+    {
+      "id": "dev-080",
+      "split": "dev",
+      "prompt": "Tổng hợp ba nguồn thành báo cáo tuần, tra lại fact trong .ba-os/ khi cần.",
+      "expected_skill": "ba-weekly-status",
+      "rationale": "Route by the requested deliverable; local recall is distinct from minutes, weekly synthesis and connected Agent Memory."
+    },
+    {
+      "id": "dev-081",
+      "split": "dev",
+      "prompt": "This project already has Agent Memory connected; use its project skill to recall a fact.",
+      "expected_skill": null,
+      "rationale": "Route by the requested deliverable; local recall is distinct from minutes, weekly synthesis and connected Agent Memory."
     }
   ],
   "held_out": [
@@ -925,6 +988,62 @@
       "prompt": "Explain the MIT license in plain language, without project planning.",
       "expected_skill": null,
       "rationale": "The request asks for general assistance or format conversion without a core BA deliverable."
+    },
+    {
+      "id": "held_out-061",
+      "split": "held_out",
+      "prompt": "Trong .ba-os/ có quy ước đặt tên nào đã thống nhất trước đây?",
+      "expected_skill": "ba-memory",
+      "rationale": "Route by the requested deliverable; local recall is distinct from minutes, weekly synthesis and connected Agent Memory."
+    },
+    {
+      "id": "held_out-062",
+      "split": "held_out",
+      "prompt": "Nhớ giúp lựa chọn ngôn ngữ đã được duyệt cho dự án có .ba-os/.",
+      "expected_skill": "ba-memory",
+      "rationale": "Route by the requested deliverable; local recall is distinct from minutes, weekly synthesis and connected Agent Memory."
+    },
+    {
+      "id": "held_out-063",
+      "split": "held_out",
+      "prompt": "Find the historical refund decision in local .ba-os/; no weekly report needed.",
+      "expected_skill": "ba-memory",
+      "rationale": "Route by the requested deliverable; local recall is distinct from minutes, weekly synthesis and connected Agent Memory."
+    },
+    {
+      "id": "held_out-064",
+      "split": "held_out",
+      "prompt": "Lưu một fact được chốt trong cuộc họp trước vào bộ nhớ .ba-os/, không làm MOM.",
+      "expected_skill": "ba-memory",
+      "rationale": "Route by the requested deliverable; local recall is distinct from minutes, weekly synthesis and connected Agent Memory."
+    },
+    {
+      "id": "held_out-065",
+      "split": "held_out",
+      "prompt": "Which earlier project decision mentions OTP? Search the local .ba-os/ memory.",
+      "expected_skill": "ba-memory",
+      "rationale": "Route by the requested deliverable; local recall is distinct from minutes, weekly synthesis and connected Agent Memory."
+    },
+    {
+      "id": "held_out-066",
+      "split": "held_out",
+      "prompt": "Cần biên bản buổi họp này với quyết định và action items, có ghi fact cục bộ.",
+      "expected_skill": "ba-meeting-to-action",
+      "rationale": "Route by the requested deliverable; local recall is distinct from minutes, weekly synthesis and connected Agent Memory."
+    },
+    {
+      "id": "held_out-067",
+      "split": "held_out",
+      "prompt": "Cập nhật STATUS tuần này từ backlog và note, dùng bộ nhớ để tra quyết định cũ.",
+      "expected_skill": "ba-weekly-status",
+      "rationale": "Route by the requested deliverable; local recall is distinct from minutes, weekly synthesis and connected Agent Memory."
+    },
+    {
+      "id": "held_out-068",
+      "split": "held_out",
+      "prompt": "Remember my personal lunch preference; this is unrelated to a project.",
+      "expected_skill": null,
+      "rationale": "Route by the requested deliverable; local recall is distinct from minutes, weekly synthesis and connected Agent Memory."
     }
   ]
 }

@@ -9,6 +9,7 @@ import json
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import stat
 import sys
@@ -56,10 +57,11 @@ MANAGED_KEY = 'ba_ai_os_managed'
 CORE_SKILLS = ('ba-requirement-spec', 'ba-work-item-intake', 'ba-backlog-audit',
                'ba-verify-and-demo', 'ba-weekly-status',
                'ba-discovery-and-options', 'ba-meeting-to-action',
-               'ba-change-impact', 'ba-api-ui-blueprint')
+               'ba-change-impact', 'ba-api-ui-blueprint', 'ba-memory')
 
 
 SKILL_PACKS = {
+    'ba-memory': ('local-memory',),
     'ba-requirement-spec': ('office-docs',),
     'ba-work-item-intake': ('csv-json-tracker',),
     'ba-backlog-audit': ('csv-json-tracker', 'office-docs'),
@@ -425,6 +427,33 @@ def snapshot(home, paths, runtime='claude-code'):
     return directory
 
 
+def prune_backups(home, runtime='claude-code'):
+    """Giữ năm snapshot mới nhất và snapshot mà state đang trỏ tới."""
+    layout = RUNTIME_LAYOUTS[runtime]
+    try:
+        base = safe_path(home, layout['backups_dir'])
+        state = load_json(safe_path(home, layout['state_file']))
+        active = state.get('last_backup_dir')
+        if not base.is_dir():
+            return
+        candidates = []
+        for p in base.iterdir():
+            if p.is_symlink() or not p.is_dir() or not re.fullmatch(r'\d{8}T\d{12}Z', p.name):
+                continue
+            if not (p / 'snapshot.json').is_file() or any(c.is_symlink() for c in p.rglob('*')):
+                continue
+            candidates.append(p)
+        for p in sorted(candidates, reverse=True)[5:]:
+            if p.relative_to(home).as_posix() != active:
+                try:
+                    shutil.rmtree(p)
+                except OSError:
+                    continue
+    except (OSError, ValueError):
+        # Dọn cache là best effort; không làm hỏng sync đã thành công.
+        pass
+
+
 def rollback(home, _recovery_paths=(), runtime=None, repo=None):
     profile = read_profile(repo, optional=True) if repo is not None else {}
     run_independently(runtimes(profile, runtime),
@@ -659,6 +688,7 @@ def sync_runtime(repo, home, dry_run=False, force=False, runtime='claude-code'):
         print('OK: dry-run; chưa ghi file hoặc tạo backup.')
         return
     if not changes and not removed and not settings_changed and previous and managed == old_hashes and skipped == previous.get('skipped_skills', {}) and 'post_hashes' in previous and previous.get('ba_ai_os_version') == VERSION:
+        prune_backups(home, runtime)
         print('OK: không cần ghi; giữ backup trước đó.')
         return
     paths = set(changes) | removed | {settings_file, state_file}
@@ -691,6 +721,7 @@ def sync_runtime(repo, home, dry_run=False, force=False, runtime='claude-code'):
         atomic_write(state_path, encoded(recovery))
         rollback_runtime(home, _recovery_paths=paths, runtime=runtime)
         raise
+    prune_backups(home, runtime)
     print('OK: sync đã lưu managed-state và backup: ' + runtime)
 
 

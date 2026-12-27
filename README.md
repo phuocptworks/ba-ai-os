@@ -26,7 +26,7 @@ A client says: *"We want quick confirmation and some way to handle late cancella
 | The late cancellation fee is 100,000 VND | **Open question:** Is there a late cancellation fee, and how is it calculated? |
 | The backlog has no issues | The `owner` column is missing, so unassigned tickets **cannot be assessed** |
 
-A plausible number that nobody approved is the most dangerous thing in a spec. All 9 skills share one set of rules that makes the AI stop and ask. See all [10 AI pitfalls for IT BAs](docs/ba-ai-pitfalls.md).
+A plausible number that nobody approved is the most dangerous thing in a spec. All 10 skills share one set of rules that makes the AI stop and ask. See all [10 AI pitfalls for IT BAs](docs/ba-ai-pitfalls.md).
 
 ## What do you have?
 
@@ -43,6 +43,7 @@ You don't need to know how to write prompts. Say what you need in plain language
 | A backlog nobody has cleaned up | Items with no owner, no acceptance criteria or no recent update (Excel) | `ba-backlog-audit` |
 | Approved acceptance criteria | Test cases, a requirement coverage table, demo data (Excel) | `ba-verify-and-demo` |
 | A week of backlog and notes | A weekly report (Word or PowerPoint) | `ba-weekly-status` |
+| Earlier project decisions in `.ba-os/` | Local fact recall with IDs, sources and history | `ba-memory` |
 
 ![Excel sheet listing tickets with no owner, no acceptance criteria or no recent update, next to an HTML booking wireframe](docs/assets/sample-output.png)
 
@@ -102,7 +103,7 @@ Want to try it without using your AI quota? This command only runs Python on you
 python3 -B packs/tools/csv-json-tracker/tracker.py audit sample-project/backlog.csv --require owner,acceptance_criteria --as-of 2026-12-14
 ```
 
-The [HomeCare sample project](sample-project/README.md) has data and suggested prompts for all 9 skills.
+The [HomeCare sample project](sample-project/README.md) has data and suggested prompts for all 10 skills.
 
 ## Shared safety rules
 
@@ -141,4 +142,14 @@ The Python tools process files on your machine. What you give Claude Code, Codex
 
 [Configuration](docs/configuration.en.md) · [Maintenance](docs/maintenance/README.en.md) · [Skill evals](evals/README.md) · [Optional components](THIRD_PARTY_NOTICES.md)
 
-The code and all 9 skills use the [MIT License](LICENSE).
+The code and all 10 skills use the [MIT License](LICENSE).
+
+Local memory bundles one 3.16 MB MIT model; runtime code uses Python stdlib. See [notices](THIRD_PARTY_NOTICES.md).
+
+Local-memory 2.0 includes semantic recall and history. The BA tuning set scores
+18/24; default-threshold XQuAD scores 95.75% / 76.75% / 94.25% (vi/en/unaccented).
+Unanswerable-query rejection is 15/42 (35.71%), below the 70% target: inspect
+returned candidates and sources. See [measurements and limitations](docs/maintenance/README.en.md#local-memory-20-maintenance).
+
+
+T-010 remeasurement: the top hit is marked weak for **6/24 answerable questions** and **9/42 unanswerable questions**; empty results are not weak hits. The label requires score <0.43 and meaningful-word coverage <60%; the 0.25 threshold stays unchanged. `--json` is machine-readable: search/list/add keep arrays, context returns a `notice` and `items` object. Verify the sources of all returned data.

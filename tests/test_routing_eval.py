@@ -39,11 +39,11 @@ class RoutingTests(unittest.TestCase):
     def test_dataset_exact_counts_and_unique_prompts(self):
         data = self.data()
         self.assertTrue(routing.validate_dataset(data))
-        self.assertEqual(len(data['dev']), 72)
-        self.assertEqual(len(data['held_out']), 60)
-        self.assertEqual(sum(p['expected_skill'] is None for p in data['dev']), 18)
-        self.assertEqual(sum(p['expected_skill'] is None for p in data['held_out']), 15)
-        self.assertEqual(len({p['prompt'] for rows in data.values() for p in rows}), 132)
+        self.assertEqual(len(data['dev']), 81)
+        self.assertEqual(len(data['held_out']), 68)
+        self.assertEqual(sum(p['expected_skill'] is None for p in data['dev']), 19)
+        self.assertEqual(sum(p['expected_skill'] is None for p in data['held_out']), 16)
+        self.assertEqual(len({p['prompt'] for rows in data.values() for p in rows}), 149)
 
     def test_dataset_bad_count_duplicate_id_and_unknown_label(self):
         data = self.data()
@@ -169,13 +169,13 @@ class RoutingTests(unittest.TestCase):
 
     def test_gate_overall_accuracy_boundary(self):
         rows = self.rows()
-        # 14/144 errors are below 10%; distribute to preserve per-skill >=80%.
-        for skill in CORE_SKILLS[:7]:
+        # 16/162 lỗi dưới 10%; phân bố để từng skill vẫn đạt >=80%.
+        for skill in CORE_SKILLS[:8]:
             subset = [r for r in rows if r['expected'] == skill]
             for row in subset[:2]:
                 row['predicted'] = None
         self.assertTrue(routing.score(rows, True)['gate_pass'])
-        [r for r in rows if r['expected'] == CORE_SKILLS[7]][0]['predicted'] = None
+        [r for r in rows if r['expected'] == CORE_SKILLS[8]][0]['predicted'] = None
         self.assertFalse(routing.score(rows, True)['gate_pass'])
 
     def test_gate_per_skill_eighty_percent(self):

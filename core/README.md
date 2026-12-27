@@ -1,6 +1,6 @@
 # Core setup và Safe Skill Sync
 
-`engine.py` dùng `RUNTIME_LAYOUTS` để quản lý công cụ, chín `CORE_SKILLS`, overlay
+`engine.py` dùng `RUNTIME_LAYOUTS` để quản lý công cụ, mười `CORE_SKILLS`, overlay
 cá nhân và một key settings cho từng runtime. Claude Code giữ nguyên đường dẫn
 `.ai-os/managed-state.json`. `pack_schema.py`
 kiểm hợp đồng pack/adapter; `safety-floor.md` là nguồn block Safety Floor nhúng.
@@ -39,7 +39,7 @@ khôi phục baseline hash. Không có `--force` cho rollback. Khi skill root v�
 thành symlink, sync giữ hash trước đó, không đọc xuyên symlink; rollback từ chối
 cho tới khi cây thật được khôi phục.
 
-Canary kiểm mọi hash đã quản lý và yêu cầu đủ chín SKILL.md trong state; chỉ
+Canary kiểm mọi hash đã quản lý và yêu cầu đủ mười SKILL.md trong state; chỉ
 collision/symlink được miễn điều kiện hiện diện. Skill riêng chỉ thuộc phạm vi quản lý khi có tên trong `managed_local_skills`;
 file thuộc skill không có tên trong danh sách bị từ chối, kể cả tên bắt đầu bằng `ba-`. Các thư mục rỗng do quản lý được
 prune, nhưng không xóa `.claude/skills` hoặc skill anh em của người dùng.
@@ -51,7 +51,7 @@ python3 -m unittest tests.test_setup_sync tests.test_p2_skills -v
 ### Doctor và pack mặc định
 
 Phiên bản `1.2.0` mặc định gồm `local-memory`, `test-data-factory`,
-`csv-json-tracker`, `office-docs`, `spec-validators`; `CORE_SKILLS` gồm chín skill. Sync cảnh báo profile cũ thiếu pack và nhắc `setup.py init --upgrade-profile`.
+`csv-json-tracker`, `office-docs`, `spec-validators`; `CORE_SKILLS` gồm mười skill. Sync cảnh báo profile cũ thiếu pack và nhắc `setup.py init --upgrade-profile`.
 Doctor kiểm canary, schema pack/adapter, các file pack theo SHA-256 và metadata
 `doctor_checks`. Ngoài `manifest`/`sha256`, chỉ chấp nhận grammar
 `python3 -B {pack_dir}/script.py --help`, chạy bằng interpreter hiện tại không qua
@@ -137,3 +137,17 @@ python3 -B setup.py rollback --runtime antigravity
 `check_env.py` phát hiện `agy`, `codex` qua PATH và đọc `--version` nếu có. Đây là kiểm
 tra tùy chọn; doctor Antigravity và Codex cũng không yêu cầu Claude Code. Bộ test dùng HOME
 tạm và mock CLI, nên không đo khả năng routing hay chạy prompt trên runtime thật.
+
+### Bộ nhớ 2.0 và dọn snapshot
+
+Skill lõi thứ mười `ba-memory` dùng `local-memory` cho fact, context và quan hệ.
+Ba workflow meeting, weekly và discovery dùng `add` cho fact đã duyệt, `context`
+để đọc; `write` vẫn dành cho STATUS/ADR. Model MIT được copy cùng pack cho mỗi
+runtime, không cài dependency Python thêm.
+
+Sau sync thành công (kể cả no-op), engine giữ năm snapshot có tên timestamp mới
+nhất của riêng runtime và luôn giữ thư mục state đang trỏ. Chỉ dọn thư mục đúng
+mẫu do engine tạo có snapshot.json; bỏ qua symlink ở mọi cấp và tên lạ. Không
+dọn trong dry-run hoặc khi sync thất bại.
+
+Backup cleanup skips a locked snapshot and continues with older snapshots; the active snapshot and five newest snapshots stay protected.

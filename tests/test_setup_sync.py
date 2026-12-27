@@ -455,7 +455,7 @@ class SetupTests(unittest.TestCase):
         profile = tomllib.loads((self.repo / 'local/profile.toml').read_text(encoding='utf-8'))
         self.assertEqual(profile['enabled_packs'], engine.DEFAULTS)
         self.assertEqual(len(profile['enabled_packs']), 5)
-        self.assertEqual(len(engine.CORE_SKILLS), 9)
+        self.assertEqual(len(engine.CORE_SKILLS), 10)
         self.assertEqual(engine.VERSION, '1.2.0')
 
     def test_w1_upgrade_profile_preserves_selection_runtime_and_sync_mode(self):

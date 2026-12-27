@@ -1,6 +1,6 @@
 {
   "name": "local-memory",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "license": "MIT",
   "provenance": "original",
   "category": "tools",
@@ -10,7 +10,6 @@
   "dependencies": [],
   "skills": [],
   "doctor_checks": [
-    "manifest",
-    "sha256"
+    "python3 -B {pack_dir}/local_memory.py --help"
   ]
 }

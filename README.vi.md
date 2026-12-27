@@ -26,7 +26,7 @@ Khách nói một câu: *"Mong hệ thống xác nhận nhanh và có cách xử
 | Phí hủy muộn là 100.000 VND | **Câu hỏi mở:** Có thu phí hủy muộn không, tính thế nào? |
 | Backlog không có lỗi | File thiếu cột người phụ trách nên **không đánh giá được** việc nào chưa có người làm |
 
-Con số nghe hợp lý mà không ai chốt là thứ nguy hiểm nhất trong một bản đặc tả. Cả 9 skill dùng chung một bộ quy tắc để AI dừng lại hỏi. Xem đủ [10 cạm bẫy AI của IT BA](docs/ba-ai-pitfalls.md).
+Con số nghe hợp lý mà không ai chốt là thứ nguy hiểm nhất trong một bản đặc tả. Cả 10 skill dùng chung một bộ quy tắc để AI dừng lại hỏi. Xem đủ [10 cạm bẫy AI của IT BA](docs/ba-ai-pitfalls.md).
 
 ## Bạn đang có gì trong tay?
 
@@ -43,6 +43,7 @@ Bạn không cần biết viết prompt. Cứ nói việc cần làm bằng ti�
 | Backlog lâu chưa dọn | Danh sách việc thiếu người, thiếu điều kiện nghiệm thu, bị bỏ quên (Excel) | `ba-backlog-audit` |
 | Điều kiện nghiệm thu đã duyệt | Test case, bảng đối chiếu với yêu cầu, dữ liệu demo (Excel) | `ba-verify-and-demo` |
 | Backlog và ghi chú trong tuần | Báo cáo tuần (Word hoặc PowerPoint) | `ba-weekly-status` |
+| Quyết định cũ trong `.ba-os/` | Tìm fact cục bộ có ID, nguồn và lịch sử | `ba-memory` |
 
 ![Bảng Excel liệt kê ticket thiếu người phụ trách, thiếu điều kiện nghiệm thu, lâu chưa cập nhật và wireframe HTML đặt lịch](docs/assets/sample-output.png)
 
@@ -102,7 +103,7 @@ Chưa muốn tốn hạn mức AI? Lệnh dưới đây chỉ chạy trên máy,
 python3 -B packs/tools/csv-json-tracker/tracker.py audit sample-project/backlog.csv --require owner,acceptance_criteria --as-of 2026-12-14
 ```
 
-[Dự án mẫu HomeCare](sample-project/README.md) có dữ liệu và câu lệnh gợi ý cho cả 9 skill.
+[Dự án mẫu HomeCare](sample-project/README.md) có dữ liệu và câu lệnh gợi ý cho cả 10 skill.
 
 ## Quy tắc an toàn dùng chung
 
@@ -141,4 +142,14 @@ Các công cụ Python xử lý file ngay trên máy. Còn nội dung bạn đư
 
 [Cấu hình](docs/configuration.md) · [Bảo trì](docs/maintenance/README.md) · [Bộ đánh giá skill](evals/README.md) · [Thành phần tùy chọn](THIRD_PARTY_NOTICES.md)
 
-Mã nguồn và cả 9 skill dùng [MIT License](LICENSE).
+Mã nguồn và cả 10 skill dùng [MIT License](LICENSE).
+
+Bộ nhớ cục bộ đóng gói một model MIT 3,16 MB; mã runtime chỉ dùng Python stdlib. Xem [notices](THIRD_PARTY_NOTICES.md).
+
+Local-memory 2.0 tìm theo nghĩa và lịch sử. Bộ chỉnh BA đạt 18/24; XQuAD ở
+ngưỡng mặc định đạt 95,75% / 76,75% / 94,25% (vi/en/không dấu). Tỉ lệ câu vô đáp
+án trả rỗng là 15/42 (35,71%), dưới mục tiêu 70%: cần kiểm nội dung và nguồn của
+ứng viên. Xem [số đo và giới hạn](docs/maintenance/README.md#bảo-trì-local-memory-20).
+
+
+Đo lại T-010: nhãn khớp yếu ở kết quả đầu xuất hiện trên **6/24 câu có đáp án** và **9/42 câu không có đáp án**; kết quả rỗng không tính là khớp yếu. Nhãn dùng điểm <0,43 đồng thời trùng <60% từ có nghĩa, không đổi ngưỡng 0,25. `--json` là định dạng máy đọc: search/list/add giữ mảng, context trả object `notice` và `items`; dữ liệu bên trong vẫn cần kiểm nguồn.

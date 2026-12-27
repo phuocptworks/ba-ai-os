@@ -4,7 +4,7 @@ Tất cả dữ liệu, người tham gia và quyết định dưới đây là 
 cục bộ; khi gọi Claude Code, prompt vẫn dùng cloud inference. Đặt output trong
 `local/`, không thêm Office/PDF/ZIP binary vào Git.
 
-### Thử cả 9 skill
+### Thử cả 10 skill
 
 | Skill | Nguồn và prompt gợi ý |
 | --- | --- |
@@ -17,6 +17,7 @@ cục bộ; khi gọi Claude Code, prompt vẫn dùng cloud inference. Đặt ou
 | `ba-meeting-to-action` | Dùng meeting-notes.md viết MOM/actions, giữ owner/deadline thiếu là TBD; lưu facts đã đồng thuận và xuất MOM Word. |
 | `ba-change-impact` | So cr-express-slot.md với ADR-001/raw-request/schema, tạo ma trận 8 chiều và khuyến nghị Go/No-Go/Split. |
 | `ba-api-ui-blueprint` | Validate api-booking.openapi.json, xuất field map Excel, dựng wireframe-booking.json và preview Mermaid. |
+| `ba-memory` | Hỏi lại lựa chọn đặt lịch trong .ba-os/ bằng context tiếng Việt và tiếng Anh; thêm fact chỉ sau khi xem và duyệt. |
 
 ADR-001 đã chốt chọn slot còn chỗ; chưa chốt SLA, phí hủy hay quyền kỹ thuật viên.
 Contract API và wireframe mới chỉ là minh họa đề xuất, không bổ sung quyết định
@@ -32,6 +33,7 @@ python3 -B packs/tools/csv-json-tracker/tracker.py audit sample-project/backlog.
 python3 -B packs/tools/csv-json-tracker/tracker.py audit sample-project/backlog-missing-owner-col.csv --require owner,acceptance_criteria --as-of 2026-12-14
 python3 -B packs/tools/csv-json-tracker/tracker.py search sample-project/backlog.csv --query "hủy"
 python3 -B packs/tools/local-memory/local_memory.py sample-project read --path decisions/ADR-001.md
+python3 -B packs/tools/local-memory/local_memory.py sample-project context "cách đặt lịch đã chọn" "booking slots decision"
 python3 -B packs/tools/test-data-factory/factory.py --ddl sample-project/schema.sql --rows sample-project/rows.json --output local/homecare-demo
 ```
 

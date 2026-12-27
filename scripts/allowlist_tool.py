@@ -11,6 +11,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 EXCLUDED = {'.git', '.agents', '.codex', '.aws', '__pycache__', '.venv', '.pytest_cache', 'local', '.ba-os'}
 
+THIRD_PARTY = frozenset({'packs/tools/local-memory/memory_model.bin'})
+
 SAMPLE_FIXTURES = {'sample-project/.ba-os/STATUS.md', 'sample-project/.ba-os/facts.md',
                    'sample-project/.ba-os/decisions/ADR-001.md'}
 
@@ -48,7 +50,8 @@ def generate(root=ROOT):
         if (root / path).is_symlink() or Path(path).is_absolute() or '..' in Path(path).parts:
             raise ValueError('Đường dẫn không hợp lệ: ' + path)
         value = '0' * 64 if path == 'allowlist.toml' else digest(path, (root / path).read_bytes())
-        chunks.append(f'\n[files.{json.dumps(path)}]\nprovenance = "original"\nlicense = "MIT"\nsha256 = "{value}"\n')
+        provenance = 'third-party' if path in THIRD_PARTY else 'original'
+        chunks.append(f'\n[files.{json.dumps(path)}]\nprovenance = "{provenance}"\nlicense = "MIT"\nsha256 = "{value}"\n')
     data = ''.join(chunks)
     own = digest('allowlist.toml', data.encode())
     data = data.replace('sha256 = "' + '0' * 64 + '"', 'sha256 = "' + own + '"')
@@ -64,7 +67,7 @@ def verify(root=ROOT):
         path = root / name
         if Path(name).is_absolute() or '..' in Path(name).parts or path.is_symlink():
             raise ValueError(f'Đường dẫn không hợp lệ: {name}')
-        if record != {'provenance': 'original', 'license': 'MIT', 'sha256': digest(name, path.read_bytes())}:
+        if record != {'provenance': 'third-party' if name in THIRD_PARTY else 'original', 'license': 'MIT', 'sha256': digest(name, path.read_bytes())}:
             raise ValueError(f'Provenance hoặc SHA-256 không khớp: {name}')
     return len(entries)
 

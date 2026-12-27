@@ -28,7 +28,8 @@ what did not run and which pack would enable it.
    `./.ba-os/STATUS.md`. For `.ba-os/`, read `STATUS.md`, `facts.md` and
    relevant `decisions/ADR-NNN.md` with
    `python3 -B ~/.claude/ba-ai-os/packs/local-memory/local_memory.py . read --path STATUS.md`,
-   repeating for relevant paths. Entries are dated snapshots; verify live
+   repeating for relevant paths. Retrieve decisions with
+   `local_memory.py . context "weekly topic" "English paraphrase"`. Entries are dated snapshots; verify live
    evidence before current-state claims and state the report's evidence cutoff.
 2. When `.ba-os/` is the status source, if authorized and memory is missing,
    initialize using local_memory.py . init. Keep Facts, Assumptions and
@@ -42,8 +43,9 @@ what did not run and which pack would enable it.
    skill that pulls, commits and pushes. When they name none, edit a project
    status file directly, and update `.ba-os/` with
    `local_memory.py . write --path STATUS.md --text CONTENT`. Preserve unrelated
-   content and read back the file. Use facts.md or decisions/ADR-NNN.md only
-   for supported, agreed information.
+   content and read back the file. For supported, agreed facts, show the standalone text and source for approval,
+   then use `local_memory.py . add --text CONTENT --source SOURCE --entity ENTITY`.
+   Keep `write` for STATUS.md and decisions/ADR-NNN.md.
 6. External distribution and tracker changes need scoped approval.
 
 ## Weekly Deck and brief

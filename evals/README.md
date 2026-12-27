@@ -18,8 +18,8 @@ Ngưỡng và điều kiện dừng giữ nguyên.
 
 ### Dataset và parser routing
 
-`routing_prompts.json` có dev 72 (6 positive mỗi skill, 18 negative) và held_out 60
-(5 positive mỗi skill, 15 negative). Giữ held_out độc lập khi chỉnh mô tả routing.
+`routing_prompts.json` có dev 81 (ít nhất 6 positive mỗi skill, 19 negative) và held_out 68
+(ít nhất 5 positive mỗi skill, 16 negative). Giữ held_out độc lập khi chỉnh mô tả routing.
 ID và prompt phải duy nhất giữa các split. Validator lấy skill từ CORE_SKILLS,
 chấp nhận mở rộng dataset nếu vẫn đạt số positive tối thiểu và có negative.
 

@@ -7,7 +7,7 @@ can start with the [README](../../README.md) and [sample walkthrough](../../samp
 
 ### Sync and tools
 
-`CORE_SKILLS` in `core/engine.py` owns the nine-skill list. Sync manages those
+`CORE_SKILLS` in `core/engine.py` owns the ten-skill list. Sync manages those
 folders, selected personal skills and enabled packs, merging only `ba_ai_os_managed` in settings.json.
 Manual edits, collisions and symlinks are protected; rollback verifies hashes first.
 
@@ -41,7 +41,7 @@ python3 -B scripts/clean_room_scan.py
 python3 -B scripts/allowlist_tool.py --verify
 ```
 
-Routing has 72 dev and 60 held-out prompts. The harness derives distributions
+Routing has 81 dev and 68 held-out prompts. The harness derives distributions
 from CORE_SKILLS, requiring at least 6/5 positives per skill for dev/held_out and
 negative examples. Gates need at least 2 repeats, ≥90% overall, ≥80% per skill,
 ≤10% negative false positives and zero INVALID. Pilots cannot pass. Offline/mock
@@ -110,3 +110,51 @@ Check `managed_local_skills`, SHA-256 ownership, and `post_hashes` when changing
 the engine. Unmanaged skills survive collisions even under `--force`; rollback
 restores prior ownership when an overlay was deselected. See the [engine contract](../../core/README.md)
 and [runtime/overlay tests](../../tests/test_multiruntime_and_overlay.py).
+
+
+### Local memory 2.0 maintenance
+
+The runtime bundles one 3.16 MB MIT embedding model and requires only Python
+stdlib. Rebuild it with `scripts/build_memory_model.py --source CACHE`; numpy
+is a maintenance-only dependency. Rebuilding twice must produce SHA-256
+`7f15753c4a309f2077fbeb15801cb26d6aa6d6ba9773d90269aa256e8b9818d0`.
+Use `scripts/measure_memory.py --source CACHE --lab LAB` for both tokenizer
+rules, BA top-3, XQuAD and the 1,000-fact timing/size budget. It reads no golden
+or full evaluation directories. The allowlist third-party exception is limited
+to `packs/tools/local-memory/memory_model.bin`; the pack remains original/MIT.
+See the pack README and THIRD_PARTY_NOTICES for thresholds and license checks.
+Sync prunes runtime backups to the latest five after success and always keeps
+the current state pointer; symlinks and unfamiliar names remain untouched.
+
+The 24-query BA set in `lab/t.py` lowered the threshold from 0.43 to 0.25;
+it is a tuning set, not an independent score. The final BA result is 18/24.
+With the sentence rule, XQuAD top-3 is 95.75% / 77.50% / 94.25% at threshold=0
+and 95.75% / 76.75% / 94.25% at the default threshold (vi / en / unaccented).
+The word rule scores 95.75% / 76.75% / 94.25% at zero and
+95.75% / 76.25% / 94.25% at default. Both use 400 questions with seed 3;
+XQuAD helped select the tokenizer and is not an independent final holdout.
+
+Only **15/42 = 35.71%** of authored unanswerable queries return empty, below
+the 70% target. The set has 14 accented, 14 unaccented and 14 English queries
+against the 24 BA facts. The threshold stays at 0.25 to retain BA recall;
+false candidates, especially in Vietnamese, remain a known tradeoff. Treat
+search results as candidates and verify their content and sources.
+
+Indexing 1,000 facts takes 1.4057 s; five warm-index CLI searches including
+startup take 0.2421–0.2742 s. The index is 827,392 bytes; the model is
+3,163,062 bytes. Stores of 1, 2, 5 and 10 facts have accented/unaccented tests,
+including missing FTS5 and missing-model coverage. A fact covering at least 60%
+of meaningful query words survives the minimum-score filter. Context uses one
+compact escaped JSON line per fact, omitting unknown/empty metadata; overhead
+is at most 120 characters with a short source. Actual Windows/macOS runs are
+not verified; file-lock, encoding and permission failures are simulated.
+
+When verifying with a temporary Git index/object directory, keep those variables
+for the source inventory. Synthetic Git repositories in tests remove index,
+object and alternate-object variables and replace the environment completely
+when inspecting their own history, so they do not share source objects.
+
+
+T-010 remeasurement: the top hit is marked weak for **6/24 answerable questions** and **9/42 unanswerable questions**; empty results are not weak hits. The label requires score <0.43 and meaningful-word coverage <60%; the 0.25 threshold stays unchanged. `--json` is machine-readable: search/list/add keep arrays, context returns a `notice` and `items` object. Verify the sources of all returned data.
+
+On Windows, an in-place edit preserving both mtime and size may evade the cache because st_ctime_ns can be creation time; run `reindex` after such edits.

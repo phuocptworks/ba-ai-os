@@ -2,12 +2,23 @@
   "runtime": "claude-code",
   "supports_hooks": false,
   "read_only_tools": [
-    "read"
+    "read",
+    "search",
+    "context",
+    "graph",
+    "list",
+    "show",
+    "stats",
+    "export"
   ],
   "write_tools": [
     "write",
     "initialize",
-    "write_decision"
+    "write_decision",
+    "add",
+    "expire",
+    "delete",
+    "reindex"
   ],
   "mcp_servers": {},
   "hooks": {},

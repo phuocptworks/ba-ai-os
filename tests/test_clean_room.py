@@ -45,7 +45,7 @@ class CleanRoomTests(unittest.TestCase):
         self.git('rm', 'removed.txt')
         self.git('commit', '-m', 'remove fixture')
         self.assertFalse(scan(self.root, denylist={'literals': ['synthetic-historical-leak']}))
-        with patch.dict(os.environ, self.env):
+        with patch.dict(os.environ, self.env, clear=True):
             findings = scan(self.root, True, denylist={'literals': ['synthetic-historical-leak']})
         self.assertTrue(any('removed.txt' in f for f in findings))
 
@@ -55,7 +55,7 @@ class CleanRoomTests(unittest.TestCase):
         self.git('add', '.')
         self.git('config', 'user.email', 'synthetic@example.test')
         self.git('commit', '-m', 'fixture')
-        with patch.dict(os.environ, self.env):
+        with patch.dict(os.environ, self.env, clear=True):
             self.assertTrue(scan(self.root, True))
             self.assertFalse(scan(self.root, True, ['synthetic@example.test']))
 
@@ -64,7 +64,7 @@ class CleanRoomTests(unittest.TestCase):
         (self.root / 'safe.txt').write_text('safe')
         self.git('add', '.')
         self.git('commit', '--author=Synthetic <synthetic@example.test>', '-m', 'fixture')
-        with patch.dict(os.environ, self.env):
+        with patch.dict(os.environ, self.env, clear=True):
             self.assertTrue(scan(self.root, True))
 
     def test_common_tokens_and_private_key(self):
