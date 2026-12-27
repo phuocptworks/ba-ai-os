@@ -35,7 +35,7 @@ sha256 = "ecbfaa63c52c81590957a77b9f0e02e00f57699a94d0104bf64d10cdf004c138"
 [files."allowlist.toml"]
 provenance = "original"
 license = "MIT"
-sha256 = "461aecda4d20e62756d8e313e46776b05ec97db4efbd96dfcf8cc28f93f7d0e9"
+sha256 = "aa65cc278915cdaf1d82d33460a6b3188777dad58ccbd3a82425fbcf98841d54"
 
 [files."check_env.py"]
 provenance = "original"
@@ -95,7 +95,7 @@ sha256 = "f98397d43717856ca21d308956c3db020bc9534197e456ae7f3f9e52dc5bee40"
 [files."core/skills/ba-memory/SKILL.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "cd3a7bd50570980e39b2141d0f00c5ea512f7b5d55fc44b690674956dfeb3b5c"
+sha256 = "0ea972144f3095431b9e0ee63edc8ce5530d61758f7ace4d8581ecb0a26ccfa5"
 
 [files."core/skills/ba-requirement-spec/SKILL.md"]
 provenance = "original"
