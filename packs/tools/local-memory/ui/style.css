@@ -664,9 +664,20 @@ textarea:focus-visible,
   cursor: pointer;
 }
 
-.seg-btn.is-active {
+.seg-btn.is-active,
+#btn-auto-rotate[aria-pressed="true"] {
   background: var(--accent);
   color: #ffffff;
+}
+
+#btn-auto-rotate[aria-pressed="true"] {
+  background: #2563eb;
+  border-color: #2563eb;
+}
+
+#btn-auto-rotate[aria-pressed="true"]:hover {
+  background: #1d4ed8;
+  border-color: #1d4ed8;
 }
 
 .toggle-chip {

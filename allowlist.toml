@@ -35,7 +35,7 @@ sha256 = "5ab22aef2c7c1505ae9c81dd7f0dca91b75f632d56393ad8f6a830448c6bf99a"
 [files."allowlist.toml"]
 provenance = "original"
 license = "MIT"
-sha256 = "89d97a3852e32df1410d1f591b7b22b7b08ce352f754d344ba24568eeb2de0c8"
+sha256 = "0c8765eaa7821e853addbf819302003d56227cc5d0051cd124f340b2fd443920"
 
 [files."check_env.py"]
 provenance = "original"
@@ -255,7 +255,7 @@ sha256 = "1e86e042b5a49503aabc739a4d931d4e838acf2126904ddb680dcd7e231821a7"
 [files."packs/tools/local-memory/README.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "d36abf076b8a452adc65779039a163c0739dbdb3ca35df314efd50ce22a2815a"
+sha256 = "6f95778fdee6b761c20c756f154f88d23cab9843c24f18e885474d098865562d"
 
 [files."packs/tools/local-memory/adapters/antigravity.json"]
 provenance = "original"
@@ -305,17 +305,17 @@ sha256 = "94978b17d15b993292faf822980edb052427738d75fad0651d15e33659b39648"
 [files."packs/tools/local-memory/ui/app.js"]
 provenance = "original"
 license = "MIT"
-sha256 = "08df0dd840dd4350041eced047cc19505b2185c4b1ed3e78124df18651dd38a9"
+sha256 = "ffb155599a54e8d51b3e8e044cecae41c2b17a34061f0610ea4e30fcf240340d"
 
 [files."packs/tools/local-memory/ui/index.html"]
 provenance = "original"
 license = "MIT"
-sha256 = "6b8ed26d3907e5029b622522f3b7ac6297d07b39c97064c13a210945f0f8118a"
+sha256 = "9c9f9b6dca429510ebdc13d9982a40fb09e0adc8d9224893b31c53bcc25e6f9f"
 
 [files."packs/tools/local-memory/ui/style.css"]
 provenance = "original"
 license = "MIT"
-sha256 = "86f54d7488918745eab808afba534b3ad11720752b1425a158c1ced3f55ca25f"
+sha256 = "1ae6175594885cc311c097cde007076776c496b0c2819e43a43885ec72f4c708"
 
 [files."packs/tools/local-memory/ui/vendor/3d-force-graph.min.js"]
 provenance = "third-party"
@@ -695,7 +695,7 @@ sha256 = "e6645124d013fad4c089205d112c9a30c4e5d9adaacb18de6c3804230c1c44bc"
 [files."tests/test_memory_ui.py"]
 provenance = "original"
 license = "MIT"
-sha256 = "a998ce65509ae070540b1666010e021de984a0d31d3bfb90bfc6b1624fc35ff5"
+sha256 = "b092c2ca438626e25a4b0bd170b2b15c009ffeeccd03b0f05181e8e0fe377f1c"
 
 [files."tests/test_memory_v2.py"]
 provenance = "original"
@@ -751,3 +751,8 @@ sha256 = "564d3efb7d77e1ad47d6e45a490fd50119c430f431bef88c6a41346a80f741c8"
 provenance = "original"
 license = "MIT"
 sha256 = "ae840e3f97dcff12a7407def13d36d321cf94dd09b0ab99138f4ffd24fbf3f90"
+
+[files."tests/ui_3d.test.cjs"]
+provenance = "original"
+license = "MIT"
+sha256 = "fe6264b99defb9e08c440db4cf9a83faf6070283b4d111fe7e69aed724fdac3e"

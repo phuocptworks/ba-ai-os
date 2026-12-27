@@ -4,6 +4,7 @@ from http.client import HTTPConnection
 import json
 import os
 import re
+import shutil
 import socket
 import subprocess
 import sys
@@ -518,6 +519,14 @@ class MemoryUiPackagingTests(unittest.TestCase):
             manifest.write_text(manifest.read_text(encoding='utf-8').replace(' AND Apache-2.0', ''), encoding='utf-8')
             with self.assertRaises(ValueError):
                 allowlist_tool.verify(root)
+
+
+class MemoryUiGraphLogicTests(unittest.TestCase):
+    @unittest.skipUnless(shutil.which('node'), 'Máy không có Node.js')
+    def test_graph_3d_logic(self):
+        run = subprocess.run(['node', str(ROOT / 'tests' / 'ui_3d.test.cjs')],
+                             capture_output=True, text=True, encoding='utf-8', timeout=60)
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
 
 
 if __name__ == '__main__':

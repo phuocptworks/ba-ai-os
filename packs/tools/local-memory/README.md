@@ -24,6 +24,12 @@ duyệt mặc định. `--no-open` chỉ in địa chỉ để tự mở. Lệnh
 Đóng, nhấn `Ctrl+C`, hoặc 15 phút không có yêu cầu hợp lệ (`--idle-minutes`).
 Mỗi tiến trình phục vụ một dự án; không có tiến trình nền hay cache đồ thị.
 
+Đồ thị 3D mặc định tự xoay chậm (trừ khi hệ thống yêu cầu giảm chuyển động), dừng khi nhấn/cuộn trên đồ thị hoặc chọn/tìm tới nút và chỉ xoay lại khi bấm “Tự xoay”.
+Hạt sáng chạy từ nguồn tới đích trên các quan hệ, giữ khoảng 150 hạt; khi chọn một nút, hạt chỉ chạy trên liên kết của nút đó. Hạt ngừng phát khi giảm chuyển động, ẩn tab hoặc rời 3D.
+Chế độ nhẹ gộp các liên kết `mention` vào một đối tượng đoạn thẳng khi có hơn 400 liên kết, vẫn giữ đủ liên kết và màu khi chọn/tìm kiếm. Mũi tên tự ẩn khi có hơn 400 quan hệ có hướng; nhãn được bố trí khoảng bốn lần mỗi giây và bố trí đầy đủ sau chuyển động cuối.
+
+Kiểm tra hồi quy logic 3D không cần socket/WebGL: `node tests/ui_3d.test.cjs` (chạy từ gốc repo). Bộ kiểm tra này không đo FPS hoặc thay thế kiểm tra hình ảnh trong trình duyệt.
+
 Giao diện có đồ thị 2D/3D, danh sách, tìm kiếm và chi tiết fact; cho sửa bằng
 bản thay thế (fact cũ giữ nguyên), đánh dấu hết hiệu lực và xóa sau khi xem
 trước. Nếu CLI hoặc agent vừa ghi, thao tác trên trang cũ bị từ chối để xem lại.

@@ -61,6 +61,14 @@
     slow3DNotified: false,
 
     script3DPromise: null,
+    autoRotate3D: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    particle3DRafId: 0,
+    mention3DBatch: null,
+    light3D: false,
+    label3DFinalTimer: 0,
+    label3DLayout: [],
+    label3DLayoutAt: 0,
+    label3DLayoutKey: "",
     label3DPool: [],
     label3DRafId: 0,
     label3DEngineActive: false,
@@ -117,6 +125,7 @@
     graphControls: $("graph-controls"),
     btnMode2D: $("btn-mode-2d"),
     btnMode3D: $("btn-mode-3d"),
+    btnAutoRotate: $("btn-auto-rotate"),
     filterShowOld: $("filter-show-old"),
     filterHideSingle: $("filter-hide-single"),
     btnFit: $("btn-fit"),
@@ -1182,6 +1191,8 @@
   }
 
   function stop3DLabelSync() {
+    window.clearTimeout(state.label3DFinalTimer);
+    state.label3DFinalTimer = 0;
     if (state.label3DRafId) {
       window.cancelAnimationFrame(state.label3DRafId);
       state.label3DRafId = 0;
@@ -1193,12 +1204,18 @@
     }
     dom.graph3DLabels.replaceChildren();
     state.label3DPool = [];
+    state.label3DLayout = [];
+    state.label3DLayoutAt = 0;
+    state.label3DLayoutKey = "";
   }
 
   function destroyGraph() {
     state.graphMountSeq += 1;
     state.userMovedGraph = false;
     stop3DLabelSync();
+    window.cancelAnimationFrame(state.particle3DRafId);
+    state.particle3DRafId = 0;
+    dispose3DMentions();
     if (state.graphResizeObserver) {
       state.graphResizeObserver.disconnect();
       state.graphResizeObserver = null;
@@ -1212,6 +1229,7 @@
       state.graphInstance = null;
       state.graphInstanceMode = null;
     }
+    syncAutoRotate3D();
     dom.graphMount.replaceChildren();
   }
 
@@ -1624,7 +1642,131 @@
     }
   }
 
-  function sync3DLabelsNow() {
+  function syncAutoRotate3D() {
+    const active = state.autoRotate3D && state.graphInstanceMode === "3d";
+    if (state.graphInstanceMode === "3d") {
+      state.graphInstance.controls().autoRotate = active;
+      if (active) schedule3DLabelSync();
+    }
+    dom.btnAutoRotate.hidden = state.graphMode !== "3d";
+    dom.btnAutoRotate.setAttribute("aria-pressed", active ? "true" : "false");
+  }
+
+  function dispose3DMentions() {
+    const batch = state.mention3DBatch;
+    if (!batch) return;
+    batch.removeFromParent();
+    batch.geometry.dispose();
+    batch.material.dispose();
+    state.mention3DBatch = null;
+  }
+
+  function mention3DVisibility(link) {
+    return link.kind !== "mention" || !state.mention3DBatch;
+  }
+
+  function update3DMentionPositions() {
+    const batch = state.mention3DBatch;
+    if (!batch) return;
+    const positions = batch.geometry.attributes.position;
+    batch.__data.forEach((link, index) => {
+      const source = link.source;
+      const target = link.target;
+      positions.setXYZ(index * 2, source.x || 0, source.y || 0, source.z || 0);
+      positions.setXYZ(index * 2 + 1, target.x || 0, target.y || 0, target.z || 0);
+    });
+    positions.needsUpdate = true;
+  }
+
+  function update3DMentionColors() {
+    const batch = state.mention3DBatch;
+    if (!batch) return;
+    const colors = batch.geometry.attributes.color;
+    const color = batch.material.color.clone();
+    batch.__data.forEach((link, index) => {
+      const css = linkColorAccessor(link);
+      const rgba = /^rgba\(([^)]+)\)$/.exec(css);
+      const parts = rgba ? rgba[1].split(",").map(Number) : null;
+      color.set(parts ? "rgb(" + parts.slice(0, 3).join(",") + ")" : css);
+      const alpha = parts ? parts[3] : 1;
+      colors.setXYZW(index * 2, color.r, color.g, color.b, alpha);
+      colors.setXYZW(index * 2 + 1, color.r, color.g, color.b, alpha);
+    });
+    colors.needsUpdate = true;
+  }
+
+  function ensure3DMentionBatch(graph) {
+    if (!state.light3D || state.mention3DBatch) return;
+    const links = graph.graphData().links.filter((link) => link.kind === "mention");
+    if (!links.length) return;
+    let template;
+    graph.scene().traverse((object) => {
+      if (!template && object.isLine && object.material?.isLineBasicMaterial) template = object;
+    });
+    if (!template) return;
+    // Chờ thư viện dựng đường mẫu để dùng đúng phiên bản Three.js nội bộ, không cần THREE toàn cục.
+    const geometry = new template.geometry.constructor();
+    const Attribute = template.geometry.attributes.position.constructor;
+    geometry.setAttribute("position", new Attribute(new Float32Array(links.length * 6), 3));
+    geometry.setAttribute("color", new Attribute(new Float32Array(links.length * 8), 4));
+    const material = new template.material.constructor({
+      color: 0xffffff, vertexColors: true, transparent: true, opacity: 0.65, depthWrite: false
+    });
+    const batch = new template.constructor(geometry, material);
+    batch.isLineSegments = true;
+    batch.frustumCulled = false;
+    batch.renderOrder = 10;
+    // Không nhận chuột: cả nhóm là một đối tượng, dò trúng sẽ hiện sai chú thích và che nút phía sau.
+    batch.raycast = () => {};
+    batch.__data = links;
+    state.mention3DBatch = batch;
+    update3DMentionPositions();
+    update3DMentionColors();
+    graph.scene().add(batch);
+    // Sau khi lấy đường mẫu, bỏ toàn bộ đường mention rời; chỉ còn một lệnh vẽ cho cả nhóm.
+    graph.linkVisibility((link) => mention3DVisibility(link));
+  }
+
+  function stopAutoRotate3D() {
+    state.autoRotate3D = false;
+    syncAutoRotate3D();
+  }
+
+  function start3DParticles(graph) {
+    let selected;
+    let links = null;
+    let data;
+    let cursor = 0;
+    let remainder = 0;
+    const tick = () => {
+      if (state.graphInstance !== graph || state.graphInstanceMode !== "3d") return;
+      ensure3DMentionBatch(graph);
+      if (!document.hidden && !prefersReducedMotion()) {
+        if (links === null || selected !== state.selectedNodeId || data !== graph.graphData()) {
+          if (selected !== undefined && selected !== state.selectedNodeId && state.selectedNodeId) stopAutoRotate3D();
+          selected = state.selectedNodeId;
+          data = graph.graphData();
+          const id = (node) => typeof node === "object" ? node.id : node;
+          links = data.links.filter((link) =>
+            (link.kind === "relation" || link.kind === "supersedes") &&
+            (!selected || id(link.source) === selected || id(link.target) === selected)
+          );
+          cursor = 0;
+        }
+        // Tốc độ 0,01 mỗi khung: hạt sống khoảng 100 khung, 1,5 hạt/khung ≈ 150 hạt.
+        remainder += 1.5;
+        while (links.length && remainder >= 1) {
+          graph.emitParticle(links[cursor++ % links.length]);
+          remainder -= 1;
+        }
+        remainder %= 1;
+      }
+      state.particle3DRafId = window.requestAnimationFrame(tick);
+    };
+    state.particle3DRafId = window.requestAnimationFrame(tick);
+  }
+
+  function sync3DLabelsNow(forceLayout = false) {
     if (!state.graphInstance || state.graphInstanceMode !== "3d") return;
     ensure3DLabelPool();
 
@@ -1632,12 +1774,30 @@
     const height = dom.graphStage.clientHeight || 600;
     const nodes = state.graphInstance.graphData().nodes;
 
+    const key = state.selectedNodeId + ":" + state.searchQuery + ":" + width + ":" + height;
+    const now = performance.now();
+    if (!forceLayout && now - state.label3DLayoutAt < 250 && state.label3DLayoutKey === key) {
+      for (const { pill, node, dx, dy } of state.label3DLayout) {
+        const at = state.graphInstance.graph2ScreenCoords(node.x, node.y, node.z);
+        pill.style.transform = "translate3d(" + Math.round(at.x + dx) + "px, " +
+          Math.round(at.y + dy - 10) + "px, 0) translate(-50%, -100%)";
+      }
+      return;
+    }
+    state.label3DLayoutAt = now;
+    state.label3DLayoutKey = key;
+    // Giữ thứ tự nhãn cũ khi cùng ưu tiên để nhãn không đổi chỗ giữa các lần bố trí.
+    const previous = new Map(state.label3DLayout.map((item, index) => [item.node.id, index]));
+    state.label3DLayout = [];
+
     // Bỏ nhãn của nút nằm sau camera.
     const camPos = state.graphInstance.cameraPosition();
     const tgt = state.graphInstance.controls().target;
     const camDir = { x: tgt.x - camPos.x, y: tgt.y - camPos.y, z: tgt.z - camPos.z };
 
     const candidates = getPrioritizedLabelCandidates(nodes, 1, true);
+    candidates.sort((a, b) => b.priority - a.priority ||
+      (previous.get(a.node.id) ?? Infinity) - (previous.get(b.node.id) ?? Infinity));
     const placed = [];
     let used = 0;
 
@@ -1698,6 +1858,7 @@
       pill.style.transform =
         "translate3d(" + Math.round(coords.x + rect.dx) + "px, " + Math.round(coords.y + rect.dy - 10) + "px, 0) translate(-50%, -100%)";
       pill.hidden = false;
+      state.label3DLayout.push({ pill, node, dx: rect.dx, dy: rect.dy });
       used += 1;
     }
 
@@ -1707,11 +1868,14 @@
   }
 
   function schedule3DLabelSync() {
+    // Đợi chuyển động cuối cùng kết thúc rồi bố trí đầy đủ, kể cả khi khung cuối dùng đường tắt.
+    window.clearTimeout(state.label3DFinalTimer);
+    state.label3DFinalTimer = window.setTimeout(() => sync3DLabelsNow(true), 260);
     if (state.label3DRafId || state.graphInstanceMode !== "3d") return;
     state.label3DRafId = window.requestAnimationFrame(() => {
       state.label3DRafId = 0;
       sync3DLabelsNow();
-      if (state.label3DEngineActive && state.graphInstanceMode === "3d") {
+      if ((state.label3DEngineActive || state.autoRotate3D) && state.graphInstanceMode === "3d") {
         schedule3DLabelSync();
       }
     });
@@ -1782,7 +1946,8 @@
       const nodeCount = state.graphData.nodes.length;
       const reduced = prefersReducedMotion();
 
-      const graph = ForceGraph3DCtor()(dom.graphMount)
+      state.light3D = state.graphData.links.length > 400;
+      const graph = ForceGraph3DCtor({ controlType: "orbit" })(dom.graphMount)
         .width(width)
         .height(height)
         .backgroundColor(pal.canvasBg)
@@ -1796,14 +1961,18 @@
         .nodeLabel(formatNodeTooltipHtml)
         .linkColor(linkColorAccessor)
         .linkOpacity(0.65)
+        .linkVisibility(mention3DVisibility)
         // Chỉ đặt một lần: đổi độ rộng làm thư viện dựng lại cạnh, mô phỏng đã dừng thì cạnh mất chỗ.
-        .linkWidth(state.graphData.links.length > 600 ? 0 : (link) => BASE_LINK_WIDTH[link.kind] * 0.7)
+        .linkWidth(state.light3D ? 0 : (link) => BASE_LINK_WIDTH[link.kind] * 0.7)
         .linkCurvature((link) => link.curvature || 0)
-        .linkDirectionalArrowLength((link) =>
-          link.kind === "relation" || link.kind === "supersedes" ? 4.2 : 0
-        )
+        .linkDirectionalArrowLength(directional3DArrowAccessor(state.graphData))
         .linkDirectionalArrowRelPos(1)
         .linkDirectionalArrowResolution(6)
+        .linkDirectionalParticles(0)
+        .linkDirectionalParticleSpeed(0.01)
+        .linkDirectionalParticleWidth(6)
+        .linkDirectionalParticleResolution(8)
+        .linkDirectionalParticleColor(() => darkQuery.matches ? "#fef08a" : "#c026d3")
         .linkLabel(formatLinkTooltipHtml)
         .d3AlphaDecay(nodeCount > 500 ? 0.045 : 0.028)
         .d3VelocityDecay(nodeCount > 500 ? 0.48 : 0.4)
@@ -1812,10 +1981,19 @@
         .onNodeClick(handleGraphNodeClick)
         .onLinkClick(handleGraphLinkClick)
         .onBackgroundClick(() => clearSelection(false))
-        .onEngineTick(autoFitOnTick)
+        .onNodeDrag(update3DMentionPositions)
+        .onNodeDragEnd(() => {
+          update3DMentionPositions();
+          schedule3DLabelSync();
+        })
+        .onEngineTick(() => {
+          update3DMentionPositions();
+          autoFitOnTick();
+        })
         .onEngineStop(() => {
           state.label3DEngineActive = false;
-          sync3DLabelsNow();
+          update3DMentionPositions();
+          sync3DLabelsNow(true);
           autoFit(450);
           measure3DSpeed();
         });
@@ -1827,8 +2005,11 @@
       state.label3DEngineActive = true;
       attachGraphResizeObserver();
 
-      // Keep 3D HTML labels synchronized while orbiting/zooming even after cooldown stops
+      // Camera vẫn đổi sau khi mô phỏng dừng nên nhãn cần theo dõi cả OrbitControls.
       const ctrl = graph.controls();
+      ctrl.autoRotateSpeed = 0.5;
+      syncAutoRotate3D();
+      start3DParticles(graph);
       ctrl.addEventListener("change", schedule3DLabelSync);
       state.label3DControlsCleanup = () => ctrl.removeEventListener("change", schedule3DLabelSync);
       schedule3DLabelSync();
@@ -1855,6 +2036,13 @@
         target: linkEndpointId(l.target)
       }))
     };
+  }
+
+  function directional3DArrowAccessor(data) {
+    const count = data.links.filter((link) =>
+      link.kind === "relation" || link.kind === "supersedes"
+    ).length;
+    return (link) => count <= 400 && (link.kind === "relation" || link.kind === "supersedes") ? 4.2 : 0;
   }
 
   function attachGraphResizeObserver() {
@@ -1887,8 +2075,9 @@
 
     if (options.resetFit) state.userMovedGraph = false;
 
-    // Re-create instance when mode changed or none exists; otherwise update data in place
-    if (!state.graphInstance || state.graphInstanceMode !== state.graphMode) {
+    // Qua ngưỡng nhẹ phải dựng lại vì độ rộng và cách vẽ đường chỉ được chọn lúc dựng.
+    if (!state.graphInstance || state.graphInstanceMode !== state.graphMode ||
+        (state.graphMode === "3d" && state.light3D !== (state.graphData.links.length > 400))) {
       destroyGraph();
       if (state.graphMode === "3d") {
         mount3DGraph();
@@ -1899,8 +2088,12 @@
     }
 
     const cloned = cloneGraphData(state.graphData);
+    if (state.graphInstanceMode === "3d") dispose3DMentions();
     state.graphInstance.graphData(cloned);
     if (state.graphInstanceMode === "3d") {
+      state.graphInstance.linkDirectionalArrowLength(directional3DArrowAccessor(cloned));
+      state.graphInstance.linkVisibility(mention3DVisibility);
+      state.label3DLayoutAt = 0;
       state.label3DEngineActive = true;
       schedule3DLabelSync();
     }
@@ -1914,6 +2107,7 @@
       state.graphInstance
         .nodeColor((node) => node3DColorAccessor(node))
         .linkColor((link) => linkColorAccessor(link));
+      update3DMentionColors();
       schedule3DLabelSync();
     } else {
       state.graphInstance
@@ -1991,6 +2185,19 @@
     return { pos, target, back, right, up: cross(back, right) };
   }
 
+  function rotation3DFitDistance(nodes, center, back, halfX, halfY) {
+    const horizontal = Math.hypot(back.x, back.z);
+    return nodes.reduce((distance, node) => {
+      const radius = Math.hypot(node.x - center.x, node.z - center.z);
+      const y = node.y - center.y;
+      // Cực đại theo cả vòng phương vị, giữ nguyên góc nghiêng camera của OrbitControls.
+      return Math.max(distance,
+        back.y * y + radius * Math.hypot(horizontal, 1 / halfX) + 8 / halfX,
+        y * (back.y + horizontal / halfY) + radius * Math.abs(horizontal - back.y / halfY) + 8 / halfY,
+        y * (back.y - horizontal / halfY) + radius * Math.abs(horizontal + back.y / halfY) + 8 / halfY);
+    }, 220);
+  }
+
   // zoomToFit của bản 3D đo từ gốc tọa độ nên hay cắt mép; tự tính khoảng cách camera.
   function fit3D(nodes, ms) {
     const { back, right, up } = cameraAxes();
@@ -2000,6 +2207,7 @@
     };
     const center = { x: mid("x"), y: mid("y"), z: mid("z") };
     const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+    const rotating = state.autoRotate3D;
     const points = nodes.map((n) => {
       const p = { x: n.x - center.x, y: n.y - center.y, z: n.z - center.z };
       return { x: dot(p, right), y: dot(p, up), z: dot(p, back) };
@@ -2009,17 +2217,21 @@
     const tanY = Math.tan((state.graphInstance.camera().fov * Math.PI) / 360);
     const pixel = height / 2 / tanY; // số pixel ứng với 1 đơn vị ở khoảng cách 1
     let best = null;
-    for (const area of freeAreas()) {
-      const halfX = (area.x2 - area.x1) / 2 / pixel;
-      const halfY = (area.y2 - area.y1) / 2 / pixel;
-      const dist = points.reduce(
+    // Khi xoay, tâm nhìn phải trùng trục đứng của đồ thị; dịch ngang sẽ làm sai bán kính bao.
+    const areas = rotating ? [{ x1: 28, y1: 28, x2: width - 28, y2: height - 36 }] : freeAreas();
+    for (const area of areas) {
+      const halfX = (rotating ? Math.min(width / 2 - area.x1, area.x2 - width / 2) : (area.x2 - area.x1) / 2) / pixel;
+      const halfY = (rotating ? Math.min(height / 2 - area.y1, area.y2 - height / 2) : (area.y2 - area.y1) / 2) / pixel;
+      if (halfX <= 0 || halfY <= 0) continue;
+      const dist = rotating ? rotation3DFitDistance(nodes, center, back, halfX, halfY) : points.reduce(
         (d, p) => Math.max(d, p.z + (Math.abs(p.x) + 8) / halfX, p.z + (Math.abs(p.y) + 8) / halfY),
         220 // kho vài nút không bị phóng thành các khối cầu khổng lồ
       );
       if (!best || dist < best.dist) best = { dist, area };
     }
-    const shiftX = (((best.area.x1 + best.area.x2 - width) / 2) * best.dist) / pixel;
-    const shiftY = (((best.area.y1 + best.area.y2 - height) / 2) * best.dist) / pixel;
+    if (!best) return;
+    const shiftX = rotating ? 0 : (((best.area.x1 + best.area.x2 - width) / 2) * best.dist) / pixel;
+    const shiftY = rotating ? 0 : (((best.area.y1 + best.area.y2 - height) / 2) * best.dist) / pixel;
     const look = {
       x: center.x - right.x * shiftX + up.x * shiftY,
       y: center.y - right.y * shiftX + up.y * shiftY,
@@ -2028,7 +2240,7 @@
     state.graphInstance.cameraPosition(
       { x: look.x + back.x * best.dist, y: look.y + back.y * best.dist, z: look.z + back.z * best.dist },
       look,
-      ms
+      rotating ? 0 : ms
     );
     window.setTimeout(schedule3DLabelSync, ms + 60);
   }
@@ -2057,6 +2269,7 @@
   }
 
   function focusNodeInGraph(nodeId) {
+    stopAutoRotate3D();
     if (!state.graphInstance || state.tab !== "graph") return;
     const target = state.graphInstance.graphData().nodes.find((n) => n.id === nodeId);
     // Đồ thị vừa dựng chưa có tọa độ: để tự vừa khung lo.
@@ -2111,11 +2324,13 @@
     let start = null;
     const moved = () => {
       state.userMovedGraph = true;
+      stopAutoRotate3D();
     };
     dom.graphMount.addEventListener("wheel", moved, { capture: true, passive: true });
     dom.graphMount.addEventListener(
       "pointerdown",
       (e) => {
+        stopAutoRotate3D();
         start = { x: e.clientX, y: e.clientY };
       },
       true
@@ -2163,6 +2378,7 @@
   }
 
   function handleGraphNodeClick(node) {
+    stopAutoRotate3D();
     state.userMovedGraph = true;
     // Chờ khung chi tiết mở và đồ thị co lại rồi mới xét nút có bị khuất không.
     window.setTimeout(revealSelectedNode, 120);
@@ -3387,6 +3603,7 @@
     dom.btnMode3D.classList.toggle("is-active", is3D);
     dom.btnMode3D.setAttribute("aria-pressed", is3D ? "true" : "false");
 
+    syncAutoRotate3D();
     dom.filterShowOld.checked = state.showOldFacts;
     dom.filterHideSingle.checked = state.hideSingleEntities;
     dom.listStatusFilter.value = state.listStatus;
@@ -3466,6 +3683,7 @@
 
     dom.btnSearchReset.addEventListener("click", clearSearch);
     dom.btnSearchFit.addEventListener("click", () => {
+      stopAutoRotate3D();
       state.userMovedGraph = true;
       if (state.searchHitOrder.length === 1) {
         focusNodeInGraph(factNodeId(state.searchHitOrder[0]));
@@ -3515,6 +3733,11 @@
     // Graph controls
     dom.btnMode2D.addEventListener("click", () => switchGraphMode("2d"));
     dom.btnMode3D.addEventListener("click", () => switchGraphMode("3d"));
+    dom.btnAutoRotate.addEventListener("click", () => {
+      state.autoRotate3D = !state.autoRotate3D;
+      syncAutoRotate3D();
+      if (state.autoRotate3D) fitGraphToView(0);
+    });
 
     dom.filterShowOld.addEventListener("change", () => {
       state.showOldFacts = dom.filterShowOld.checked;
