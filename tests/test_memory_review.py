@@ -4,7 +4,7 @@ from contextlib import redirect_stderr
 import io
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import sqlite3
 import subprocess
 import sys
@@ -314,3 +314,173 @@ class BackupReviewTests(unittest.TestCase):
             with patch('core.engine.shutil.rmtree', side_effect=remove): base.prune_backups(home, 'codex')
             self.assertFalse((directory/'20260102T000000000000Z').exists())
             self.assertFalse((directory/'20260101T000000000000Z').exists())
+
+
+class StoreUiBugTests(unittest.TestCase):
+    """Lỗi kho phát hiện khi review giao diện."""
+    setUp = base.MemoryV2Tests.setUp
+    add = base.MemoryV2Tests.add
+    cli = base.MemoryV2Tests.cli
+
+    def test_replacement_changing_only_metadata_is_saved(self):
+        old = self.add('Giữ chỗ trong 15 phút')
+        for change in ({'source': 'ADR-002'}, {'entities': ['Booking']},
+                       {'relations': [['Booking', 'uses', 'Slot']]}, {'tags': ['quy-tac']}):
+            with self.subTest(change=change):
+                value = dict({'text': 'Giữ chỗ trong 15 phút', 'source': 'ADR-001', 'supersedes': [old]}, **change)
+                first = self.s.add([value])[0]
+                self.assertFalse(first['duplicate'])
+                self.assertNotEqual(first['id'], old)
+                for k, v in change.items():
+                    self.assertEqual(self.s.facts[first['id']][k], v)
+                # Chạy lại cùng bản thay thế không tạo thêm fact.
+                self.assertEqual(self.s.add([value])[0], {'id': first['id'], 'duplicate': True})
+                old = first['id']
+        # Lệnh thêm thường vẫn khử trùng theo nội dung.
+        again = self.s.add([{'text': 'Giữ chỗ trong 15 phút', 'source': 'khác'}])[0]
+        self.assertEqual(again, {'id': old, 'duplicate': True})
+
+    def test_with_history_refuses_when_another_branch_replaces(self):
+        root = self.add('Bảo hành 6 tháng')
+        left = self.add('Bảo hành 12 tháng', supersedes=[root])
+        right = self.add('Bảo hành 18 tháng', supersedes=[root])
+        with self.assertRaises(ValueError) as caught:
+            self.s.delete(left, with_history=True)
+        self.assertIn(right, str(caught.exception))
+        self.s.refresh()
+        self.assertEqual(set(self.s.facts), {root, left, right})
+        self.assertEqual(self.s.delete(left, restore_previous=True), [left])
+
+    def test_windows_separators_do_not_hide_decisions(self):
+        decision = self.project/'.ba-os/decisions/ADR-001.md'
+        decision.parent.mkdir(parents=True, exist_ok=True)
+        decision.write_text('# ADR\nDùng hàng đợi\n', encoding='utf-8')
+        original = Path.relative_to
+
+        def windows(path, *args, **kwargs):
+            return PureWindowsPath(original(path, *args, **kwargs).as_posix())
+
+        with patch.object(Path, 'relative_to', windows):
+            self.s.refresh()
+        self.assertEqual([r['source'] for r in self.s.records if r['kind'] == 'doc'], ['decisions/ADR-001.md'])
+        self.assertEqual(self.s.bad, [])
+
+    def test_batch_of_1000_finishes_under_30_seconds(self):
+        batch = self.base/'batch.json'
+        batch.write_text(json.dumps([{'text': f'Quy định số {i}: phiếu yêu cầu nhóm {i % 37} được duyệt trong {i % 9 + 1} ngày',
+                                      'source': 'test', 'entities': [f'Nhóm {i % 37}'],
+                                      'relations': [[f'Nhóm {i % 37}', 'duyệt', f'Phiếu {i}']]} for i in range(1000)]),
+                         encoding='utf-8')
+        done = subprocess.run([sys.executable, '-B', str(CLI), '--json', str(self.project), 'add', '--batch', str(batch)],
+                              capture_output=True, timeout=30)
+        self.assertEqual(done.returncode, 0, done.stderr.decode())
+        self.assertEqual(sum(not r['duplicate'] for r in json.loads(done.stdout)), 1000)
+
+    def test_batch_duplicates_and_similar_match_one_by_one(self):
+        values = [{'text': t, 'source': 'test'} for t in
+                  ('Đặt lịch cần mã OTP', 'Đặt lịch cần mã OTP qua SMS', 'Báo cáo tuần nộp thứ Hai',
+                   'Đặt lịch cần mã OTP', 'Hủy lịch cần mã OTP', 'Báo cáo tuần nộp thứ Ba')]
+        self.add('Đặt lịch qua ứng dụng cần đăng nhập')
+        other = ms.Store(lm.LocalMemory(self.base/'đối chiếu'))
+        self.addCleanup(other.close)
+        other.add([{'text': 'Đặt lịch qua ứng dụng cần đăng nhập', 'source': 'ADR-001'}])
+
+        def shape(results):
+            return [(r['duplicate'], [(n['text'], n['score'], n['weak']) for n in r.get('similar', [])]) for r in results]
+
+        together = self.s.add(values)
+        single = [other.add([v])[0] for v in values]
+        self.assertEqual(shape(together), shape(single))
+
+    def test_replacement_with_default_fields_is_not_a_duplicate(self):
+        old = self.add('Quy định A')
+        full = {'text': 'Quy định B', 'source': 'ADR-001', 'entities': ['Booking'], 'valid_to': '2999-06-01', 'supersedes': [old]}
+        first = self.s.add([full])[0]['id']
+        bare = self.s.add([{'text': 'Quy định B', 'supersedes': [old]}])[0]
+        self.assertFalse(bare['duplicate'])
+        self.assertEqual((self.s.facts[bare['id']]['source'], self.s.facts[bare['id']]['entities']), ('chưa rõ', []))
+        with_reason = dict(full, source='ADR-002', reason='Đổi nguồn')
+        second = self.s.add([with_reason])[0]['id']
+        without = self.s.add([{k: v for k, v in with_reason.items() if k != 'reason'}])[0]
+        self.assertFalse(without['duplicate'])
+        self.assertNotIn(without['id'], (first, second))
+
+    def test_replacement_rerun_on_a_later_day_is_still_a_duplicate(self):
+        old = self.add('Quy định A', valid_from='2026-01-01')
+        value = {'text': 'Quy định B', 'source': 'ADR-001', 'supersedes': [old]}
+        first = self.s.add([dict(value, valid_from='2026-02-01')])[0]['id']
+        self.assertEqual(self.s.add([value])[0], {'id': first, 'duplicate': True})
+
+    def test_add_accepts_a_generator(self):
+        result = self.s.add({'text': f'Fact {i}', 'source': 'test'} for i in range(3))
+        self.assertEqual([r['duplicate'] for r in result], [False]*3)
+
+    def test_delete_retries_a_briefly_locked_file(self):
+        fid = self.add()
+        original = Path.unlink
+        failures = [PermissionError()]
+
+        def flaky(path, *args, **kwargs):
+            if path.name == fid+'.md' and failures:
+                raise failures.pop()
+            return original(path, *args, **kwargs)
+
+        with patch.object(Path, 'unlink', flaky):
+            self.assertEqual(self.s.delete(fid), [fid])
+
+    def test_partial_delete_names_ids_and_cleans_index(self):
+        first = self.add('Bảo hành 6 tháng')
+        second = self.add('Bảo hành 12 tháng', supersedes=[first])
+        kept, gone = sorted([first, second], reverse=True)
+        original = Path.unlink
+
+        def locked(path, *args, **kwargs):
+            if path.name == kept+'.md':
+                raise PermissionError()
+            return original(path, *args, **kwargs)
+
+        with patch.object(Path, 'unlink', locked), self.assertRaises(ValueError) as caught:
+            self.s.delete(second, with_history=True)
+        message = str(caught.exception)
+        self.assertIn('Đã xóa: '+gone, message)
+        self.assertIn('Chưa xóa: '+kept, message)
+        self.assertEqual(set(self.s.facts), {kept})
+        indexed = [p for p, in self.s.c.execute('select path from entries')]
+        self.assertEqual(indexed, ['memory/facts/'+kept+'.md'])
+
+    @unittest.skipIf(os.name == 'nt', 'Tạo symlink trên Windows cần quyền riêng')
+    def test_symlinked_system_folder_above_memory_home_is_allowed(self):
+        real = self.base/'private'; real.mkdir()
+        (self.base/'var').symlink_to(real, target_is_directory=True)
+        home = self.base/'var'/'cache'
+        with patch.dict(os.environ, BA_MEMORY_HOME=str(home)):
+            store = ms.Store(lm.LocalMemory(self.base/'du-an'))
+            self.addCleanup(store.close)
+            self.assertFalse(store.fallback)
+            store.add([{'text': 'Ghi được', 'source': 'test'}])
+        # Symlink ngay tại BA_MEMORY_HOME hoặc bên dưới vẫn bị từ chối.
+        (self.base/'link-home').symlink_to(real, target_is_directory=True)
+        inside = self.base/'own'; inside.mkdir()
+        (inside/'locks').symlink_to(real, target_is_directory=True)
+        for bad in (self.base/'link-home', inside):
+            with self.subTest(home=bad.name), patch.dict(os.environ, BA_MEMORY_HOME=str(bad)):
+                store = ms.Store(lm.LocalMemory(self.base/'du-an-2'))
+                self.addCleanup(store.close)
+                with self.assertRaises(ValueError):
+                    store.add([{'text': 'Không ghi', 'source': 'test'}])
+
+    def test_single_item_writes_build_no_temporary_index(self):
+        fid = self.add()
+        opened = []
+        connect = sqlite3.connect
+
+        def counting(database, *args, **kwargs):
+            opened.append(str(database))
+            return connect(database, *args, **kwargs)
+
+        with patch.object(ms.sqlite3, 'connect', counting):
+            self.s.expire(fid, '2999-01-01', 'Hết hạn')
+            self.add('Một fact')
+            self.assertNotIn(':memory:', opened)
+            self.s.add([{'text': 'Hai', 'source': 't'}, {'text': 'Ba', 'source': 't'}])
+            self.assertIn(':memory:', opened)

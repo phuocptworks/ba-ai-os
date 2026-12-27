@@ -2,6 +2,7 @@
 """Fact bất biến, khóa ghi và chỉ mục SQLite có thể dựng lại."""
 from contextlib import contextmanager
 from datetime import date, datetime, timezone
+from functools import lru_cache
 import hashlib
 import json
 import math
@@ -40,16 +41,39 @@ def clean(value):
     return value
 
 
+class Stale(ValueError):
+    """Dữ liệu đã đổi so với bản người gọi đang xem."""
+
+
+class PartialDelete(ValueError):
+    """Xóa dở dang; thông báo nêu ID đã xóa và chưa xóa."""
+
+
+class IndexDirty(ValueError):
+    """Đã xóa file fact nhưng chỉ mục cũ chưa dọn được."""
+    def __init__(self, message, ids):
+        super().__init__(message)
+        self.ids = ids
+
+
+@lru_cache(maxsize=20000)
+def term_set(text):
+    return frozenset(words(text))
+
+
 def day(value):
-    if not isinstance(value, str) or date.fromisoformat(value).isoformat() != value:
-        raise ValueError('Ngày phải theo YYYY-MM-DD')
-    return value
+    try:
+        if isinstance(value, str) and date.fromisoformat(value).isoformat() == value:
+            return value
+    except ValueError:
+        pass
+    raise ValueError('Ngày phải theo YYYY-MM-DD')
 
 
 def validate(value, stored=False):
     if not isinstance(value, dict):
         raise ValueError('Fact phải là object')
-    allowed = {'text', 'source', 'author', 'valid_from', 'valid_to', 'tags', 'entities', 'relations', 'supersedes', 'kind', 'target'}
+    allowed = {'text', 'source', 'author', 'valid_from', 'valid_to', 'tags', 'entities', 'relations', 'supersedes', 'kind', 'target', 'reason'}
     if stored:
         allowed |= {'id', 'created'}
     if set(value)-allowed:
@@ -67,6 +91,8 @@ def validate(value, stored=False):
         v[k] = unicodedata.normalize('NFC', v[k]).replace('\r\n', '\n').replace('\r', '\n')
     if not v['text'].strip():
         raise ValueError('Nội dung fact rỗng')
+    if 'reason' in v and (not isinstance(v['reason'], str) or len(v['reason']) > 2000):
+        raise ValueError('Lý do không hợp lệ')
     v.setdefault('kind', 'fact')
     if v['kind'] not in ('fact', 'expire'):
         raise ValueError('Loại fact không hợp lệ')
@@ -134,8 +160,9 @@ def replace(source, target):
             time.sleep(.025*(attempt+1))
 
 
-def private_directory(path):
-    if any(p.is_symlink() for p in (path, *path.parents)):
+def private_directory(path, home):
+    # Thư mục hệ thống phía trên gốc bộ nhớ được phép là symlink (macOS /var, /tmp).
+    if any(p.is_symlink() for p in (path, *path.parents) if p == home or home in p.parents):
         raise ValueError('Không truy cập chỉ mục/khóa qua symlink')
     if path.exists() and not path.stat().st_mode & 0o222:
         raise PermissionError('Thư mục chỉ đọc')
@@ -166,6 +193,7 @@ class Store:
         self.index_dir = self.home/'index'
         self.index_path = self.index_dir/(self.key+'.sqlite')
         self.bad = []; self.over = []; self.fallback = False
+        self.batch = None
         self.model = None
         try:
             self.model = Model(model_path, rule=rule)
@@ -181,8 +209,8 @@ class Store:
 
     def cleanup(self):
         try:
-            private_directory(self.home)
-            private_directory(self.index_dir)
+            private_directory(self.home, self.home)
+            private_directory(self.index_dir, self.home)
             paths = list(self.index_dir.iterdir())
         except (OSError, ValueError):
             return
@@ -267,8 +295,8 @@ class Store:
     def connect(self):
         # Kiểm đường dẫn trước mọi probe, chmod, unlink và SQLite open.
         try:
-            private_directory(self.home)
-            private_directory(self.index_dir)
+            private_directory(self.home, self.home)
+            private_directory(self.index_dir, self.home)
             if self.index_path.is_symlink():
                 raise ValueError('Chỉ mục là symlink')
         except (OSError, ValueError):
@@ -326,7 +354,8 @@ class Store:
             paths += sorted(decisions.glob('*.md'))
         for p in paths:
             try:
-                self.local.path(p.relative_to(self.local.root))
+                # as_posix: LocalMemory.path từ chối dấu \\ của Windows.
+                self.local.path(p.relative_to(self.local.root).as_posix())
                 if not p.is_file():
                     continue
                 size = p.stat().st_size
@@ -409,7 +438,7 @@ class Store:
         self.derive()
 
     def derive(self):
-        self.terms = [set(words(r['text'])) for r in self.records]
+        self.terms = [term_set(r['text']) for r in self.records]
         self.facts = {r['id']: r for r in self.records if r['kind'] == 'fact'}
         self.ends = {i: f['valid_to'] for i, f in self.facts.items()}
         incoming = {}; self.dangling = []; self.cycles = []
@@ -478,7 +507,7 @@ class Store:
         if self.fts and not self.fallback:
             try:
                 match = ' OR '.join('"'+w.replace('"', '""')+'"' for w in ws)
-                return {i-1: -s for i, s in self.c.execute('select rowid,bm25(fts) from fts where fts match ?', (match,))}
+                return {i-1: -s for i, s in (self.batch or self.c).execute('select rowid,bm25(fts) from fts where fts match ?', (match,))}
             except sqlite3.Error:
                 pass
         # BM25 Python khi bản SQLite không có FTS5.
@@ -522,13 +551,14 @@ class Store:
                     score = lexical
                 scores[i] = max(scores.get(i, -1), score)
         order = sorted(scores, key=lambda i: (-scores[i], self.records[i]['id']))
-        return [dict(self.view(self.records[i], as_of), score=round(scores[i], 6), weak=scores[i] < .43 and coverages.get(i, 0) < .6) for i in order if scores[i] >= threshold or i in covered][:max(0, limit)]
+        order = [i for i in order if scores[i] >= threshold or i in covered][:max(0, limit)]
+        return [dict(self.view(self.records[i], as_of), score=round(scores[i], 6), weak=scores[i] < .43 and coverages.get(i, 0) < .6) for i in order]
 
     @contextmanager
     def writer(self):
         lock_dir = self.home/'locks'
-        private_directory(self.home)
-        private_directory(lock_dir)
+        private_directory(self.home, self.home)
+        private_directory(lock_dir, self.home)
         lock_path = lock_dir/(self.key+'.sqlite')
         if lock_path.is_symlink():
             raise ValueError('Khóa là symlink')
@@ -571,35 +601,60 @@ class Store:
         self.derive()
         return v
 
-    def add(self, values):
+    def rev(self):
+        facts = sorted((r for r in self.records if r['kind'] != 'doc'), key=lambda r: r['id'])
+        data = json.dumps(facts, ensure_ascii=False, sort_keys=True).encode('utf-8', 'replace')
+        return hashlib.sha256(data).hexdigest()[:16]
+
+    def check_rev(self, rev):
+        # Gọi trong writer() để không ai ghi chen giữa lúc kiểm và lúc ghi.
+        if rev is not None and rev != self.rev():
+            raise Stale('Bộ nhớ vừa được agent khác cập nhật. Hãy xem lại rồi thử lại.')
+
+    def add(self, values, rev=None):
+        values = list(values)  # Duyệt hai lần bên dưới; bên gọi có thể đưa generator.
         prepared = [validate(v) for v in values]
         results = []
         with self.writer():
+            self.check_rev(rev)
             try:
-                for v in prepared:
+                # Một mục thì dùng chỉ mục sẵn có; cả lô mới cần chỉ mục tạm.
+                if self.fts and not self.fallback and len(prepared) > 1 and any(v['kind'] == 'fact' for v in prepared):
+                    # Chỉ mục tạm trong RAM cho cả lô: chỉ thêm dòng mới, không quét lại kho.
+                    self.batch = sqlite3.connect(':memory:')
+                    self.batch.execute("create virtual table fts using fts5(text, content='')")
+                    self.batch.executemany('insert into fts(rowid,text) values(?,?)', ((i+1, fold(r['text'])) for i, r in enumerate(self.records)))
+                for raw, v in zip(values, prepared):
                     if v['kind'] == 'expire' and v['target'] not in self.facts:
                         raise ValueError('Không có fact')
-                    duplicate = next((r for r in self.facts.values() if v['kind'] == 'fact' and r['text'] == v['text'] and self.active(r)), None)
+                    # Bản thay thế được phép giữ nguyên chữ: chỉ trùng khi mọi trường đều khớp. Ngày bắt đầu
+                    # tự điền không tính, để chạy lại lô vào hôm sau không tạo bản thay thế thứ hai.
+                    replacing = bool(v['supersedes'])
+                    duplicate = next((r for r in self.facts.values() if v['kind'] == 'fact' and not replacing and r['text'] == v['text'] and self.active(r)), None)
                     if duplicate is None:
-                        duplicate = next((r for r in self.records if all(r.get(k) == x for k, x in v.items())), None)
+                        keys = [k for k in (*v, 'reason') if not replacing or k != 'valid_from' or k in raw]
+                        duplicate = next((r for r in self.records if all(r.get(k) == v.get(k) for k in keys)), None)
                     if duplicate:
                         results.append({'id': duplicate['id'], 'duplicate': True}); continue
                     near = self.search([v['text']], limit=3) if v['kind'] == 'fact' else []
                     if v['kind'] == 'fact' and v['source'] == 'chưa rõ':
                         warn('Thiếu nguồn: ghi chưa rõ.')
                     r = self.save(v)
-                    self.refresh()
+                    if self.batch:
+                        self.batch.execute('insert into fts(rowid,text) values(?,?)', (len(self.records), fold(r['text'])))
                     results.append({'id': r['id'], 'duplicate': False, 'similar': near})
             finally:
+                if self.batch:
+                    self.batch.close(); self.batch = None
                 self.refresh()
         return results
 
-    def expire(self, fid, until, reason):
-        return self.add([{'kind': 'expire', 'target': fid, 'valid_to': day(until), 'text': reason}])
+    def expire(self, fid, until, reason, rev=None):
+        return self.add([{'kind': 'expire', 'target': fid, 'valid_to': day(until), 'text': reason}], rev)
 
     def reindex(self):
-        private_directory(self.home)
-        private_directory(self.index_dir)
+        private_directory(self.home, self.home)
+        private_directory(self.index_dir, self.home)
         self.c.close()
         for suffix in ('', '-wal', '-shm', '-journal'):
             p = Path(str(self.index_path)+suffix)
@@ -613,28 +668,61 @@ class Store:
                 raise ValueError('Chỉ mục chưa được dọn sạch; cần chạy lại reindex') from None
         self.c = self.connect(); self.refresh()
 
-    def delete(self, fid, with_history=False, restore_previous=False):
+    def delete_plan(self, fid, with_history=False, restore_previous=False):
+        """Trả (ID sẽ xóa, ID sẽ hiệu lực lại) mà không đổi dữ liệu."""
+        if fid not in self.facts:
+            raise ValueError('Không có fact')
+        if self.facts[fid]['supersedes'] and not (with_history or restore_previous):
+            raise ValueError('Fact đang thay fact khác; cần xóa cả lịch sử (--with-history) hoặc khôi phục bản trước (--restore-previous)')
+        ids = {fid}
+        if with_history:
+            pending = [fid]
+            while pending:
+                r = self.facts[pending.pop()]
+                for i in r['supersedes']:
+                    if i in self.facts and i not in ids:
+                        ids.add(i); pending.append(i)
+            others = sorted(i for i, f in self.facts.items() if i not in ids and ids.intersection(f['supersedes']))
+            if others:
+                raise ValueError('Không xóa cả lịch sử được vì fact '+', '.join(others)+' còn thay một fact trong chuỗi. Hãy khôi phục bản trước hoặc xử lý các fact đó trước.')
+        inactive = {i for i, f in self.facts.items() if i not in ids and not self.active(f)}
+        records = self.records
+        try:
+            self.records = [r for r in records if r['id'] not in ids and not (r['kind'] == 'expire' and r['target'] in ids)]
+            self.derive()
+            revived = sorted(i for i in inactive if self.active(self.facts[i]))
+        finally:
+            self.records = records
+            self.derive()
+        return sorted(ids), revived
+
+    def delete(self, fid, with_history=False, restore_previous=False, rev=None):
         if not ID.fullmatch(fid):
             raise ValueError('ID không hợp lệ')
         with self.writer():
-            if fid not in self.facts:
-                raise ValueError('Không có fact')
-            if self.facts[fid]['supersedes'] and not (with_history or restore_previous):
-                raise ValueError('Fact đang thay fact khác; cần --with-history hoặc --restore-previous')
-            ids = {fid}
-            if with_history:
-                pending = [fid]
-                while pending:
-                    r = self.facts[pending.pop()]
-                    for i in r['supersedes']:
-                        if i in self.facts and i not in ids:
-                            ids.add(i); pending.append(i)
-            for r in self.records:
-                if r['id'] in ids or r['kind'] == 'expire' and r['target'] in ids:
-                    self.local.path('memory/facts/'+r['id']+'.md').unlink()
-            self.reindex()
+            self.check_rev(rev)
+            ids, _ = self.delete_plan(fid, with_history, restore_previous)
+            files = [r['id'] for r in self.records if r['id'] in ids or r['kind'] == 'expire' and r['target'] in ids]
+            done = []
+            try:
+                for name in files:
+                    unlink_retry(self.local.path('memory/facts/'+name+'.md'))
+                    done.append(name)
+            except OSError:
+                message = ('Chỉ xóa được một phần. Đã xóa: '+(', '.join(done) or 'không có')+'. Chưa xóa: '
+                           + ', '.join(files[len(done):])+'. Đóng chương trình đang giữ file rồi xóa lại.')
+                try:
+                    self.reindex()
+                except (ValueError, OSError, sqlite3.Error):
+                    message += ' Chỉ mục chưa được dọn sạch; cần chạy lại reindex.'
+                raise PartialDelete(message) from None
+            try:
+                self.reindex()
+            except (ValueError, OSError, sqlite3.Error) as exc:
+                message = str(exc) if isinstance(exc, ValueError) else 'Chỉ mục chưa được dọn sạch; cần chạy lại reindex'
+                raise IndexDirty(message, ids) from None
         warn('Đã xóa; git, OneDrive và bản sao lưu có thể còn bản cũ.')
-        return sorted(ids)
+        return ids
 
     def graph(self, entity, as_of=None):
         target = fold(entity)

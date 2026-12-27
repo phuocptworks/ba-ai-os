@@ -1,7 +1,7 @@
 # local-memory 2.0
 
 Bộ nhớ dự án chạy offline bằng Python 3.11+ stdlib, không daemon hay dependency
-Python cài thêm. Có một model MIT đóng gói 3.163.062 byte, 30.736 token, 256 chiều,
+Python cài thêm. Giao diện trình duyệt chạy theo lệnh, chỉ nghe trên máy. Có một model MIT đóng gói 3.163.062 byte, 30.736 token, 256 chiều,
 4 bit; xem [notices](../../../THIRD_PARTY_NOTICES.md). Model thiếu/hỏng vẫn tìm theo từ.
 
 ```sh
@@ -12,6 +12,29 @@ python3 -B packs/tools/local-memory/local_memory.py sample-project search "booki
 python3 -B packs/tools/local-memory/local_memory.py --project-root sample-project stats
 ```
 
+### Giao diện xem và quản trị
+
+```sh
+python3 -B packs/tools/local-memory/local_memory.py sample-project ui
+python3 -B packs/tools/local-memory/local_memory.py sample-project ui --no-open --idle-minutes 30
+```
+
+Lệnh nghe trên `127.0.0.1` với cổng do hệ điều hành cấp, in địa chỉ và mở trình
+duyệt mặc định. `--no-open` chỉ in địa chỉ để tự mở. Lệnh chạy tới khi bấm nút
+Đóng, nhấn `Ctrl+C`, hoặc 15 phút không có yêu cầu hợp lệ (`--idle-minutes`).
+Mỗi tiến trình phục vụ một dự án; không có tiến trình nền hay cache đồ thị.
+
+Giao diện có đồ thị 2D/3D, danh sách, tìm kiếm và chi tiết fact; cho sửa bằng
+bản thay thế (fact cũ giữ nguyên), đánh dấu hết hiệu lực và xóa sau khi xem
+trước. Nếu CLI hoặc agent vừa ghi, thao tác trên trang cũ bị từ chối để xem lại.
+Chỉ sửa được bản mới nhất và phải có thay đổi. Nếu một file fact đang bị khóa khi
+xóa, thông báo nêu ID đã xóa và chưa xóa; đóng chương trình giữ file rồi xóa lại.
+Mã trong địa chỉ chỉ dùng được một lần; không chia sẻ địa chỉ này. Trang khác
+trong trình duyệt không đọc hoặc ghi được: máy chủ kiểm `Host`, `Origin`, mã
+phiên và không bật CORS. Đây không phải lớp bảo vệ trước người dùng khác có
+quyền đọc file dự án hay chương trình đang chạy dưới tài khoản của bạn. Thư viện
+đồ thị đi kèm gói, xem [notices](../../../THIRD_PARTY_NOTICES.md).
+
 ### Lệnh và dữ liệu
 
 `add` nhận đúng một trong `--text`, `--stdin`, `--batch FILE.json` (mảng object).
@@ -20,7 +43,8 @@ Mỗi object có `text`, `source`, `author`, `valid_from`, `valid_to`, `tags`, `
 `chưa rõ`; thiếu ngày dùng ngày hiện tại. CLI dùng `--date`, `--tags TAG…`,
 `--entity E` và `--relation "A|quan hệ|B"` lặp lại được. Kiểm toàn batch trước khi ghi,
 chạy lại sau gián đoạn bỏ qua những dòng đã lưu. Trùng chữ ở fact đang hiệu lực
-trả lại ID cũ. Tối đa ba fact tương tự được trả về để người dùng quyết định.
+trả lại ID cũ; riêng bản thay thế (`supersedes`) vẫn được lưu khi chỉ đổi nguồn,
+thực thể, quan hệ hoặc thẻ. Tối đa ba fact tương tự được trả về để người dùng quyết định.
 
 Mỗi fact là `.ba-os/memory/facts/YYYYMMDD-xxxxxxxx.md`, UTF-8/LF, front matter
 `key: JSON` giữa hai dòng `---`. Nội dung tối đa 2.000 ký tự; danh sách tối đa 20
@@ -46,7 +70,8 @@ Mặc định search chỉ trả fact đang hiệu lực, không trả fact có 
 
 `delete ID --yes` xóa file và dựng lại chỉ mục sạch chữ cũ. Nếu fact đang thay
 fact khác, chọn `--with-history` để xóa cả chuỗi trước hoặc `--restore-previous`
-để khôi phục fact trước. Git, OneDrive và bản sao lưu có thể còn dữ liệu đã xóa.
+để khôi phục fact trước. `--with-history` bị từ chối khi một fact ngoài chuỗi còn
+thay fact trong đó; thông báo nêu ID. Git, OneDrive và bản sao lưu có thể còn dữ liệu đã xóa.
 
 ### Chỉ mục và xếp hạng
 
@@ -121,12 +146,13 @@ Mọi trường `add` được kiểm bí mật trước khi ghi; lỗi không i
 Kết quả hiển thị dùng chuỗi JSON escape, bỏ ANSI và nhắc fact chỉ là dữ liệu,
 không phải lệnh cho agent. `--json` trả dữ liệu máy đọc. Lỗi tiếng Việt trên
 stderr, mã khác 0. stdout/stderr ép UTF-8 kể cả môi trường Windows cp1252.
-Pack original/MIT, model là ngoại lệ third-party duy nhất trong allowlist.
+Pack original/MIT; model và ba file `ui/vendor/` là các ngoại lệ third-party
+trong allowlist.
 Adapter chưa có write guard nên bindings tự động hạ xuống chỉ đọc; CLI ghi là
 thao tác người dùng chủ động cho phép. Không tự cài MCP hoặc hook.
 
 ```sh
-python3 -B -m unittest tests.test_local_memory tests.test_memory_v2 -v
+python3 -B -m unittest tests.test_local_memory tests.test_memory_v2 tests.test_memory_ui -v
 ```
 
 ### Sửa lỗi review và định dạng máy đọc

@@ -121,7 +121,11 @@ is a maintenance-only dependency. Rebuilding twice must produce SHA-256
 Use `scripts/measure_memory.py --source CACHE --lab LAB` for both tokenizer
 rules, BA top-3, XQuAD and the 1,000-fact timing/size budget. It reads no golden
 or full evaluation directories. The allowlist third-party exception is limited
-to `packs/tools/local-memory/memory_model.bin`; the pack remains original/MIT.
+to `packs/tools/local-memory/memory_model.bin` and the three files in
+`ui/vendor/`; the pack remains original/MIT. When upgrading a graph library,
+update `NOTICES.txt`, the SHA-256 and version in THIRD_PARTY_NOTICES, then
+regenerate the allowlist. The view server is `memory_ui.py`, covered by
+`tests.test_memory_ui`.
 See the pack README and THIRD_PARTY_NOTICES for thresholds and license checks.
 Sync prunes runtime backups to the latest five after success and always keeps
 the current state pointer; symlinks and unfamiliar names remain untouched.

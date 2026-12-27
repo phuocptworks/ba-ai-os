@@ -144,7 +144,9 @@ The Python tools process files on your machine. What you give Claude Code, Codex
 
 The code and all 10 skills use the [MIT License](LICENSE).
 
-Local memory bundles one 3.16 MB MIT model; runtime code uses Python stdlib. See [notices](THIRD_PARTY_NOTICES.md).
+Local memory bundles one 3.16 MB MIT model and two graph libraries for its browser view; runtime code uses Python stdlib. See [notices](THIRD_PARTY_NOTICES.md).
+
+Run `local_memory.py <project> ui` to browse and manage the memory in a browser: 2D and 3D graph, list and search, served only on this machine while the command runs.
 
 Local-memory 2.0 includes semantic recall and history. The BA tuning set scores
 18/24; default-threshold XQuAD scores 95.75% / 76.75% / 94.25% (vi/en/unaccented).

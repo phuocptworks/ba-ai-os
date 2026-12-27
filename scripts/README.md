@@ -50,7 +50,8 @@ xuống 0,25 nên là bộ chỉnh, không phải số đo độc lập. Dùng d
 trong TemporaryDirectory, không thêm dữ liệu thử vào repo.
 
 Allowlist giữ pack original/MIT. Chỉ đường dẫn cứng
-`packs/tools/local-memory/memory_model.bin` có provenance `third-party`; tên
+`packs/tools/local-memory/memory_model.bin` và ba file `ui/vendor/` (giấy phép gộp
+ghi theo từng file) có provenance `third-party`; tên
 file cùng loại ở đường dẫn khác hoặc binary khác đều không được dùng ngoại lệ.
 Worker dùng index/object tạm theo [hướng dẫn bảo trì](../docs/maintenance/README.md)
 để kiểm file mới mà không sửa index thật.

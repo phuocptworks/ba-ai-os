@@ -11,7 +11,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 EXCLUDED = {'.git', '.agents', '.codex', '.aws', '__pycache__', '.venv', '.pytest_cache', 'local', '.ba-os'}
 
-THIRD_PARTY = frozenset({'packs/tools/local-memory/memory_model.bin'})
+# Hai gói JavaScript gộp nhiều thư viện; dompurify được dùng theo lựa chọn Apache-2.0.
+BUNDLE_LICENSE = 'MIT AND ISC AND BSD-3-Clause AND Apache-2.0'
+UI_VENDOR = 'packs/tools/local-memory/ui/vendor/'
+THIRD_PARTY = {'packs/tools/local-memory/memory_model.bin': 'MIT',
+               **{UI_VENDOR + name: BUNDLE_LICENSE for name in ('force-graph.min.js', '3d-force-graph.min.js', 'NOTICES.txt')}}
 
 SAMPLE_FIXTURES = {'sample-project/.ba-os/STATUS.md', 'sample-project/.ba-os/facts.md',
                    'sample-project/.ba-os/decisions/ADR-001.md'}
@@ -51,7 +55,8 @@ def generate(root=ROOT):
             raise ValueError('Đường dẫn không hợp lệ: ' + path)
         value = '0' * 64 if path == 'allowlist.toml' else digest(path, (root / path).read_bytes())
         provenance = 'third-party' if path in THIRD_PARTY else 'original'
-        chunks.append(f'\n[files.{json.dumps(path)}]\nprovenance = "{provenance}"\nlicense = "MIT"\nsha256 = "{value}"\n')
+        license = THIRD_PARTY.get(path, 'MIT')
+        chunks.append(f'\n[files.{json.dumps(path)}]\nprovenance = "{provenance}"\nlicense = "{license}"\nsha256 = "{value}"\n')
     data = ''.join(chunks)
     own = digest('allowlist.toml', data.encode())
     data = data.replace('sha256 = "' + '0' * 64 + '"', 'sha256 = "' + own + '"')
@@ -67,7 +72,7 @@ def verify(root=ROOT):
         path = root / name
         if Path(name).is_absolute() or '..' in Path(name).parts or path.is_symlink():
             raise ValueError(f'Đường dẫn không hợp lệ: {name}')
-        if record != {'provenance': 'third-party' if name in THIRD_PARTY else 'original', 'license': 'MIT', 'sha256': digest(name, path.read_bytes())}:
+        if record != {'provenance': 'third-party' if name in THIRD_PARTY else 'original', 'license': THIRD_PARTY.get(name, 'MIT'), 'sha256': digest(name, path.read_bytes())}:
             raise ValueError(f'Provenance hoặc SHA-256 không khớp: {name}')
     return len(entries)
 

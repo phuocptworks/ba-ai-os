@@ -1,6 +1,7 @@
 # Thông báo thành phần bên ngoài
 
-License: MIT. Runtime mặc định có **0 third-party skills** và **1 bundled model dependency**.
+License: MIT. Runtime mặc định có **0 third-party skills** và **1 bundled model dependency** và **2 gói
+JavaScript** cho giao diện local-memory.
 Mã chạy chỉ cần Python 3.11+ standard library. Faker là tùy chọn được cài riêng,
 không được phân phối kèm repository. MarkItDown cũng chỉ được tích hợp lúc
 runtime khi người dùng cài riêng, không vendored mã, dependency hoặc skill.
@@ -58,5 +59,23 @@ Wikipedia tiếng Việt và Simple English **chỉ dùng để đếm tần su�
 chọn từ vựng, không phân phối bài viết hay dùng chúng để huấn luyện lại vector.
 `memory_model.bin` là model duy nhất đóng gói, SHA-256:
 `7f15753c4a309f2077fbeb15801cb26d6aa6d6ba9773d90269aa256e8b9818d0`.
-Các file mã/skill của gói vẫn original/MIT. Chỉ đường dẫn model chính xác được
-allowlist cho provenance third-party; file thứ ba khác bị từ chối.
+Các file mã/skill của gói vẫn original/MIT. Chỉ đường dẫn model và ba file
+`ui/vendor/` ghi ở mục dưới được allowlist cho provenance third-party; file thứ
+ba khác bị từ chối.
+
+
+### Thư viện đồ thị của giao diện local-memory
+
+Hai tệp trong `packs/tools/local-memory/ui/vendor/` là bản tác giả đã đóng gói,
+không sửa đổi, chỉ chạy trong trình duyệt khi mở lệnh `ui`.
+
+| Component | Upstream URL | Pinned Commit SHA | License | Notice / Modifications |
+| --- | --- | --- | --- | --- |
+| force-graph 1.52.1 (`force-graph.min.js`) | https://github.com/vasturiano/force-graph | Commit chưa rõ; SHA-256 file `dd7ed6871d5d715c1bf3d06281a652c9c77e613f445f31a48778e6ec07f46173` | MIT, gộp thư viện MIT, ISC, BSD-3-Clause, Apache-2.0 | Không sửa đổi. |
+| 3d-force-graph 1.81.9 (`3d-force-graph.min.js`) | https://github.com/vasturiano/3d-force-graph | Commit chưa rõ; SHA-256 file `f54d75f722e45f7b43c14987ec7024d44b4e64a5aa58c410c97e047b50953729` | MIT, gộp thư viện MIT, ISC, BSD-3-Clause, Apache-2.0 | Không sửa đổi; gồm three.js. |
+
+Trong hai gói có dompurify 3.5.2 cấp phép "MPL-2.0 OR Apache-2.0"; dự án này
+dùng theo **Apache-2.0**. Các thư viện còn lại là MIT, ISC hoặc BSD-3-Clause.
+Phiên bản từng thư viện, thông báo bản quyền và toàn văn giấy phép nằm trong
+[`ui/vendor/NOTICES.txt`](packs/tools/local-memory/ui/vendor/NOTICES.txt), được
+chép cùng gói khi cài.

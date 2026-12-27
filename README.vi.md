@@ -144,7 +144,9 @@ Các công cụ Python xử lý file ngay trên máy. Còn nội dung bạn đư
 
 Mã nguồn và cả 10 skill dùng [MIT License](LICENSE).
 
-Bộ nhớ cục bộ đóng gói một model MIT 3,16 MB; mã runtime chỉ dùng Python stdlib. Xem [notices](THIRD_PARTY_NOTICES.md).
+Bộ nhớ cục bộ đóng gói một model MIT 3,16 MB và hai thư viện đồ thị cho giao diện; mã runtime chỉ dùng Python stdlib. Xem [notices](THIRD_PARTY_NOTICES.md).
+
+Chạy `local_memory.py <dự án> ui` để xem và quản trị bộ nhớ trong trình duyệt: đồ thị 2D và 3D, danh sách, tìm kiếm; chỉ phục vụ trên máy này trong lúc lệnh đang chạy.
 
 Local-memory 2.0 tìm theo nghĩa và lịch sử. Bộ chỉnh BA đạt 18/24; XQuAD ở
 ngưỡng mặc định đạt 95,75% / 76,75% / 94,25% (vi/en/không dấu). Tỉ lệ câu vô đáp

@@ -62,7 +62,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description='Bộ nhớ dự án 2.0, chạy cục bộ bằng Python stdlib')
     parser.add_argument('--json', action='store_true')
     parser.add_argument('project_root', nargs='?', type=Path)
-    parser.add_argument('action', nargs='?', choices=['init', 'read', 'write', 'add', 'search', 'context', 'graph', 'expire', 'delete', 'list', 'show', 'reindex', 'export', 'stats'])
+    parser.add_argument('action', nargs='?', choices=['init', 'read', 'write', 'add', 'search', 'context', 'graph', 'expire', 'delete', 'list', 'show', 'reindex', 'export', 'stats', 'ui'])
     # Chuyển cú pháp --project-root ROOT ACTION về ROOT ACTION để giữ parser cũ.
     values = list(sys.argv[1:] if argv is None else argv)
     if values and values[0] == '--project-root' and len(values) > 1:
@@ -94,6 +94,8 @@ def main(argv=None):
     parser.add_argument('--history', action='store_true')
     parser.add_argument('--kind', choices=['fact', 'doc', 'all'], default='fact')
     parser.add_argument('--yes', action='store_true')
+    parser.add_argument('--no-open', action='store_true')
+    parser.add_argument('--idle-minutes', type=float, default=15)
     group = parser.add_mutually_exclusive_group()
     group.add_argument('--with-history', action='store_true')
     group.add_argument('--restore-previous', action='store_true')
@@ -104,6 +106,9 @@ def main(argv=None):
     store = None
     try:
         memory = LocalMemory(args.project_root)
+        if args.action == 'ui':
+            from memory_ui import run
+            return run(memory.project_root, not args.no_open, args.idle_minutes)
         if args.action in ('init', 'read', 'write'):
             parts = memory.path(args.path).relative_to(memory.root).parts
             if parts and parts[0].casefold() == 'memory':

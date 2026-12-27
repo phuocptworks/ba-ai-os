@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: MIT
 """Unigram Viterbi và vector tĩnh 256 chiều, Python stdlib."""
 import array
+from functools import lru_cache
 import hashlib
 import json
 import math
+from operator import mul
 from pathlib import Path
 import re
 import struct
@@ -103,7 +105,12 @@ class Model:
         return array.array('b', (round(v/norm*127) for v in total)).tobytes()
 
 
+@lru_cache(maxsize=20000)
+def unpack(vector):
+    values = array.array('b', vector)
+    return values, sum(map(mul, values, values))
+
+
 def cosine(left, right):
-    a, b = array.array('b', left), array.array('b', right)
-    norm = math.sqrt(sum(v*v for v in a)*sum(v*v for v in b)) or 1
-    return sum(x*y for x, y in zip(a, b))/norm
+    (a, x), (b, y) = unpack(left), unpack(right)
+    return sum(map(mul, a, b))/(math.sqrt(x*y) or 1)

@@ -118,7 +118,10 @@ Hai lần dựng phải cùng SHA-256
 Đo hai quy tắc tokenizer, BA top-3, XQuAD, thời gian và dung lượng 1.000 fact bằng
 `scripts/measure_memory.py --source CACHE --lab LAB`. Không đọc golden/full.
 Allowlist chỉ chấp nhận third-party cho
-`packs/tools/local-memory/memory_model.bin`; pack vẫn original/MIT. Xem README
+`packs/tools/local-memory/memory_model.bin` và ba file trong `ui/vendor/`; pack
+vẫn original/MIT. Khi nâng thư viện đồ thị, cập nhật `NOTICES.txt`, mã SHA-256
+và phiên bản trong THIRD_PARTY_NOTICES rồi tái sinh allowlist. Máy chủ giao diện ở
+`memory_ui.py`, kiểm bằng `tests.test_memory_ui`. Xem README
 gói về các ngưỡng và THIRD_PARTY_NOTICES về toàn văn MIT và copyright model2vec đã được Coordinator xác minh.
 Sync thành công giữ năm backup mới nhất của mỗi runtime và luôn giữ bản state
 đang trỏ; không dọn symlink hay tên lạ.
