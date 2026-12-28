@@ -14,7 +14,6 @@ import subprocess
 import threading
 import time
 from urllib.parse import urlsplit
-import webbrowser
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -22,8 +21,10 @@ sys.path.insert(0, str(HERE))
 from inventory import AGENTS, Inventory, read_json  # noqa: E402
 import launcher  # noqa: E402
 from projects import Projects  # noqa: E402
+import window  # noqa: E402
 
 UI = HERE/'ui'
+PREFIX = '/ba-control-panel'  # Thành tên cửa sổ dạng ứng dụng, để dock nhận đúng biểu tượng.
 FILES = {'/': ('index.html', 'text/html'), '/index.html': ('index.html', 'text/html'),
          '/app.js': ('app.js', 'text/javascript'), '/style.css': ('style.css', 'text/css'), '/icon.svg': ('icon.svg', 'image/svg+xml')}
 HEADERS = {'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
@@ -73,7 +74,7 @@ class Server(ThreadingHTTPServer):
         self.opened = {}  # Mỗi dự án một máy chủ và một cổng riêng, để trang bộ nhớ không gọi được chức năng của bảng.
         super().__init__(('127.0.0.1', 0), Handler)
         self.host = '127.0.0.1:%d' % self.server_address[1]
-        self.url = f'http://{self.host}/#k={self.key}'
+        self.url = f'http://{self.host}{PREFIX}/#k={self.key}'
         self.timeout = .2
 
     @contextmanager
@@ -90,6 +91,15 @@ class Server(ThreadingHTTPServer):
                 self.touched = time.monotonic()
                 self.state.notify_all()
 
+    def renew(self):
+        """Đường dẫn mới cho máy chủ đang chạy; None khi nó đang đóng."""
+        with self.lock, self.state:
+            if self.closing or self.stopped:
+                return None
+            self.key = secrets.token_urlsafe(32)
+            self.touched = time.monotonic()
+            return f'http://{self.host}{PREFIX}/#k={self.key}'
+
     def memory_open(self):
         return any(thread.is_alive() for _, thread in list(self.opened.values()))
 
@@ -101,9 +111,10 @@ class Server(ThreadingHTTPServer):
         except KeyboardInterrupt:
             self.close_memory()
         finally:
-            self.server_close()
             with self.state:
                 self.stopped = True
+            self.server_close()
+            with self.state:
                 self.state.wait_for(lambda: not self.active)
             # Đóng bảng không cắt ngang trang bộ nhớ; tiến trình chờ các trang đó tự tắt.
             for _, thread in list(self.opened.values()):
@@ -213,7 +224,7 @@ def set_consent(server, body):
 
 def set_launcher(server, body):
     action = body.get('action')
-    if action not in ('create', 'remove'):
+    if action not in ('create', 'remove', 'tray_on', 'tray_off'):
         raise Refused(400, 'Yêu cầu không hợp lệ.')
     return getattr(launcher, action)(server.home)
 
@@ -274,6 +285,7 @@ class Handler(BaseHTTPRequestHandler):
             raise Refused(403, 'Địa chỉ truy cập không được phép.')
         path = urlsplit(self.path).path
         if not path.startswith('/api/'):
+            path = path.removeprefix(PREFIX) if path.startswith(PREFIX+'/') else path
             if method != 'GET' or path not in FILES:
                 raise Refused(404, 'Không có trang này.')
             name, kind = FILES[path]
@@ -337,11 +349,7 @@ def run(open_browser=True, idle_minutes=15, home=None):
     server = Server(home, idle_minutes*60)
 
     def browse():
-        try:
-            opened = webbrowser.open(server.url)
-        except (webbrowser.Error, OSError):
-            opened = False
-        if not opened:
+        if not window.show(server.url):
             print('Không mở được trình duyệt; hãy tự mở địa chỉ trên.', flush=True)
             if sys.stdout is None:  # Mở từ biểu tượng Windows: không có cửa sổ để in.
                 launcher.log(server.home, 'Không mở được trình duyệt mặc định.')
@@ -363,7 +371,7 @@ def main(argv=None):
             stream.reconfigure(encoding='utf-8', errors='replace')
     parser = argparse.ArgumentParser(description='Bảng điều khiển BA: tình trạng bộ cài, skill, dự án và bộ nhớ')
     parser.add_argument('action', nargs='?', default='open', choices=['open', 'inventory', 'launcher'])
-    parser.add_argument('change', nargs='?', choices=['status', 'create', 'remove'], default='status', help='Dùng với launcher')
+    parser.add_argument('change', nargs='?', choices=['status', 'create', 'remove', 'tray_on', 'tray_off'], default='status', help='Dùng với launcher')
     parser.add_argument('--home', type=Path, help='Thư mục home thay thế (dùng khi kiểm thử)')
     parser.add_argument('--no-open', action='store_true')
     parser.add_argument('--idle-minutes', type=float, default=15)

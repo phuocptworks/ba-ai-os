@@ -35,7 +35,7 @@ sha256 = "5ab22aef2c7c1505ae9c81dd7f0dca91b75f632d56393ad8f6a830448c6bf99a"
 [files."allowlist.toml"]
 provenance = "original"
 license = "MIT"
-sha256 = "565f6c8168381d835c6541cb202f603fbb241887aeb8a4c0230a598058f3a9e7"
+sha256 = "de0f47e13dd42cee2a4447a1cd0d642ada98a82889bf020ef50a55d6c5bfbb3f"
 
 [files."check_env.py"]
 provenance = "original"
@@ -185,7 +185,7 @@ sha256 = "169a150496b6ba5a14ac09bd6e723a60c6bb30e64334ffe76a738dd780f9fe4b"
 [files."packs/tools/control-panel/README.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "c9764f153959b9cc500354ca27766dad7c4c73e4ec27ac51ada078bf15ed0343"
+sha256 = "e88264d275e032f16eed952d92c12ba46d0a6a9d80927ca4a8b0da5e73b20e06"
 
 [files."packs/tools/control-panel/adapters/antigravity.json"]
 provenance = "original"
@@ -215,12 +215,12 @@ sha256 = "4ed98be8c98be12d66420dc6a1d546abd551887755e2461a37ede24f000660b8"
 [files."packs/tools/control-panel/launch.py"]
 provenance = "original"
 license = "MIT"
-sha256 = "d1c15fa4c63adc098b153989cac323e01ce42088eb667149cc5e3385a2704f68"
+sha256 = "08701d187371d85662f35ea972399ced0b089c86c2c61a163ec5edeb6726f458"
 
 [files."packs/tools/control-panel/launcher.py"]
 provenance = "original"
 license = "MIT"
-sha256 = "4b6b5b27154857d02ecbbe373fb46ffca05713a0178c0e77b316a65edc855491"
+sha256 = "72cc9879c5133f5ac09142a77f3cca6f6eca3d97bf103ed7639554bc2718c141"
 
 [files."packs/tools/control-panel/pack.json"]
 provenance = "original"
@@ -230,17 +230,22 @@ sha256 = "aee1dfe1c2edcd9bef80272be36a9a22d4b160fe32997e5d9c97b863238c38d3"
 [files."packs/tools/control-panel/panel.py"]
 provenance = "original"
 license = "MIT"
-sha256 = "bd866bb1797ff5fe34bb27e9246724396b4a805c8b92e35c38939689723c6842"
+sha256 = "7dd1b13ce89266fa238eb357481c0b53277cde88f35038b09582f152ed32fb1f"
 
 [files."packs/tools/control-panel/projects.py"]
 provenance = "original"
 license = "MIT"
 sha256 = "72da84f79f7214aa15be6326e92ec2ee6fa7173d6fc9130fe6b2f0317723b682"
 
+[files."packs/tools/control-panel/tray.py"]
+provenance = "original"
+license = "MIT"
+sha256 = "9db22772a58485a79bd5a57cea60226fea338cad1b865356749889eacd7076c7"
+
 [files."packs/tools/control-panel/ui/app.js"]
 provenance = "original"
 license = "MIT"
-sha256 = "7daaa7022a5b848a4234726e625b84dc26cce2e7cee65ed64c3a86e46ec04c24"
+sha256 = "ef5fa299f5e3212f435f639597a6e4e42396d333edb0cf31d273fd4c2afe20e8"
 
 [files."packs/tools/control-panel/ui/icon.ico"]
 provenance = "original"
@@ -261,6 +266,11 @@ sha256 = "367aadc3d22b8f61a42e1c68257ee28c99ac10aa4fa998e0199e6d4a3f2ba72b"
 provenance = "original"
 license = "MIT"
 sha256 = "761b1428e1509d15ea1b7a70b6e3e9fcdf0fe7f9c8dcc9a8a2927f656cf51dec"
+
+[files."packs/tools/control-panel/window.py"]
+provenance = "original"
+license = "MIT"
+sha256 = "de782845d17bcec91409e3a92ebfcf9556ee29901423dab265b4e0bf05f387cf"
 
 [files."packs/tools/csv-json-tracker/README.md"]
 provenance = "original"
@@ -740,7 +750,7 @@ sha256 = "8642473a567cdf9f4a06da501a8b142e29263dab039a48b474822b51f2176ec8"
 [files."tests/test_control_panel.py"]
 provenance = "original"
 license = "MIT"
-sha256 = "8c28fc22d98e4d321c454dc914c412df05367663d03ec2101f3933a064eda7cc"
+sha256 = "d8e3f22830d9d811d67b096e92a9d1db58f0f8ca2cfd70051bfd830cea63d1f5"
 
 [files."tests/test_data_factory.py"]
 provenance = "original"

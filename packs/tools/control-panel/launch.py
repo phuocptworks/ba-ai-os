@@ -20,7 +20,7 @@ sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
 HOME = os.path.dirname(os.path.dirname(HERE))
 # Bằng phiên bản thì theo thứ tự này.
-PARTS = ('panel.py', 'inventory.py', 'projects.py', 'launcher.py', 'catalog.json', 'ui/index.html', 'ui/app.js', 'ui/style.css')
+PARTS = ('panel.py', 'inventory.py', 'projects.py', 'launcher.py', 'window.py', 'tray.py', 'catalog.json', 'ui/index.html', 'ui/app.js', 'ui/style.css')
 BASES = ('.claude/ba-ai-os', '.gemini/ba-ai-os', '.codex/ba-ai-os')
 
 
@@ -35,15 +35,29 @@ def version(folder):
         return None
 
 
+def usable(folder):
+    # Bản cài dở thiếu file thì bỏ qua, dùng bản đủ của agent khác.
+    return version(folder) if all(os.path.isfile(os.path.join(folder, *p.split('/'))) for p in PARTS) else None
+
+
+def source():
+    """Thư mục đã tạo biểu tượng khi chạy thẳng từ bản tải về; chỉ dùng khi chưa agent nào có bảng điều khiển."""
+    try:
+        with open(os.path.join(HERE, 'launcher.json'), encoding='utf-8') as stream:
+            folder = json.load(stream)['source']
+        return folder if os.path.isabs(folder) and usable(folder) else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
 def find():
     best = None
     for base in BASES:
         folder = os.path.join(HOME, *base.split('/'), 'packs', 'control-panel')
-        # Bản cài dở thiếu file thì bỏ qua, dùng bản đủ của agent khác.
-        found = version(folder) if all(os.path.isfile(os.path.join(folder, *p.split('/'))) for p in PARTS) else None
+        found = usable(folder)
         if found and (best is None or found > best[0]):
             best = found, folder
-    return best and best[1]
+    return best[1] if best else source()
 
 
 def explain(reason, detail=''):
@@ -64,15 +78,18 @@ def explain(reason, detail=''):
 
 
 def main():
+    tray = sys.argv[1:] == ['tray']
     if sys.version_info < (3, 11):
         explain('Máy đang dùng Python %d.%d. Bảng điều khiển cần Python 3.11 trở lên.' % sys.version_info[:2])
         return 1
     folder = find()
+    if not folder and tray:
+        return 1  # Tự chạy lúc đăng nhập: không bật trang lỗi khi người dùng chưa bấm gì.
     if not folder:
         explain('Không tìm thấy bảng điều khiển trong bộ cài. Có thể bộ cài đã được gỡ hoặc quay về bản cũ.')
         return 1
     sys.path.insert(0, folder)
-    sys.argv = [os.path.join(folder, 'panel.py'), 'open', *sys.argv[1:]]
+    sys.argv = [os.path.join(folder, 'tray.py')] if tray else [os.path.join(folder, 'panel.py'), 'open', *sys.argv[1:]]
     errors = None
     if sys.stderr is None:  # pythonw không có nơi in lỗi; giữ lại để ghi vào panel.log.
         errors = sys.stderr = io.StringIO()

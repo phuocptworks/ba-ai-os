@@ -24,6 +24,8 @@ import launch  # noqa: E402
 import launcher  # noqa: E402
 import panel  # noqa: E402
 import projects  # noqa: E402
+import tray  # noqa: E402
+import window  # noqa: E402
 
 CATALOG = json.loads((PACK/'catalog.json').read_text(encoding='utf-8'))
 MEMORY = ROOT/'packs/tools/local-memory/local_memory.py'
@@ -467,20 +469,95 @@ class LauncherTests(Base):
         launcher.remove(self.home, 'linux')
         self.assertTrue(precious.exists())
 
+    def tray_on(self, platform='linux'):
+        with patch.object(launcher, 'tray_program', return_value=('/usr/bin/python3', '')), patch.object(launcher.subprocess, 'Popen') as started:
+            return launcher.tray_on(self.home, platform), started
+
+    def test_tray_on_and_off(self):
+        entry = self.home/'.config/autostart/ba-control-panel-tray.desktop'
+        with patch.dict(os.environ, CLAUDECODE='1'):
+            made, started = self.tray_on()
+        self.assertTrue(made['tray'])
+        self.assertFalse(made['created'])
+        self.assertIn('launch.py" tray\n', entry.read_text(encoding='utf-8'))
+        self.assertEqual(started.call_args[0][0][-1], 'tray')
+        self.assertNotIn('CLAUDECODE', started.call_args[1]['env'])
+        self.assertFalse(launcher.tray_off(self.home, 'linux')['tray'])
+        self.assertFalse(entry.exists())
+
+    def test_tray_keeps_foreign_autostart_entry(self):
+        entry = self.home/'.config/autostart/ba-control-panel-tray.desktop'; entry.parent.mkdir(parents=True)
+        entry.write_text('của người dùng', encoding='utf-8')
+        with self.assertRaises(launcher.LauncherError):
+            self.tray_on()
+        launcher.tray_off(self.home, 'linux')
+        self.assertEqual(entry.read_text(encoding='utf-8'), 'của người dùng')
+
+    def test_removing_the_icon_keeps_the_tray_working(self):
+        self.tray_on(); launcher.create(self.home, 'linux')
+        launcher.remove(self.home, 'linux')
+        self.assertTrue((self.home/'.ai-os/panel/launch.py').exists())
+        self.assertTrue(launcher.tray_wanted(self.home, 'linux'))
+
+    def test_tray_without_library_is_explained(self):
+        with patch.object(launcher, 'tray_program', return_value=None), self.assertRaisesRegex(launcher.LauncherError, 'thư viện'):
+            launcher.tray_on(self.home, 'linux')
+
+    def test_windows_tray_shortcut(self):
+        calls = []
+        def writer(path, *args):
+            calls.append((path.parent.name, *args)); path.write_bytes(args[1].encode('utf-16-le'))
+        with patch.object(launcher.subprocess, 'Popen') as started:
+            made = self.windows(writer, action='tray_on')
+        self.assertTrue(made['tray'])
+        self.assertEqual(calls[0][0], 'Startup')
+        self.assertTrue(calls[0][2].endswith('launch.py" tray'))
+        self.assertEqual(started.call_args[0][0][:3], ['C:\\Windows\\pyw.exe', '-3', '-B'])
+
+    def test_dock_pin_changes_only_our_entry(self):
+        sent = []
+        def run(command, **kw):
+            if command[1] == 'set':
+                sent.append(command[-1])
+            return subprocess.CompletedProcess(command, 0, stdout=current)
+        with patch.dict(os.environ, XDG_CURRENT_DESKTOP='ubuntu:GNOME'), patch.object(launcher.shutil, 'which', return_value='gsettings'), \
+                patch.object(launcher.subprocess, 'run', run):
+            for current, change, expected in (("['a.desktop']", 'add', "['a.desktop', 'ba-control-panel.desktop']"), ('@as []', 'add', "['ba-control-panel.desktop']"),
+                                              ("['ba-control-panel.desktop', 'b.desktop']", 'remove', "['b.desktop']"),
+                                              ("['ba-control-panel.desktop']", 'add', None), ("['b.desktop']", 'remove', None), ('hỏng', 'add', None)):
+                sent.clear(); launcher.favorites(change)
+                self.assertEqual(sent, [expected] if expected else [], (current, change))
+
+    def test_icon_made_from_a_checkout_opens_that_checkout(self):
+        launcher.create(self.home, 'linux')
+        stable = self.home/'.ai-os/panel'
+        with patch.object(launch, 'HOME', str(self.home)), patch.object(launch, 'HERE', str(stable)):
+            self.assertEqual(launch.find(), str(PACK))
+            self.install('codex')
+            self.assertIn('.codex', launch.find())
+
+    def test_app_window_only_with_the_default_browser(self):
+        for name, expected in (('com.microsoft.Edge.desktop', '/bin/microsoft-edge'), ('google-chrome.desktop\n', '/bin/google-chrome'), ('firefox_firefox.desktop', None), ('', None)):
+            with patch.object(window.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0, stdout=name)), \
+                    patch.object(window.shutil, 'which', lambda n: '/bin/'+n):
+                self.assertEqual(window.app_browser('linux'), expected)
+
     def test_desktop_entry_quoting(self):
         script = Path('/nhà/a b/50% "x" $HOME/launch.py')
         line = next(l for l in launcher.desktop_entry(self.home, script, 'i').splitlines() if l.startswith('Exec='))
         self.assertIn('50%% \\\\"x\\\\" \\\\$HOME', line)
 
-    def windows(self, writer, real=None, suitable=True):
-        folders = {'B4BFCC3A-DB2C-424C-B029-7FE99A87C641': self.home/'Desktop', 'A77F5D77-2E2B-44C3-A6A2-ABA601054A51': self.home/'Programs'}
+    def windows(self, writer, real=None, suitable=True, action='create'):
+        folders = {'B4BFCC3A-DB2C-424C-B029-7FE99A87C641': self.home/'Desktop', 'A77F5D77-2E2B-44C3-A6A2-ABA601054A51': self.home/'Programs',
+                   'B97D20BB-F46A-4C97-BA10-5E3608430854': self.home/'Startup'}
         for folder in folders.values():
             folder.mkdir(exist_ok=True)
         with patch.object(launcher, 'known_folder', folders.get), patch.object(launcher, 'write_shortcut', writer), \
                 patch.object(launcher.shutil, 'which', return_value='C:\\Windows\\pyw.exe'), \
                 patch.object(launcher, 'suitable', return_value=suitable), \
                 patch.object(launcher.os.path, 'realpath', real or (lambda p: str(p))):
-            return launcher.create(self.home, 'win32')
+            launcher.tray_program.cache_clear(); self.addCleanup(launcher.tray_program.cache_clear)
+            return getattr(launcher, action)(self.home, 'win32')
 
     def test_windows_plan(self):
         calls = []
@@ -594,6 +671,45 @@ class ServerTests(Base):
         for path in ('/../panel.py', '/catalog.json', '/%2e%2e/panel.py', '/khong'):
             self.assertEqual(self.call('GET', path)[0], 404, path)
         self.assertEqual(self.call('GET', '/')[0], 200)
+
+    def test_app_address_serves_the_page_but_not_the_api(self):
+        self.assertIn('/ba-control-panel/#k=', self.server.url)
+        for name in ('', 'app.js', 'style.css', 'icon.svg'):
+            self.assertEqual(self.call('GET', '/ba-control-panel/'+name)[0], 200)
+        for name in ('api/inventory', 'panel.py', '../panel.py'):
+            self.assertEqual(self.call('GET', '/ba-control-panel/'+name)[0], 404)
+
+    def test_tray_reuses_one_server_and_opens_projects(self):
+        key = projects.Projects(self.home).add(str(self.project()))
+        item = tray.Tray(self.home, 60); seen = []
+        with patch.object(window, 'show', lambda url: seen.append(url) or True):
+            item.launch(); first = item.server; item.launch(); item.launch(key); item.launch('f'*16)
+            self.assertIs(item.server, first)
+            self.assertEqual(len({u.split('/')[2] for u in seen}), 2)
+            self.assertEqual(len(set(seen)), 4)  # Dự án không còn thì mở bảng điều khiển.
+            self.assertEqual([p[0] for p in item.projects()], [key])
+            first.closing = True; item.thread.join(1); item.launch()
+            self.assertIsNot(item.server, first)
+        first.close_memory()
+        item.close(True)
+        self.assertFalse(item.thread.is_alive())
+
+    def test_tray_can_return_while_an_old_page_is_open(self):
+        self.tray_state = []
+        def closing(item, now):
+            again = tray.single(self.home); self.tray_state.append(again is not None); again.close()
+        launcher.folder(self.home).mkdir(parents=True)
+        with patch.object(launcher, 'tray_wanted', return_value=True), patch.object(tray, 'linux', return_value=False), \
+                patch.object(tray, 'windows', return_value=False), patch.object(tray.Tray, 'close', closing):
+            tray.main(self.home)
+        self.assertEqual(self.tray_state, [True])
+
+    def test_only_one_tray(self):
+        launcher.folder(self.home).mkdir(parents=True)
+        first = tray.single(self.home)
+        self.assertIsNone(tray.single(self.home))
+        first.close(); again = tray.single(self.home)
+        self.assertIsNotNone(again); again.close()
 
     def test_open_folder_accepts_only_known_ids(self):
         self.skill('.claude/skills', 'mot')

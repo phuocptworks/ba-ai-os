@@ -7,8 +7,11 @@ Bảng điều khiển của ba-ai-os: trang web chạy trên máy để xem ski
 | Cách | Làm gì |
 |---|---|
 | Nhờ agent | Mở Claude Code, Codex hoặc Antigravity rồi nhắn "Mở bảng điều khiển" |
-| Biểu tượng | Trong bảng điều khiển, vào trang Bộ cài và bấm **Tạo biểu tượng**. Các lần sau mở từ biểu tượng |
+| Biểu tượng | Trong bảng điều khiển, vào trang Bộ cài và bấm **Tạo biểu tượng**. Các lần sau mở từ dock, Desktop hoặc danh sách ứng dụng |
+| Khay hệ thống | Bật công tắc **Khay hệ thống** ở trang Bộ cài. Menu khay mở bảng điều khiển và năm dự án dùng gần nhất |
 | Lệnh | `python3 -B packs/tools/control-panel/panel.py` |
+
+Khi trình duyệt mặc định là Edge, Chrome, Brave hoặc Chromium, bảng mở thành cửa sổ riêng như một ứng dụng. Trình duyệt khác thì mở một thẻ thường.
 
 Trang tự đóng sau 15 phút không dùng (`--idle-minutes`). Khi một trang bộ nhớ còn mở, chương trình chạy tiếp cho tới khi trang đó cũng đóng hoặc hết hạn.
 
@@ -26,7 +29,7 @@ Quyền đọc lịch sử của `habit-to-skill` là cài đặt duy nhất đ�
 ```sh
 python3 -B packs/tools/control-panel/panel.py --no-open        # chỉ in địa chỉ
 python3 -B packs/tools/control-panel/panel.py inventory        # in kiểm kê dạng JSON
-python3 -B packs/tools/control-panel/panel.py launcher status  # hoặc create, remove
+python3 -B packs/tools/control-panel/panel.py launcher status  # hoặc create, remove, tray_on, tray_off
 ```
 
 `--home` đổi thư mục home, dùng khi kiểm thử. Trên Windows, `launcher create` vẫn đặt biểu tượng ở Desktop và Start Menu thật.
@@ -38,7 +41,9 @@ python3 -B packs/tools/control-panel/panel.py launcher status  # hoặc create, 
 | `panel.py` | Máy chủ cục bộ và CLI |
 | `inventory.py` | Kiểm kê agent, skill, công cụ, token, quyền. Chỉ đọc |
 | `projects.py` | Danh sách dự án, lấy từ sổ do `local-memory` ghi và từ chỉ mục |
-| `launcher.py` | Tạo và gỡ biểu tượng |
+| `launcher.py` | Tạo và gỡ biểu tượng, ghim dock GNOME, bật tắt khay |
+| `window.py` | Mở trang thành cửa sổ riêng |
+| `tray.py` | Biểu tượng khay hệ thống: AppIndicator trên Linux, `Shell_NotifyIcon` trên Windows |
 | `launch.py` | Điểm mở cố định, chép vào `~/.ai-os/panel/`; chọn bản mới nhất trong ba agent |
 | `catalog.json` | Tên tiếng Việt, câu mẫu và từ khóa của skill và công cụ |
 | `ui/` | Giao diện, không có thư viện ngoài |
@@ -57,9 +62,17 @@ Khi thêm skill hoặc công cụ vào bộ cài, thêm mục tương ứng tron
 
 ### Biểu tượng theo hệ điều hành
 
-- **Windows** tạo shortcut trên Desktop và Start Menu. Mở từ ứng dụng Claude bản Microsoft Store thì Start Menu có thể bị chuyển vào vùng riêng của ứng dụng; trang sẽ báo và chỉ giữ biểu tượng Desktop.
-- **Linux** tạo mục trong menu ứng dụng.
+- **Windows** không cho chương trình tự ghim lên taskbar: mở bảng rồi bấm chuột phải vào biểu tượng trên taskbar và chọn ghim. Bộ cài tạo shortcut trên Desktop và Start Menu. Mở từ ứng dụng Claude bản Microsoft Store thì Start Menu có thể bị chuyển vào vùng riêng của ứng dụng; trang sẽ báo và chỉ giữ biểu tượng Desktop.
+- **Linux** tạo mục trong menu ứng dụng; trên GNOME còn ghim vào dock. Dock nhận đúng cửa sổ khi chạy X11; Wayland chưa thử.
 - **macOS** chưa hỗ trợ biểu tượng; hãy nhờ agent mở.
+
+### Khay hệ thống
+
+Bật khay thì có một tiến trình nhỏ luôn chạy và tự chạy lại khi đăng nhập (`~/.config/autostart/ba-control-panel-tray.desktop`, trên Windows là thư mục Startup). Máy chủ của bảng vẫn chỉ chạy khi bạn bấm mở. Tắt công tắc thì mục tự chạy bị gỡ và khay thoát sau vài giây; **Thoát** trong menu chỉ tắt tới lần đăng nhập sau.
+
+Linux cần thư viện AppIndicator của hệ điều hành, có sẵn trên Ubuntu; máy thiếu thì công tắc bị khóa. Khay chạy bản đã nạp lúc khởi động, nên sau khi cập nhật bộ cài hãy tắt rồi bật lại hoặc đăng nhập lại.
+
+Tạo biểu tượng khi chạy thẳng từ bản tải về thì biểu tượng dùng thư mục đó cho tới khi một agent được cài bảng điều khiển.
 
 Khi mở từ biểu tượng mà lỗi, trình duyệt hiện trang giải thích và chi tiết nằm trong `~/.ai-os/panel/panel.log`. Biểu tượng bỏ qua bản cài thiếu file và dùng bản đủ của agent khác. Gỡ bộ cài không tự gỡ biểu tượng: chạy `launcher remove` hoặc bấm **Gỡ biểu tượng** trước.
 
@@ -69,4 +82,4 @@ Khi mở từ biểu tượng mà lỗi, trình duyệt hiện trang giải thí
 python3 -B -m unittest tests.test_control_panel
 ```
 
-Phần Windows được kiểm thử bằng hàm giả lập. Giao diện đã chạy đủ luồng trên Chrome và Firefox 161 ở Linux. Shortcut thật trên Windows và toàn bộ phần macOS chưa được thử.
+Phần Windows được kiểm thử bằng hàm giả lập. Giao diện đã chạy đủ luồng trên Chrome và Firefox 161 ở Linux. Dock và khay đã thử trên Ubuntu 24.04 (GNOME, X11). Shortcut và khay trên Windows, Wayland và toàn bộ phần macOS chưa được thử.

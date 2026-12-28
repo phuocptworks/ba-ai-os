@@ -200,7 +200,7 @@
     const l = state.data.launcher;
     if (l.created || !l.supported) return null;
     return h("section", null, h("h2", null, "Lần sau mở nhanh hơn"),
-      h("p.muted.small", null, l.desktop ? "Đặt biểu tượng ngoài màn hình và trong Start Menu." : "Thêm biểu tượng vào danh sách ứng dụng của máy."),
+      h("p.muted.small", null, l.desktop ? "Đặt biểu tượng ngoài màn hình và trong Start Menu." : l.dock ? "Ghim biểu tượng lên dock và thêm vào danh sách ứng dụng." : "Thêm biểu tượng vào danh sách ứng dụng của máy."),
       button("Tạo biểu tượng", (e) => changeLauncher(e, "create")));
   }
 
@@ -210,6 +210,7 @@
       render();
       toast(action === "remove" ? "Đã gỡ biểu tượng." : state.data.launcher.partial ? "Mới tạo được một phần. Xem chi tiết ở trang Bộ cài." : state.data.launcher.desktop
         ? "Đã tạo. Hãy nhìn ra màn hình xem có biểu tượng “Bảng điều khiển BA” chưa."
+        : state.data.launcher.dock ? "Đã ghim “Bảng điều khiển BA” lên dock."
         : "Đã tạo. Tìm “Bảng điều khiển BA” trong danh sách ứng dụng.");
     });
   }
@@ -384,6 +385,17 @@
     h("button.switch", { type: "button", role: "switch", "aria-checked": String(c.on), "aria-label": "Cho " + c.name + " đọc lịch sử chat", disabled: Boolean(c.blocked) || !c.readable, onclick: flip }, h("i"), c.on ? "Bật" : "Tắt"));
   }
 
+  function trayRow(l) {
+    const flip = (e) => act(e, async () => {
+      state.data.launcher = await api("/api/launcher", { action: l.tray ? "tray_off" : "tray_on" });
+      render();
+      toast(state.data.launcher.tray ? "Đã bật. Biểu tượng hiện ở khay hệ thống sau vài giây." : "Đã tắt biểu tượng khay hệ thống.");
+    });
+    return h("li.row", null, h("div", null, h("b", null, "Khay hệ thống"),
+      h("p.muted.small", null, l.tray_supported ? "Luôn có ở góc màn hình và tự hiện lại khi đăng nhập. Menu mở bảng này và các dự án gần đây." : "Máy này chưa có thư viện khay hệ thống nên chưa bật được.")),
+    h("button.switch", { type: "button", role: "switch", "aria-checked": String(l.tray), "aria-label": "Hiện biểu tượng ở khay hệ thống", disabled: !l.tray && !l.tray_supported, onclick: flip }, h("i"), l.tray ? "Bật" : "Tắt"));
+  }
+
   function tokenRow(t) {
     const permission = { private: "Chỉ tài khoản của bạn đọc được", unknown: "Chưa kiểm tra được quyền đọc file" }[t.permission];
     return h("li.row", null, h("div", null, h("h3", null, t.label, " ", t.exists ? tag("Có file", "ok") : tag("Chưa có file")),
@@ -422,7 +434,8 @@
       section("Biểu tượng mở nhanh", null, !l.supported ? h("p", null, "Bản này chưa tạo được biểu tượng trên hệ điều hành của bạn. Hãy nhắn agent: “Mở bảng điều khiển.”")
         : h("div", null, h("p", null, l.created ? "Đã có biểu tượng “Bảng điều khiển BA”." : "Chưa có biểu tượng. Bạn cũng có thể nhắn agent: “Mở bảng điều khiển.”"),
           l.partial && h("p.error-text", null, "Có chỗ chưa tạo được: " + l.partial + "."),
-          h("div.actions", null, button(l.created ? "Tạo lại biểu tượng" : "Tạo biểu tượng", (e) => changeLauncher(e, "create")), l.created && button("Gỡ biểu tượng", (e) => changeLauncher(e, "remove"), "quiet")))));
+          h("div.actions", null, button(l.created ? "Tạo lại biểu tượng" : "Tạo biểu tượng", (e) => changeLauncher(e, "create")), l.created && button("Gỡ biểu tượng", (e) => changeLauncher(e, "remove"), "quiet")),
+          h("ul.rows", null, trayRow(l)))));
   }
 
   // ---------- điều hướng ----------
