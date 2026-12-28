@@ -83,14 +83,20 @@ ghép text qua các run, giữ ngắt dòng, tab và non-breaking hyphen. Bỏ t
 deletion/`moveFrom`, giữ insertion; `mc:AlternateContent` lấy nhánh đầu tiên
 (`Choice` hoặc `Fallback`) để tránh đếm lặp. Tìm fence `mermaid` và nguồn không
 fence có header Mermaid hoàn chỉnh ở đầu dòng; câu như “graph databases …”
-không phải header. Nguồn không fence kết thúc trước header mới, fence mới,
+không phải header. Riêng `graph`/`flowchart` không hướng và không có thân sơ đồ
+(chỉ còn dòng trắng hoặc comment) không được tính là nguồn không fence; header
+có hướng, header có thân và nguồn trong fence vẫn được giữ.
+Nguồn không fence kết thúc trước header mới, fence mới,
 hoặc dòng văn xuôi không có cạnh/mũi tên Mermaid, khai báo node (ID liền
 ngoặc mở) hay từ khóa của đúng loại sơ đồ. Dấu `:`, ngoặc, `;` và quote
 trong văn xuôi không tự biến dòng đó thành Mermaid. ID đơn, nhóm node và
 node gắn class hợp lệ của flowchart vẫn thuộc nguồn; mô tả `ID: …` thuộc
 stateDiagram. Dòng có cạnh hoặc khai báo node hỏng vẫn được giữ để parser
 trả `unsupported`. Văn bản trong quote nhiều dòng, note nhiều dòng hoặc `accDescr`
-đang mở tiếp tục thuộc nguồn. Đoạn/dòng trắng không đóng nguồn. Nếu sau dòng
+đang mở tiếp tục thuộc nguồn. Chỉ sequence/state có khối note nhiều dòng theo
+cú pháp parser; ID `note` của flowchart không mở khối note. Dấu kết thúc
+`end note` chấp nhận nhiều khoảng trắng hoặc tab và không phân biệt hoa thường.
+Đoạn/dòng trắng không đóng nguồn. Nếu sau dòng
 văn xuôi, trước header hoặc fence kế tiếp, còn dòng có cạnh, message, khai báo
 `ID[…]`/`ID{…}`, từ khóa mở khối, hoặc một ID đã có trong sơ đồ kèm cú pháp
 ngay sau nó, sơ đồ trả `unsupported` kèm số đoạn và cảnh báo ranh giới mơ hồ; không
@@ -105,6 +111,9 @@ nhãn khối sequence, message, note một/nhiều dòng, mô tả state và
 loại sơ đồ. Bộ quét nhãn cạnh nội tuyến không vượt qua ngắt dòng ngoài quote.
 Cặp `“…”` bao trọn vị trí delimiter nhãn được phục hồi thành
 `"…"`; cặp ở khai báo `subgraph`/`state` rõ nghĩa cũng được phục hồi.
+Inline comment `%%` sau khai báo không cản phục hồi và vẫn được giữ trong nguồn.
+Nhãn chữ nhật bắt đầu bằng `/` hoặc `\` dùng cùng quy tắc nhận delimiter với parser,
+kể cả khi một nhãn khác trong sơ đồ cần phục hồi curly quote.
 `–>`/`—>` ở vị trí mũi tên flowchart/state được phục hồi thành `-->`;
 sequence không tự phục hồi vì `->` và `-->` có nghĩa khác nhau.
 Output `restorations` liệt kê từng lần sửa với `diagram`, `paragraph`,
@@ -213,6 +222,13 @@ default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline';
 ```sh
 python3 -B -m unittest tests.test_diagram_sources tests.test_diagram_checker tests.test_spec_validators tests.test_pack_contract -v
 python3 packs/tools/spec-validators/spec_validators.py --help
+```
+
+Hồi quy trích nguồn Word (C05/C07/C10/C12/C16) dùng XML/ZIP tổng hợp trong thư mục
+tạm, không cần Word hoặc tài liệu thật. Chạy riêng với chế độ Python safe path:
+
+```sh
+PYTHONPATH=. python3 -P -B -m unittest tests.test_diagram_sources -k test_c -v
 ```
 
 Test phân tích HTML, kiểm roundtrip JSON độc hại, CSP và cấm API injection. Chưa

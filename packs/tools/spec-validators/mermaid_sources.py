@@ -14,7 +14,7 @@ from mermaid_parser import (
     _FC_HEADER_RE, _ST_HEADER_RE, _SEQ_HEADER_RE, _strip_inline_comment,
     _FC_NODE_ID_RE, _FC_SHAPES, _find_closing_delim, _parse_fc_arrow,
     preprocess_lines, source_statement_hint, source_free_text, _statement_parts,
-    _SEQ_NOTE_START_RE, _ST_NOTE_START_RE,
+    _SEQ_NOTE_START_RE, _ST_NOTE_START_RE, _ST_NOTE_END_RE,
 )
 from mermaid_tools import CSP, HEADERS
 
@@ -339,7 +339,7 @@ def _restore_word_typography(diagram):
         stripped = line.strip()
         if in_note:
             free_regions[offset] = (offset + len(line), False)
-            in_note = stripped.casefold() != 'end note'
+            in_note = not bool(_ST_NOTE_END_RE.fullmatch(stripped))
         elif in_description:
             close = line.find('}')
             end = len(line) if close < 0 else close
@@ -357,7 +357,7 @@ def _restore_word_typography(diagram):
             part_offset = offset
             for part in _statement_parts(line, split=True):
                 leading = len(part) - len(part.lstrip())
-                if region := source_free_text(kind, part.strip()):
+                if region := source_free_text(kind, _strip_inline_comment(part).strip()):
                     start, end, delimiter = region
                     free_regions[part_offset + leading + start] = (part_offset + leading + end, delimiter)
                 part_offset += len(part) + 1
@@ -389,7 +389,7 @@ def _restore_word_typography(diagram):
             close = text.find('”', pos + 1)
             if declaration and close >= 0 and not any(c in text[pos + 1:close] for c in '“"'):
                 line_end = text.find('\n', close + 1)
-                tail = text[close + 1:line_end if line_end >= 0 else len(text)]
+                tail = _strip_inline_comment(text[close + 1:line_end if line_end >= 0 else len(text)])
                 if ((declaration[1] == 'subgraph' and not tail.strip()) or
                         (declaration[1] == 'state' and re.fullmatch(r'\s+as\s+[\w-]+\s*(?:\{)?\s*', tail))):
                     restore(pos, close + 1, '"' + text[pos + 1:close] + '"')
@@ -407,7 +407,8 @@ def _restore_word_typography(diagram):
                 if not text.startswith(opener, pos):
                     continue
                 start = pos + len(opener)
-                found = _find_closing_delim(text, start, closers)
+                abort_ch = ']' if opener in ('[/', '[\\') else None
+                found = _find_closing_delim(text, start, closers, abort_on_single=abort_ch)
                 # Curly delimiter có thể che ngoặc thuộc nội dung nhãn.
                 if text.startswith('“', start):
                     close_quote = text.find('”', start + 1)
@@ -419,6 +420,9 @@ def _restore_word_typography(diagram):
                     end, closer = found
                     label(start, end)
                     pos = end + len(closer)
+                elif abort_ch is not None:
+                    # Giống parser: nhãn chữ nhật có thể bắt đầu bằng / hoặc \\.
+                    continue
                 else:
                     # Nguồn đã hỏng; không tìm lại cùng hậu tố cho từng opener còn lại.
                     match = _AUTOCORRECT.search(text, start)
@@ -534,9 +538,10 @@ def _word_sources(paragraphs):
         nonlocal in_quote, escaped, in_note, in_description
         stripped = text.strip()
         if in_note:
-            in_note = stripped.casefold() != 'end note'
+            in_note = not bool(_ST_NOTE_END_RE.fullmatch(stripped))
             return
-        if re.match(r'^note\b', stripped, re.IGNORECASE) and ':' not in stripped:
+        note_start = _SEQ_NOTE_START_RE if kind == 'sequenceDiagram' else _ST_NOTE_START_RE
+        if kind not in {'graph', 'flowchart'} and note_start.fullmatch(stripped):
             in_note = True
         if stripped.startswith('accDescr') and '{' in stripped:
             in_description = '}' not in stripped
@@ -555,7 +560,11 @@ def _word_sources(paragraphs):
         nonlocal active, in_quote, escaped, in_note, in_description
         in_quote = escaped = in_note = in_description = False
         if active is not None:
-            diagrams.append(active)
+            # Không nhận ô thuật ngữ chỉ có graph/flowchart; fence giữ nguyên.
+            header = _strip_inline_comment(active.lines[0][1]).strip().rstrip(';').strip()
+            if header not in {'graph', 'flowchart'} or any(
+                    _strip_inline_comment(text).strip() for _, text in active.lines[1:]):
+                diagrams.append(active)
             active = None
 
     for number, paragraph in paragraphs:
