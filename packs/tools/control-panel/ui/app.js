@@ -24,7 +24,7 @@
     folder: "M3 6.5h6l2 2.5h10v10H3z",
     open: "M13 5h6v6M19 5l-8 8M16 14v5H5V8h5"
   };
-  const state = { token: null, data: null, projects: [], query: "", task: null, folder: null, typed: "", forms: {}, folded: { start: new Set(), skills: new Set() }, last: null, skill: null, all: false, find: "", ended: false };
+  const state = { token: null, data: null, projects: [], query: "", task: null, folder: null, typed: "", report: null, note: "", forms: {}, folded: { start: new Set(), skills: new Set() }, last: null, skill: null, all: false, find: "", ended: false };
   const $ = (id) => document.getElementById(id);
   const main = $("main");
 
@@ -617,6 +617,41 @@
       t.warnings.map((w) => h("p.error-text", null, w))), placeActions(t));
   }
 
+  // Phần trình duyệt chỉ ghép ở trang: tên, số bản và cỡ cửa sổ.
+  function browserLine() {
+    const agent = navigator.userAgent;
+    const found = [["Edge", /Edg\/(\d+)/], ["Firefox", /Firefox\/(\d+)/], ["Chrome", /Chrome\/(\d+)/], ["Safari", /Version\/(\d+).*Safari/]].map(([name, rule]) => [name, agent.match(rule)]).find(([, m]) => m);
+    return `Trình duyệt: ${found ? found[0] + " " + found[1][1] : "loại khác"}, ${APP ? "cửa sổ riêng" : "thẻ thường"}, ${innerWidth}×${innerHeight}`;
+  }
+
+  const reportText = () => `${state.note.trim() ? "Mô tả:\n" + state.note.trim() + "\n\n" : ""}${state.report.text}\n${state.report.browser}\n`;
+
+  // Người dùng thấy đúng từng chữ sẽ được chép hoặc lưu; bảng không gửi đi đâu.
+  function reportSection() {
+    const make = (e) => act(e, async () => {
+      state.report = Object.assign(await api("/api/report"), { browser: browserLine() });
+      render();
+      const field = $("report-note");
+      field.focus({ preventScroll: true });
+      field.closest("section").scrollIntoView({ block: "start" });
+    });
+    const intro = [h("h3", null, "Báo lỗi"), h("p.lead", null, "Tạo báo cáo để gửi người hỗ trợ khi bộ cài gặp lỗi. Báo cáo không chép tên người dùng, tên máy, tên dự án, skill riêng, tên công ty, vị trí và nội dung khóa truy cập. Bảng không tự gửi đi đâu.")];
+    if (!state.report) return h("section", null, intro, button("Tạo báo cáo lỗi", make));
+    const preview = h("pre.report", { tabindex: "0", role: "region", "aria-label": "Nội dung báo cáo" }, reportText());
+    const save = () => {
+      const url = URL.createObjectURL(new Blob([reportText()], { type: "text/plain;charset=utf-8" }));
+      h("a", { href: url, download: "bao-loi-ba-ai-os.txt" }).click();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      toast("Trình duyệt đang lưu bao-loi-ba-ai-os.txt, thường nằm trong thư mục tải xuống.");
+    };
+    return h("section", null, intro,
+      h("div.field", null, h("label", { for: "report-note" }, "Bạn đang làm gì và thấy lỗi gì?"),
+        h("textarea", { id: "report-note", rows: 3, value: state.note, "aria-describedby": "report-hint", oninput: (e) => { state.note = e.target.value; preview.textContent = reportText(); } }),
+        h("p.note", { id: "report-hint" }, "Phần này được giữ nguyên chữ bạn gõ, nên đừng ghi tên khách hàng, mật khẩu hoặc đường dẫn riêng.")),
+      h("h4", null, "Toàn bộ nội dung sẽ chép hoặc lưu"), preview,
+      h("div.actions", null, button("Sao chép báo cáo", () => copy(reportText(), "Đã chép báo cáo. Dán vào tin nhắn cho người hỗ trợ."), "primary", "copy"), button("Lưu thành file", save), button("Tạo lại", make, "quiet")));
+  }
+
   const SETUP = {
     status(d) {
       const notes = d.attention.filter((i) => i.level === "info");
@@ -625,7 +660,8 @@
         h("p.note", null, "Mỗi ô là một file, so với bản lúc cài. Trang này không lên mạng nên không biết có bản mới hay chưa."),
         notes.length > 0 && h("section", null, h("h3", null, "Thông tin thêm"), attention(notes)),
         h("section", null, h("h3", null, "Cập nhật, bật tắt agent, quay lại bản trước"),
-          h("p", null, "Mở thư mục bộ cài bằng agent rồi nhắn việc cần làm."), sampleBox("Cập nhật bộ này, cho tôi xem trước thay đổi."))];
+          h("p", null, "Mở thư mục bộ cài bằng agent rồi nhắn việc cần làm."), sampleBox("Cập nhật bộ này, cho tôi xem trước thay đổi.")),
+        reportSection()];
     },
     tools(d) {
       return [d.consent.length > 0 && h("section", null, h("h3", null, "Cho phép đọc lịch sử chat"),
@@ -720,7 +756,7 @@
     document.querySelectorAll(".rail nav a").forEach((a) => (a.dataset.page === page ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
     main.replaceChildren({ start: startPage, skills: skillsPage, projects: projectsPage, setup: setupPage }[page]());
     // Trang vẽ lại thì trả con trỏ bàn phím về đúng nút vừa bấm.
-    if (focused) ([...main.querySelectorAll("button, input, a, summary")].find((n) => sign(n) === focused) || main).focus({ preventScroll: true });
+    if (focused) ([...main.querySelectorAll("button, input, textarea, a, summary")].find((n) => sign(n) === focused) || main).focus({ preventScroll: true });
   }
 
   function navigate() {
@@ -733,6 +769,7 @@
   async function load() {
     const [data, projects] = await Promise.all([api("/api/inventory"), api("/api/projects")]);
     state.data = data;
+    state.report = null;  // Số liệu vừa đổi thì báo cáo cũ không còn đúng.
     state.tasks = Object.entries(data.catalog).filter(([name]) => data.skills.some((s) => s.name === name));
     state.projects = projects.projects;
     state.damaged = projects.damaged;
@@ -772,8 +809,8 @@
     document.addEventListener("input", alive);
     document.addEventListener("click", alive);
     $("close").addEventListener("click", async (e) => {
-      const typed = Object.values(state.forms).some((f) => Object.values(f).some((v) => typeof v === "string" && v.trim()));
-      if (typed && !(await ask({ title: "Thoát bảng điều khiển?", text: "Nội dung bạn đang điền ở trang Bắt đầu sẽ mất.", yes: "Thoát", no: "Ở lại", danger: true }))) return;
+      const typed = Object.values(state.forms).some((f) => Object.values(f).some((v) => typeof v === "string" && v.trim())) || state.note.trim();
+      if (typed && !(await ask({ title: "Thoát bảng điều khiển?", text: "Nội dung bạn đang điền sẽ mất.", yes: "Thoát", no: "Ở lại", danger: true }))) return;
       await act({ currentTarget: $("close") }, async () => { await api("/api/close", {}); stop("Đã thoát bảng điều khiển", "Bạn có thể đóng cửa sổ này."); window.close(); }); });
     try {
       await load();

@@ -43,11 +43,28 @@ Bước 3 của mỗi việc có nút cho từng agent vừa có skill đó vừ
 - Trình duyệt và hệ điều hành không báo lại ứng dụng đã mở hay chưa, nên trang chỉ nói "Đang mở".
 - macOS chỉ có nút Sao chép.
 
+### Báo lỗi
+
+Ở trang Bộ cài, mục Tình trạng, bấm **Tạo báo cáo lỗi**. Bạn xem đúng từng chữ sẽ gửi, thêm mô tả, rồi sao chép hoặc lưu thành file `.txt`. Bảng không tự gửi đi đâu. Bảng không mở được thì nhờ agent chạy lệnh `panel.py report`.
+
+| Có trong báo cáo | Không có trong báo cáo |
+|---|---|
+| Hệ điều hành, bản Python, bản bộ cài, trình duyệt và cỡ cửa sổ | Tên người dùng, tên máy, đường dẫn trên máy |
+| Tên skill và công cụ có trong danh mục của bộ cài | Tên skill riêng, tên dự án, tên công ty; các mục này chỉ được đếm |
+| File của bộ cài bị thiếu hoặc bị sửa: tên file quen thuộc như `SKILL.md`, còn lại chỉ ghi thư mục và loại file | Tên file lạ và nội dung mọi file |
+| Loại lỗi, mã lỗi, dòng lỗi trong chương trình của bộ cài | Lời báo lỗi nguyên văn, vì hay chứa đường dẫn |
+| Số khóa truy cập được khai báo, bị thiếu hoặc có cảnh báo | Tên, vị trí và nội dung khóa truy cập |
+
+`report.py` chỉ ghép từ chữ có sẵn, tên trong danh mục, số đếm và giá trị đúng khuôn. Muốn thêm một trường thì theo cách đó, đừng chép giá trị thô từ kiểm kê. Phần mô tả do người dùng gõ được giữ nguyên.
+
+Lỗi trong lúc dùng bảng được rút gọn và giữ trong bộ nhớ, tối đa 10 lỗi, mất khi bảng đóng. Lỗi khởi động lấy từ `panel.log`.
+
 ### Lệnh
 
 ```sh
 python3 -B packs/tools/control-panel/panel.py --no-open        # chỉ in địa chỉ
 python3 -B packs/tools/control-panel/panel.py inventory        # in kiểm kê dạng JSON
+python3 -B packs/tools/control-panel/panel.py report           # in báo cáo lỗi đã bỏ thông tin riêng
 python3 -B packs/tools/control-panel/panel.py launcher status  # hoặc create, remove, tray_on, tray_off
 ```
 
@@ -63,6 +80,7 @@ python3 -B packs/tools/control-panel/panel.py launcher status  # hoặc create, 
 | `launcher.py` | Tạo và gỡ biểu tượng, ghim dock GNOME, bật tắt khay |
 | `window.py` | Mở trang thành cửa sổ riêng |
 | `opener.py` | Tìm agent trên máy và mở agent đúng thư mục |
+| `report.py` | Tạo báo cáo lỗi không kèm thông tin riêng |
 | `tray.py` | Biểu tượng khay hệ thống: AppIndicator trên Linux, `Shell_NotifyIcon` trên Windows |
 | `launch.py` | Điểm mở cố định, chép vào `~/.ai-os/panel/`; chọn bản mới nhất trong ba agent |
 | `catalog.json` | Tên tiếng Việt, câu mẫu và từ khóa của skill và công cụ |

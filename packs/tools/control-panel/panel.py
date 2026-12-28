@@ -4,6 +4,7 @@ import sys
 sys.dont_write_bytecode = True
 
 import argparse
+from collections import deque
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -13,6 +14,7 @@ import secrets
 import subprocess
 import threading
 import time
+import traceback
 from urllib.parse import urlsplit
 
 HERE = Path(__file__).resolve().parent
@@ -22,6 +24,7 @@ from inventory import ACCEPTED, AGENTS, Inventory, accepted, is_link, read_json 
 import launcher  # noqa: E402
 import opener  # noqa: E402
 from projects import Projects  # noqa: E402
+import report  # noqa: E402
 import window  # noqa: E402
 
 UI = HERE/'ui'
@@ -73,6 +76,7 @@ class Server(ThreadingHTTPServer):
         self.stopped = False
         self.places = {}
         self.changed = {}
+        self.faults = deque(maxlen=10)  # Lỗi của lần mở này, đã rút gọn; chỉ nằm trong bộ nhớ.
         self.opened = {}  # Mỗi dự án một máy chủ và một cổng riêng, để trang bộ nhớ không gọi được chức năng của bảng.
         super().__init__(('127.0.0.1', 0), Handler)
         self.host = '127.0.0.1:%d' % self.server_address[1]
@@ -176,6 +180,10 @@ def inventory(server, body=None):
     return data
 
 
+def make_report(server, body=None):
+    return {'text': report.build(server.home, list(server.faults))}
+
+
 def list_projects(server, body=None):
     projects = Projects(server.home)
     return {'projects': projects.list(), 'damaged': projects.damaged}
@@ -268,7 +276,7 @@ def set_launcher(server, body):
 
 
 GET = {'/api/alive': lambda server, _: {},  # Đang gõ thì không tự tắt.
-       '/api/inventory': inventory, '/api/projects': list_projects}
+       '/api/inventory': inventory, '/api/projects': list_projects, '/api/report': make_report}
 POST = {'/api/projects/add': add_project, '/api/projects/hide': hide_project, '/api/projects/open': open_project,
         '/api/open-folder': open_folder, '/api/consent': set_consent, '/api/accept': accept, '/api/agents/open': open_agent, '/api/launcher': set_launcher}
 
@@ -371,10 +379,17 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError as exc:
             self.reply(400, {'error': str(exc)})
         except OSError:
+            self.remember()
             self.reply(500, {'error': 'Không đọc hoặc ghi được dữ liệu. Kiểm tra quyền truy cập rồi thử lại.'})
         except Exception as exc:
+            self.remember()
             print('CẢNH BÁO: lỗi bảng điều khiển: '+type(exc).__name__, file=sys.stderr)
             self.reply(500, {'error': 'Bảng điều khiển gặp lỗi. Hãy thử lại.'})
+
+    def remember(self):
+        """Giữ lỗi vừa gặp cho báo cáo lỗi. Địa chỉ lạ không được chép lại."""
+        path = urlsplit(self.path).path
+        self.server.faults.append((time.strftime('%H:%M:%S'), path if path in GET or path in POST else 'trang', report.trace(traceback.format_exc())))
 
     def do_GET(self):
         self.handle_method('GET')
@@ -410,7 +425,7 @@ def main(argv=None):
         if hasattr(stream, 'reconfigure'):
             stream.reconfigure(encoding='utf-8', errors='replace')
     parser = argparse.ArgumentParser(description='Bảng điều khiển BA: tình trạng bộ cài, skill, dự án và bộ nhớ')
-    parser.add_argument('action', nargs='?', default='open', choices=['open', 'inventory', 'launcher'])
+    parser.add_argument('action', nargs='?', default='open', choices=['open', 'inventory', 'report', 'launcher'])
     parser.add_argument('change', nargs='?', choices=['status', 'create', 'remove', 'tray_on', 'tray_off'], default='status', help='Dùng với launcher')
     parser.add_argument('--home', type=Path, help='Thư mục home thay thế (dùng khi kiểm thử)')
     parser.add_argument('--no-open', action='store_true')
@@ -420,6 +435,9 @@ def main(argv=None):
     try:
         if args.action == 'open':
             return run(not args.no_open, args.idle_minutes, home)
+        if args.action == 'report':
+            print(report.build(home), end='')
+            return 0
         result = Inventory(home).collect() if args.action == 'inventory' else getattr(launcher, args.change)(home)
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0

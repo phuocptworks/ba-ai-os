@@ -28,6 +28,7 @@ import launcher  # noqa: E402
 import opener  # noqa: E402
 import panel  # noqa: E402
 import projects  # noqa: E402
+import report  # noqa: E402
 import tray  # noqa: E402
 import window  # noqa: E402
 
@@ -810,6 +811,114 @@ class OpenerTests(Base):
             self.assertIsNone(opener.command('agy', self.base))
 
 
+class ReportTests(Base):
+    SECRETS = ('nguoidungmat', 'mayrieng', 'duanmat', 'skillmat', 'congtymat', 'khoamat', 'loimat', 'filemat', 'phienbanmat', 'congcumat', 'hammat', 'lopmat')
+
+    def setUp(self):
+        super().setUp()
+        self.home = self.base/'nguoidungmat'; self.home.mkdir()
+
+    def text(self, faults=()):
+        with patch.object(opener, 'ways', return_value={}):
+            return report.build(self.home, faults)
+
+    def log(self, content):
+        folder = self.home/'.ai-os/panel'; folder.mkdir(parents=True, exist_ok=True)
+        (folder/'panel.log').write_text(content, encoding='utf-8')
+
+    def assert_private(self, text):
+        for word in (*self.SECRETS, str(self.home), str(self.base), 'Users'):
+            self.assertNotIn(word.casefold(), text.casefold())
+
+    def plant(self):
+        """Một máy mà mọi chỗ có thể mang thông tin riêng đều có dấu nhận ra được."""
+        self.install()
+        path = self.home/'.ai-os/managed-state.json'
+        state = json.loads(path.read_text(encoding='utf-8'))
+        for name in ('.claude/skills/skillmat/SKILL.md', '.claude/skills/ba-memory/references/filemat.md', '.claude/skills/ba-memory/filemat.loimat',
+                     '.claude/ba-ai-os/packs/congcumat/x.py', '.claude/ba-ai-os/filemat', '/nguoidungmat/filemat', '../filemat'):
+            state['managed_files'][name] = '0'
+        state['enabled_packs'].append('congcumat')
+        state['skipped_skills'] = {'skillmat': 'collision', 'ba-memory': 'user_edit', 'ba-weekly-status': 'loimat'}
+        path.write_text(json.dumps(state), encoding='utf-8')
+        path = self.home/'.ai-os/managed-state-codex.json'
+        state = json.loads(path.read_text(encoding='utf-8')); state['ba_ai_os_version'] = '1.2.0 phienbanmat'
+        path.write_text(json.dumps(state), encoding='utf-8')
+        (self.home/'.claude/skills/ba-memory/SKILL.md').write_text('filemat', encoding='utf-8')
+        (self.home/'.claude/ba-ai-os/packs/office-docs/pack.json').write_text('{"version": "phienbanmat"}', encoding='utf-8')
+        (self.home/'.claude/ba-ai-os/packs/congcumat').mkdir()
+        self.skill('.claude/skills', 'skillmat-hai', '---\nname: skillmat\ndescription: congtymat\n---\n')
+        os.symlink(self.base/'duanmat-mat', self.home/'.claude/skills/skillmat-ba')
+        token = self.home/'.khoamat/token'; token.parent.mkdir(); token.write_text('khoamat', encoding='utf-8')
+        folder = self.home/'.claude/ba-ai-os-company/presets'; folder.mkdir(parents=True)
+        (folder/'panel.json').write_text(json.dumps({'schema': 1, 'tokens': [{'label': 'congtymat', 'path': '~/.khoamat/token'}], 'packs': [{'name': 'congcumat', 'title': 'congtymat'}]}), encoding='utf-8')
+        (self.home/'.ai-os/company-managed-state.json').write_text(json.dumps({'managed_files': {'.claude/ba-ai-os-company/packs/congtymat-crm/x.py': '0'}}), encoding='utf-8')
+        projects.Projects(self.home).add(str(self.project('duanmat')))
+
+    def test_nothing_private_reaches_the_report(self):
+        self.plant()
+        home = self.home.as_posix()
+        self.log('2026-12-28 10:11:12 Bảng điều khiển gặp lỗi PermissionError.\nTraceback (most recent call last):\n'
+                 f'  File "{home}/.claude/ba-ai-os/packs/control-panel/panel.py", line 41, in hammat\n    loimat = open("{home}/duanmat")\n'
+                 f'  File "{home}/duanmat/filemat.py", line 7, in hammat\n    khoamat\n'
+                 f'  File "C:\\Users\\nguoidungmat\\inventory.py", line 9, in x\n'
+                 f"PermissionError: [Errno 13] Permission denied: '{home}/duanmat/loimat'\n")
+        with patch('platform.node', return_value='mayrieng'), patch('platform.machine', return_value='mayrieng'), \
+                patch('platform.freedesktop_os_release', return_value={'ID': 'congtymat', 'VERSION_ID': 'congtymat', 'NAME': 'congtymat'}, create=True), \
+                patch.dict(os.environ, {'USER': 'nguoidungmat', 'XDG_CURRENT_DESKTOP': 'congtymat', 'XDG_SESSION_TYPE': 'loimat'}):
+            text = self.text()
+        self.assert_private(text)
+        # Vẫn đủ để tìm lỗi.
+        for part in ('PermissionError (Errno 13), tại panel.py:41 > inventory.py:9, 1 dòng ngoài bộ cài', '2026-12-28 10:11', 'ba-memory/SKILL.md', 'office-docs/pack.json',
+                     'ba-memory/references (một file .md)', 'ngoài danh mục', 'office-docs chưa rõ', '1 liên kết hỏng', 'Dự án: 1', 'Khóa truy cập: 1 khai báo', 'Codex: bản chưa rõ'):
+            self.assertIn(part, text)
+
+    def test_trace_keeps_only_known_names(self):
+        for given, wanted in (('lopmat.LopmatError: loimat', 'lỗi loại khác'), ('json.decoder.JSONDecodeError: loimat', 'JSONDecodeError'),
+                              ('OSError: [WinError 1920] loimat', 'OSError (WinError 1920)'), ('KeyError', 'KeyError'), ('', 'chưa rõ loại lỗi'),
+                              ('loimat duanmat', 'chưa rõ loại lỗi'), ('Traceback (most recent call last):', 'chưa rõ loại lỗi')):
+            self.assertEqual(report.trace(given), wanted)
+        long = '\n'.join(f'  File "/x/panel.py", line {n}, in hammat' for n in range(1, 40))+'\nRecursionError: loimat'
+        self.assertEqual(report.trace(long).count('panel.py'), 8)
+
+    def test_startup_log_forms(self):
+        for content, wanted in (('2026-12-28 10:11:12 Máy đang dùng Python 3.9. Bảng điều khiển cần Python 3.11 trở lên.\n', '2026-12-28 10:11, Máy đang dùng Python 3.9, cần 3.11 trở lên'),
+                                ('2026-12-28 10:11:12 Khay hệ thống: PermissionError\n', '2026-12-28 10:11, Khay hệ thống; PermissionError'),
+                                ('2026-12-28 10:11:12 Khay hệ thống: Không thấy /duanmat\n', '2026-12-28 10:11, Khay hệ thống'),
+                                ('2026-12-28 10:11:12 Khay hệ thống: không mở được trình duyệt mặc định.\n', '2026-12-28 10:11, Khay hệ thống: không mở được trình duyệt mặc định'),
+                                ('loimat duanmat', 'chưa rõ, nội dung không nhận ra'), ('', 'không có'), ('\x00\xff', 'chưa rõ, nội dung không nhận ra')):
+            self.log(content)
+            self.assertEqual(report.startup_log(self.home), wanted)
+
+    def test_every_logged_reason_is_recognised(self):
+        code = (PACK/'launch.py').read_text(encoding='utf-8') + (PACK/'panel.py').read_text(encoding='utf-8') + (PACK/'tray.py').read_text(encoding='utf-8')
+        found = re.findall(r"(?:explain\(|launcher\.log\([\w.]+, )'([^']+)'", code)
+        self.assertGreaterEqual(len(found), 6)
+        for reason in found:
+            self.assertTrue(reason.startswith('Máy đang dùng Python') or any(r in reason or reason.startswith(r) for r in report.REASONS), reason)
+
+    def test_program_names_match_the_pack(self):
+        self.assertLessEqual({p.name for p in PACK.glob('*.py')}, report.PROGRAMS)
+        self.assertLessEqual({p for p in launch.PARTS if '/' not in p and p.endswith('.py')}, report.PROGRAMS)
+        self.assertLessEqual({p.name for p in PACK.glob('*.py')} - {'launch.py'}, set(launch.PARTS))
+
+    def test_report_works_on_empty_and_damaged_machines(self):
+        self.assertIn('Claude Code: chưa cài', self.text())
+        (self.home/'.ai-os').mkdir(exist_ok=True); (self.home/'.ai-os/managed-state.json').write_text('{loimat', encoding='utf-8')
+        with patch.object(inventory, 'HERE', self.base):
+            text = self.text([('10:00:00', '/api/projects', 'OSError')])
+        self.assertIn('Claude Code: không đọc được sổ cài đặt', text)
+        self.assertIn('Danh mục của bảng: không đọc được', text)
+        self.assertIn('10:00:00, /api/projects: OSError', text)
+        self.assert_private(text)
+
+    def test_command_prints_the_same_report(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), patch.object(opener, 'ways', return_value={}):
+            self.assertEqual(panel.main(['report', '--home', str(self.home)]), 0)
+        self.assertTrue(out.getvalue().startswith('BÁO LỖI BỘ CÀI BA-AI-OS\n'))
+
+
 class ServerTests(Base):
     def setUp(self):
         super().setUp()
@@ -952,6 +1061,19 @@ class ServerTests(Base):
                 self.assertEqual(self.call('POST', '/api/agents/open', {'agent': 'codex', 'text': 'câu', **body})[0], 400, body)
         self.assertEqual(calls, [('codex', path, 'câu'), ('codex', self.base, 'câu')])
         self.assertEqual(self.call('POST', '/api/agents/open', {'agent': 'lạ', 'id': key, 'text': 'câu'})[0], 400)
+
+    def test_report_carries_errors_of_this_session_only_in_short_form(self):
+        self.assertEqual(self.call('GET', '/api/report', token='sai')[0], 403)
+        with patch.dict(panel.GET, {'/api/projects': lambda *_: open(self.base/'duanmat')}), patch.dict(panel.POST, {'/api/launcher': lambda *_: {}['loimat']}), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(self.call('GET', '/api/projects?khoamat')[0], 500)
+            self.assertEqual(self.call('POST', '/api/launcher', {})[0], 500)
+        status, data = self.call('GET', '/api/report')
+        self.assertEqual(status, 200)
+        self.assertRegex(data['text'], r'\d\d:\d\d:\d\d, /api/projects: FileNotFoundError \(Errno 2\), tại panel\.py:\d+')
+        self.assertRegex(data['text'], r'/api/launcher: KeyError, tại panel\.py:\d+')
+        for word in ('duanmat', 'loimat', 'khoamat', str(self.base)):
+            self.assertNotIn(word, data['text'])
+        self.assertFalse((self.home/'.ai-os/panel/panel.log').exists())
 
     def test_accept_needs_a_fresh_list(self):
         self.install(); (self.home/'.codex/ba-ai-os/safety-floor.md').write_text('x', encoding='utf-8')
