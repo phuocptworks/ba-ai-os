@@ -2,6 +2,7 @@
   "skills": {
     "ba-meeting-to-action": {
       "title": "Biên bản và việc cần làm sau họp",
+      "group": "Làm rõ",
       "when": "Bạn có ghi chép hoặc bản gỡ băng cuộc họp.",
       "gives": "Biên bản, điều đã chốt, ai làm gì, câu còn bỏ ngỏ (Word).",
       "sample": "Đọc file meeting-notes.md, viết biên bản họp và danh sách việc cần làm. Việc nào chưa rõ người phụ trách hoặc hạn thì ghi là chưa rõ. Xuất ra Word.",
@@ -10,6 +11,7 @@
     },
     "ba-discovery-and-options": {
       "title": "So sánh phương án",
+      "group": "Làm rõ",
       "when": "Bài toán chưa biết nên chọn hướng nào.",
       "gives": "So sánh phương án A/B/C, được mất từng cái, khuyến nghị kèm lý do.",
       "sample": "Khách muốn nhắc lịch cho người dùng nhưng chưa rõ nên gửi bằng gì. So sánh ba phương án, nêu được mất từng cái và khuyến nghị kèm lý do.",
@@ -18,6 +20,7 @@
     },
     "ba-requirement-spec": {
       "title": "Đặc tả yêu cầu",
+      "group": "Viết và bàn giao",
       "when": "Hướng đi đã chốt, cần viết thành tài liệu.",
       "gives": "Đặc tả yêu cầu, user story, điều kiện nghiệm thu, tình huống dễ sót (Word).",
       "sample": "Đọc raw-request.md và quyết định đã chốt, viết đặc tả có user story, điều kiện nghiệm thu và tình huống dễ sót. Chỗ khách chưa nói thì đưa vào câu hỏi mở. Xuất ra Word.",
@@ -26,6 +29,7 @@
     },
     "ba-change-impact": {
       "title": "Đánh giá thay đổi yêu cầu",
+      "group": "Viết và bàn giao",
       "when": "Khách đổi yêu cầu giữa chừng.",
       "gives": "Những chỗ bị ảnh hưởng, nên làm, không làm hay tách ra (Word, Excel).",
       "sample": "Khách muốn thêm slot đặt lịch gấp như trong cr-express-slot.md. So với đặc tả hiện tại, liệt kê những chỗ bị ảnh hưởng và khuyến nghị nên làm, không làm hay tách ra.",
@@ -34,6 +38,7 @@
     },
     "ba-api-ui-blueprint": {
       "title": "Bàn giao màn hình và API cho Dev",
+      "group": "Viết và bàn giao",
       "when": "Đặc tả đã có, cần giao cho Dev hoặc cho khách bấm thử.",
       "gives": "Màn hình bấm thử được, mô tả API, bảng nối màn hình với dữ liệu (Excel), kiểm tra sơ đồ quy trình.",
       "sample": "Từ đặc tả đặt lịch, dựng màn hình HTML bấm thử được và bảng nối từng ô trên màn hình với trường API và cột dữ liệu.",
@@ -42,6 +47,7 @@
     },
     "ba-work-item-intake": {
       "title": "Soạn một ticket",
+      "group": "Theo dõi",
       "when": "Bạn có một lỗi hoặc một ý tưởng cần ghi nhận.",
       "gives": "Một ticket nháp đủ thông tin, đã dò trùng, chờ bạn duyệt.",
       "sample": "Đọc bug-report.md, dò xem backlog.csv đã có lỗi này chưa, rồi soạn một ticket nháp cho tôi duyệt.",
@@ -50,6 +56,7 @@
     },
     "ba-backlog-audit": {
       "title": "Rà soát backlog",
+      "group": "Theo dõi",
       "when": "Backlog lâu chưa dọn.",
       "gives": "Danh sách việc thiếu người, thiếu điều kiện nghiệm thu, bị bỏ quên (Excel).",
       "sample": "Rà soát backlog.csv: việc nào thiếu người phụ trách, thiếu điều kiện nghiệm thu hoặc lâu chưa cập nhật. Xuất ra Excel.",
@@ -58,6 +65,7 @@
     },
     "ba-verify-and-demo": {
       "title": "Test case và dữ liệu demo",
+      "group": "Viết và bàn giao",
       "when": "Điều kiện nghiệm thu đã duyệt, cần kiểm thử hoặc demo.",
       "gives": "Test case, bảng đối chiếu với yêu cầu, dữ liệu demo (Excel).",
       "sample": "Từ các điều kiện nghiệm thu đã duyệt, viết test case và bảng đối chiếu xem yêu cầu nào đã có test case. Xuất ra Excel.",
@@ -66,6 +74,7 @@
     },
     "ba-weekly-status": {
       "title": "Báo cáo tuần",
+      "group": "Theo dõi",
       "when": "Cần tổng hợp tiến độ từ backlog và ghi chú trong tuần.",
       "gives": "Báo cáo tuần (Word hoặc PowerPoint), hoặc bản cập nhật tình trạng dự án.",
       "sample": "Tổng hợp backlog.csv và ghi chú trong .ba-os thành báo cáo tuần cho sếp, tối đa một trang. Xuất ra Word.",
@@ -74,6 +83,7 @@
     },
     "ba-memory": {
       "title": "Bộ nhớ dự án",
+      "group": "Ghi nhớ",
       "when": "Muốn hỏi lại hoặc ghi nhớ điều dự án đã chốt.",
       "gives": "Câu trả lời kèm nguồn và lịch sử, hoặc một điều mới được ghi sau khi bạn duyệt.",
       "sample": "Dự án này đã chốt gì về cách đặt lịch?",
@@ -82,6 +92,7 @@
     },
     "ba-habit-to-skill": {
       "title": "Biến việc hay lặp lại thành skill",
+      "group": "Ghi nhớ",
       "when": "Muốn biết mình hay nhờ AI làm việc gì và tự động hóa việc đó.",
       "gives": "Danh sách việc bạn hay lặp lại, và một skill mới sau khi bạn duyệt.",
       "sample": "Tôi hay nhờ em làm việc gì lặp đi lặp lại? Việc nào đáng biến thành skill?",

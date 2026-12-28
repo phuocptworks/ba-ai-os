@@ -7,8 +7,8 @@ Bảng điều khiển của ba-ai-os: trang web chạy trên máy để xem ski
 | Cách | Làm gì |
 |---|---|
 | Nhờ agent | Mở Claude Code, Codex hoặc Antigravity rồi nhắn "Mở bảng điều khiển" |
-| Biểu tượng | Trong bảng điều khiển, vào trang Bộ cài và bấm **Tạo biểu tượng**. Các lần sau mở từ dock, Desktop hoặc danh sách ứng dụng |
-| Khay hệ thống | Bật công tắc **Khay hệ thống** ở trang Bộ cài. Menu khay mở bảng điều khiển và năm dự án dùng gần nhất |
+| Biểu tượng | Trong bảng điều khiển, vào trang Bộ cài, mục **Mở nhanh** và bấm **Tạo biểu tượng**. Các lần sau mở từ dock, Desktop hoặc danh sách ứng dụng |
+| Khay hệ thống | Bật công tắc **Khay hệ thống** ở trang Bộ cài, mục **Mở nhanh**. Menu khay mở bảng điều khiển và năm dự án dùng gần nhất |
 | Lệnh | `python3 -B packs/tools/control-panel/panel.py` |
 
 Khi trình duyệt mặc định là Edge, Chrome, Brave hoặc Chromium, bảng mở thành cửa sổ riêng như một ứng dụng. Trình duyệt khác thì mở một thẻ thường.
@@ -17,12 +17,12 @@ Trang tự đóng sau 15 phút không dùng (`--idle-minutes`). Khi một trang 
 
 ### Bốn trang
 
-- **Bắt đầu** nêu điều cần chú ý và tìm skill theo việc cần làm, kèm câu mẫu để chép.
+- **Bắt đầu** tìm skill theo việc cần làm, kèm câu mẫu để chép. Có file thiếu hoặc bị sửa thì một dải báo hiện ở đầu trang.
 - **Skill** liệt kê skill của bộ cài, skill tạo từ thói quen và skill tự gắn thêm; mỗi skill có vị trí file, agent dùng được và công cụ đi kèm.
-- **Dự án** liệt kê dự án có bộ nhớ và mở bộ nhớ từng dự án ở một cổng riêng.
-- **Bộ cài** cho biết phiên bản, file bị sửa hoặc thiếu, công cụ, vị trí token, quyền đọc lịch sử và biểu tượng.
+- **Dự án** liệt kê dự án có bộ nhớ và mở bộ nhớ từng dự án ở một cổng riêng. Bốn dự án gần nhất luôn nằm ở thanh bên.
+- **Bộ cài** chia thành các mục Tình trạng, Công cụ và quyền, Token, Vị trí file, Mở nhanh. Ở Tình trạng, mỗi ô vuông là một file của bộ cài: xanh là nguyên vẹn, cam là bị sửa, đỏ là thiếu, xám là chưa kiểm tra được. Mục Token chỉ hiện khi bộ cài có khai báo token.
 
-Quyền đọc lịch sử của `habit-to-skill` là cài đặt duy nhất đổi được trên trang, riêng cho từng agent và có thông báo riêng tư trước khi bật. Cài đặt khác chỉ để xem, kèm câu nhắn cho agent.
+Trên trang chỉ đổi được hai thứ: biểu tượng mở nhanh và quyền đọc lịch sử của `habit-to-skill`. Quyền này đặt riêng cho từng agent và có thông báo riêng tư trước khi bật. Cài đặt khác chỉ để xem, kèm câu nhắn cho agent.
 
 ### Lệnh
 
@@ -48,7 +48,7 @@ python3 -B packs/tools/control-panel/panel.py launcher status  # hoặc create, 
 | `catalog.json` | Tên tiếng Việt, câu mẫu và từ khóa của skill và công cụ |
 | `ui/` | Giao diện, không có thư viện ngoài |
 
-Khi thêm skill hoặc công cụ vào bộ cài, thêm mục tương ứng trong `catalog.json`; test sẽ báo nếu thiếu. Bản nội bộ của công ty khai báo thêm token và công cụ trong `<company>/presets/panel.json` (`schema` 1, gồm `tokens` và `packs`).
+Khi thêm skill hoặc công cụ vào bộ cài, thêm mục tương ứng trong `catalog.json`; test sẽ báo nếu thiếu. Trường `group` xếp skill vào một trong bốn nhóm việc. Bản nội bộ của công ty khai báo thêm token và công cụ trong `<company>/presets/panel.json` (`schema` 1, gồm `tokens` và `packs`).
 
 ### Dữ liệu và an toàn
 
@@ -68,7 +68,7 @@ Khi thêm skill hoặc công cụ vào bộ cài, thêm mục tương ứng tron
 
 ### Khay hệ thống
 
-Bật khay thì có một tiến trình nhỏ luôn chạy và tự chạy lại khi đăng nhập (`~/.config/autostart/ba-control-panel-tray.desktop`, trên Windows là thư mục Startup). Máy chủ của bảng vẫn chỉ chạy khi bạn bấm mở. Tắt công tắc thì mục tự chạy bị gỡ và khay thoát sau vài giây; **Thoát** trong menu chỉ tắt tới lần đăng nhập sau.
+Bật khay thì có một tiến trình nhỏ luôn chạy và tự chạy lại khi đăng nhập (`~/.config/autostart/ba-control-panel-tray.desktop`, trên Windows là thư mục Startup). Máy chủ của bảng vẫn chỉ chạy khi bạn bấm mở. Tắt công tắc thì mục tự chạy bị gỡ và khay thoát sau vài giây; **Thoát** trong menu chỉ tắt tới lần đăng nhập sau. Khay tự chạy mà lỗi thì chỉ ghi vào `panel.log`, không mở trang lỗi.
 
 Linux cần thư viện AppIndicator của hệ điều hành, có sẵn trên Ubuntu; máy thiếu thì công tắc bị khóa. Khay chạy bản đã nạp lúc khởi động, nên sau khi cập nhật bộ cài hãy tắt rồi bật lại hoặc đăng nhập lại.
 

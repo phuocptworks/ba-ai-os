@@ -150,7 +150,7 @@ class Server(ThreadingHTTPServer):
 
     def __init__(self, project_root):
         self.project_root = Path(project_root).resolve()
-        self.key = secrets.token_urlsafe(32)
+        self.keys = [secrets.token_urlsafe(32)]  # Bấm mở hai lần liền thì cả hai trang đều vào được.
         self.token = secrets.token_urlsafe(32)
         self.lock = threading.Lock()  # Mỗi lúc một Store, tránh tranh chỉ mục.
         self.touched = time.monotonic()
@@ -162,6 +162,11 @@ class Server(ThreadingHTTPServer):
         self.host = '127.0.0.1:%d' % self.server_address[1]
         self.url = f'http://{self.host}/#k={self.key}'
         self.timeout = .2
+
+    @property
+    def key(self):
+        """Mã mở phiên mới nhất chưa dùng."""
+        return self.keys[-1] if self.keys else None
 
     @contextmanager
     def working(self):
@@ -182,13 +187,19 @@ class Server(ThreadingHTTPServer):
         with self.lock, self.state:
             if self.closing or self.stopped:
                 return None
-            self.key = secrets.token_urlsafe(32)
+            self.keys = [*self.keys[-3:], secrets.token_urlsafe(32)]
             self.touched = time.monotonic()
             return f'http://{self.host}/#k={self.key}'
 
+    def finished(self, idle_seconds):
+        """Quyết định dừng và đánh dấu đã dừng trong cùng một khóa, để renew() không trả địa chỉ sắp tắt."""
+        with self.state:
+            self.stopped = self.closing or not (self.active or time.monotonic()-self.touched < idle_seconds)
+            return self.stopped
+
     def serve(self, idle_seconds):
         try:
-            while not self.closing and (self.active or time.monotonic()-self.touched < idle_seconds):
+            while not self.finished(idle_seconds):
                 self.handle_request()
         finally:
             with self.state:
@@ -282,9 +293,10 @@ class Handler(BaseHTTPRequestHandler):
         if method == 'POST' and url.path == '/api/session':
             key = self.body().get('key')
             with server.lock:
-                if not (server.key and isinstance(key, str) and secrets.compare_digest(key.encode('utf-8', 'replace'), server.key.encode())):
+                known = [k for k in server.keys if isinstance(key, str) and secrets.compare_digest(key.encode('utf-8', 'replace'), k.encode())]
+                if not known:
                     raise Refused(403, 'Mã mở phiên sai hoặc đã dùng. Hãy mở lại từ Bảng điều khiển BA hoặc chạy lại lệnh mở giao diện.')
-                server.key = None
+                server.keys.remove(known[0])
                 server.touched = time.monotonic()
             return self.reply(200, {'token': server.token, 'project': server.project_root.name, 'path': str(server.project_root)})
         token = (self.header('X-Memory-Token') or '').encode('utf-8', 'replace')

@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import types
 import unittest
 from unittest.mock import patch
 
@@ -96,6 +97,10 @@ class ContractTests(unittest.TestCase):
         for path in PACK.rglob('*'):
             if path.is_file() and path.suffix in ('.py', '.js', '.json', '.html', '.md'):
                 self.assertNotIn('plane-', path.read_text(encoding='utf-8').casefold(), path.name)
+
+    def test_every_guided_skill_has_a_known_group(self):
+        groups = {s.get('group') for s in CATALOG['skills'].values()}
+        self.assertEqual(groups, {'Làm rõ', 'Viết và bàn giao', 'Theo dõi', 'Ghi nhớ'})
 
     def test_page_never_builds_html_from_text(self):
         code = (PACK/'ui/app.js').read_text(encoding='utf-8')
@@ -627,6 +632,45 @@ class LauncherTests(Base):
         self.assertIn('Mở', (stable/'khong-mo-duoc.html').read_text(encoding='utf-8'))
 
 
+    def test_login_start_never_opens_an_error_page(self):
+        folder = self.home/'.claude/ba-ai-os/packs/control-panel'; folder.mkdir(parents=True)
+        stable = self.home/'.ai-os/panel'; stable.mkdir(parents=True)
+        for part in ('pack.json', *launch.PARTS):
+            (folder/part).parent.mkdir(exist_ok=True); (folder/part).write_text('{"version": "1.0.0"}', encoding='utf-8')
+        with patch.object(launch, 'HOME', str(self.home)), patch.object(launch, 'HERE', str(stable)), \
+                patch.object(launch.webbrowser, 'open') as opened, patch.object(sys, 'argv', ['launch.py', 'tray']):
+            for code in ('raise SystemExit(3)', 'raise RuntimeError'):
+                (folder/'tray.py').write_text(code, encoding='utf-8'); sys.argv = ['launch.py', 'tray']
+                self.assertTrue(launch.main())
+                self.assertTrue((stable/'panel.log').read_text(encoding='utf-8'))
+        self.assertFalse(opened.called); self.assertFalse((stable/'khong-mo-duoc.html').exists())
+
+    @unittest.skipIf(os.name == 'nt', 'Quyền sở hữu kiểu POSIX')
+    def test_source_of_another_account_is_not_run(self):
+        stable = self.home/'.ai-os/panel'; stable.mkdir(parents=True)
+        (stable/'launcher.json').write_text(json.dumps({'source': str(PACK)}), encoding='utf-8')
+        with patch.object(launch, 'HERE', str(stable)):
+            self.assertEqual(launch.source(), str(PACK))
+            with patch.object(launch.os, 'getuid', return_value=os.getuid()+1):
+                self.assertIsNone(launch.source())
+
+    def test_foreign_file_keeps_its_dock_pin(self):
+        with patch.object(launcher.Path, 'home', return_value=self.home), patch.object(launcher, 'favorites') as dock, \
+                patch.dict(os.environ, {'XDG_DATA_HOME': '', 'XDG_CONFIG_HOME': ''}):
+            path = launcher.targets(self.home, 'linux')[0]; path.parent.mkdir(parents=True)
+            path.write_text('của người dùng', encoding='utf-8')
+            launcher.remove(self.home, 'linux'); self.assertNotIn(('remove',), [c.args for c in dock.call_args_list])
+            path.unlink(); launcher.remove(self.home, 'linux'); self.assertIn(('remove',), [c.args for c in dock.call_args_list])
+
+    def test_windows_default_browser(self):
+        exe = self.base/'msedge.exe'; exe.write_text('x'); chosen = []
+        registry = types.SimpleNamespace(HKEY_CURRENT_USER=1, HKEY_LOCAL_MACHINE=2, OpenKey=lambda *a: contextlib.nullcontext(),
+                                         QueryValueEx=lambda *a: (chosen[-1], 1), QueryValue=lambda *a: '"$BA_THU/msedge.exe" ')
+        with patch.dict(sys.modules, {'winreg': registry}), patch.dict(os.environ, {'BA_THU': str(self.base)}):
+            for value, found in (('MSEdgeHTM', True), ('MSEdgeHTM.abc', True), ('MSEdgeBHTML', False), ('FirefoxURL-1', False), (7, False)):
+                chosen.append(value); self.assertEqual(bool(window.app_browser('win32')), found, value)
+
+
 class ServerTests(Base):
     def setUp(self):
         super().setUp()
@@ -687,7 +731,7 @@ class ServerTests(Base):
             self.assertIs(item.server, first)
             self.assertEqual(len({u.split('/')[2] for u in seen}), 2)
             self.assertEqual(len(set(seen)), 4)  # Dự án không còn thì mở bảng điều khiển.
-            self.assertEqual([p[0] for p in item.projects()], [key])
+            item.scan(5); self.assertEqual([p[0] for p in item.projects()], [key])
             first.closing = True; item.thread.join(1); item.launch()
             self.assertIsNot(item.server, first)
         first.close_memory()
@@ -703,6 +747,48 @@ class ServerTests(Base):
                 patch.object(tray, 'windows', return_value=False), patch.object(tray.Tray, 'close', closing):
             tray.main(self.home)
         self.assertEqual(self.tray_state, [True])
+
+    def session(self, url):
+        host, key = url.split('/')[2], url.split('#k=')[1]
+        connection = HTTPConnection(host, timeout=10)
+        connection.request('POST', '/api/session', json.dumps({'key': key}), {'Content-Type': 'application/json', 'Origin': 'http://'+host})
+        status = connection.getresponse().status; connection.close()
+        return status
+
+    def test_two_quick_opens_both_work_once(self):
+        first = self.server.renew(); second = self.server.renew()
+        self.assertEqual([self.session(u) for u in (first, second, first, second)], [200, 200, 403, 403])
+        for _ in range(9):
+            self.server.renew()
+        self.assertEqual(len(self.server.keys), 4)
+
+    def test_tray_keeps_one_memory_page_per_project(self):
+        key = projects.Projects(self.home).add(str(self.project()))
+        item = tray.Tray(self.home, 60); seen = []
+        with patch.object(window, 'show', lambda url: seen.append(url) or True):
+            item.launch(); item.launch(key)
+            self.assertEqual(self.session(seen[0]), 200)  # Mở dự án không làm hỏng mã của bảng vừa mở.
+            item.server.closing = True
+            item.launch(); item.launch(key)
+            self.assertEqual(seen[1].split('/')[2], seen[3].split('/')[2])
+            self.assertNotEqual(seen[0].split('/')[2], seen[2].split('/')[2])
+            item.close(True)
+            self.assertFalse(any(t.is_alive() for t in item.threads)); self.assertEqual(len(item.threads), 2)
+            item.launch()
+        self.assertEqual(len(seen), 4)  # Đã thoát thì không mở thêm gì.
+
+    def test_no_address_is_given_once_the_server_decided_to_stop(self):
+        server = panel.Server(self.home, 60); self.addCleanup(server.server_close)
+        server.touched = -10**9
+        self.assertTrue(server.finished()); self.assertIsNone(server.renew())
+
+    def test_tray_waits_for_the_previous_one_to_leave(self):
+        launcher.folder(self.home).mkdir(parents=True)
+        held = tray.single(self.home); threading.Timer(.4, held.close).start(); ran = []
+        with patch.object(launcher, 'tray_wanted', return_value=True), patch.object(tray, 'linux', lambda t: ran.append(1)), \
+                patch.object(tray, 'windows', lambda t: ran.append(1)):
+            tray.main(self.home)
+        self.assertEqual(ran, [1])
 
     def test_only_one_tray(self):
         launcher.folder(self.home).mkdir(parents=True)

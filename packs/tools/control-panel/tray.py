@@ -9,6 +9,7 @@ sys.dont_write_bytecode = True
 import os
 from pathlib import Path
 import threading
+import time
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -20,6 +21,7 @@ import window  # noqa: E402
 
 RECENT = 5
 CHECK_SECONDS = 2
+SCAN_SECONDS = 30
 
 
 class Tray:
@@ -28,15 +30,25 @@ class Tray:
         self.idle = idle_seconds
         self.lock = threading.Lock()
         self.server = self.thread = None
+        self.threads = []  # Gồm cả máy chủ đã đóng bảng nhưng còn chờ trang bộ nhớ.
+        self.closed = False
+        self.found = []
+        self.scanning = None
 
-    def running(self):
-        """Máy chủ đang chạy, hoặc máy chủ mới; gọi khi đang giữ self.lock."""
+    def running(self, renew=True):
+        """Địa chỉ của máy chủ đang chạy hoặc máy chủ mới; gọi khi đang giữ self.lock."""
+        if self.server and not renew and not (self.server.closing or self.server.stopped):
+            return None
         url = self.server.renew() if self.server else None
         if not url:
-            self.server = panel.Server(self.home, self.idle)
-            self.thread = threading.Thread(target=self.server.serve)
+            fresh = panel.Server(self.home, self.idle)
+            if self.server:
+                fresh.opened = self.server.opened  # Dự án đang mở thì mở lại đúng trang đó, không chạy bản thứ hai.
+            self.server = fresh
+            self.thread = threading.Thread(target=fresh.serve)
+            self.threads = [t for t in self.threads if t.is_alive()] + [self.thread]
             self.thread.start()
-            url = self.server.url
+            url = fresh.url
         return url
 
     def open(self, key=None):
@@ -46,11 +58,14 @@ class Tray:
     def launch(self, key=None):
         try:
             with self.lock:
-                url = self.running()
+                if self.closed:
+                    return
+                url = self.running(renew=not key)
                 if key:
                     with self.server.working(), self.server.lock:
                         url = self.server.open_project(key)
-            if not window.show(url):
+                shown = window.show(url)
+            if not shown:
                 launcher.log(self.home, 'Khay hệ thống: không mở được trình duyệt mặc định.')
         except Exception as exc:  # Không có cửa sổ để báo lỗi; ghi lại và giữ biểu tượng sống.
             launcher.log(self.home, 'Khay hệ thống: ' + (str(exc) if isinstance(exc, ValueError) else type(exc).__name__))
@@ -58,22 +73,38 @@ class Tray:
                 self.launch()
 
     def projects(self):
-        try:
-            return [(p['id'], p['name']) for p in Projects(self.home).list() if p['state'] == 'ok'][:RECENT]
-        except (OSError, ValueError):
-            return []
+        """Danh sách của lần quét gần nhất; menu không bao giờ chờ ổ đĩa."""
+        return self.found
+
+    def scan(self, wait=0):
+        """Quét ở luồng riêng, vì ổ đĩa mạng mất kết nối có thể làm đứng rất lâu."""
+        def work():
+            try:
+                self.found = [(p['id'], p['name']) for p in Projects(self.home).list() if p['state'] == 'ok'][:RECENT]
+            except (OSError, ValueError):
+                self.found = []
+        if not (self.scanning and self.scanning.is_alive()):
+            self.scanning = threading.Thread(target=work, daemon=True)
+            self.scanning.start()
+        self.scanning.join(wait)
 
     def wanted(self):
         return launcher.tray_wanted(self.home)
 
+    def end(self):
+        """Dừng mọi trang đang mở."""
+        if self.server:
+            self.server.closing = True
+            self.server.close_memory()
+
     def close(self, now=False):
         """now: người dùng chọn Thoát. Ngược lại thì trang đang mở vẫn dùng tiếp tới khi tự tắt."""
         with self.lock:
-            if self.server and now:
-                self.server.closing = True
-                self.server.close_memory()
-        if self.thread:
-            self.thread.join()
+            self.closed = True
+            if now:
+                self.end()
+        for thread in self.threads:
+            thread.join()
 
 
 def linux(tray):
@@ -126,16 +157,27 @@ def linux(tray):
         if not tray.wanted():
             leave(False)
             return False
+        refresh()
         return True
 
     def slow():
-        refresh()
+        tray.scan()
         return True
+    tray.scan(wait=2)
     refresh()
     GLib.timeout_add_seconds(CHECK_SECONDS, tick)
-    GLib.timeout_add_seconds(30, slow)
-    GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, lambda: leave(True))
+    GLib.timeout_add_seconds(SCAN_SECONDS, slow)
+
+    def terminated():
+        result['term'] = None
+        leave(True)
+        return False
+    result['term'] = GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, terminated)
     Gtk.main()
+    # GLib không còn chạy khi chờ trang đang mở, nên Python nhận tín hiệu kết thúc thay.
+    if result['term']:
+        GLib.source_remove(result['term'])
+    signal.signal(signal.SIGTERM, lambda *_: tray.end())
     icon.set_status(Indicator.IndicatorStatus.PASSIVE)
     while Gtk.events_pending():
         Gtk.main_iteration()
@@ -190,12 +232,16 @@ def windows(tray):
     notify = declare(shell, 'Shell_NotifyIconW', wintypes.BOOL, wintypes.DWORD, ctypes.POINTER(Data))
     module = declare(kernel, 'GetModuleHandleW', wintypes.HINSTANCE, wintypes.LPCWSTR)
 
-    DESTROY, TIMER, CALLBACK, LEFT, RIGHT = 0x0002, 0x0113, 0x8001, 0x0202, 0x0205
+    DESTROY, CLOSE, ENDING, TIMER, CALLBACK, LEFT, RIGHT = 0x0002, 0x0010, 0x0016, 0x0113, 0x8001, 0x0202, 0x0205
     restarted = registered('TaskbarCreated')  # Explorer khởi động lại thì phải thêm lại biểu tượng.
-    data = Data(); result = {'now': False}
+    data = Data(); result = {'now': False, 'shown': False, 'ticks': 0}
+
+    def show_icon():
+        result['shown'] = bool(notify(0, ctypes.byref(data)))
 
     def show_menu(handle):
         found = tray.projects(); menu = new_menu()
+        tray.scan()
         append(menu, 0, 1, 'Mở bảng điều khiển')
         main_item(menu, 1, 0)
         if found:
@@ -223,11 +269,19 @@ def windows(tray):
             tray.open()
         elif message == CALLBACK and long & 0xFFFF == RIGHT:
             show_menu(handle)
-        elif message == restarted:
-            notify(0, ctypes.byref(data))
+        elif restarted and message == restarted:
+            show_icon()
         elif message == TIMER:
+            result['ticks'] += 1
             if not tray.wanted():
                 destroy(handle)
+            elif not result['shown']:
+                show_icon()
+            elif result['ticks'] % (SCAN_SECONDS//CHECK_SECONDS) == 0:
+                tray.scan()
+        elif message == CLOSE or message == ENDING and wide:  # Tắt máy hoặc đăng xuất.
+            result['now'] = True
+            destroy(handle)
         elif message == DESTROY:
             notify(2, ctypes.byref(data))
             quit_loop(0)
@@ -245,8 +299,10 @@ def windows(tray):
         raise OSError('Không tạo được cửa sổ khay')
     picture = load(None, str(launcher.folder(tray.home)/'icon.ico'), 1, metric(49), metric(50), 0x10)
     data.size, data.window, data.id, data.flags, data.message, data.icon, data.tip = ctypes.sizeof(Data), handle, 1, 7, CALLBACK, picture, launcher.NAME
-    notify(0, ctypes.byref(data))  # Lúc mới đăng nhập Explorer có thể chưa sẵn sàng; TaskbarCreated sẽ thêm lại.
-    timer(handle, 1, CHECK_SECONDS*1000, None)
+    tray.scan(wait=2)
+    show_icon()  # Lúc mới đăng nhập Explorer có thể chưa sẵn sàng; bộ đếm giờ sẽ thử lại.
+    if not timer(handle, 1, CHECK_SECONDS*1000, None):
+        raise OSError('Không chạy được bộ đếm giờ của khay')
     message = wintypes.MSG()
     while get(ctypes.byref(message), None, 0, 0) > 0:
         dispatch(ctypes.byref(message))
@@ -274,8 +330,13 @@ def main(home=None):
     home = Path(home or Path.home()).absolute()
     if not launcher.tray_wanted(home):
         return 0
-    lock = single(home)
-    if not lock:
+    # Vừa tắt rồi bật lại thì khay cũ có thể còn đang dọn: chờ nó nhả khóa.
+    for _ in range(12):
+        lock = single(home)
+        if lock:
+            break
+        time.sleep(.25)
+    else:
         return 0
     try:
         tray = Tray(home)

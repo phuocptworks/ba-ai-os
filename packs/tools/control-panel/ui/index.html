@@ -3,32 +3,37 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#173f78">
   <title>Bảng điều khiển BA</title>
   <link rel="icon" href="./icon.svg">
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-  <header class="topbar">
-    <h1><img src="./icon.svg" width="24" height="24" alt="">Bảng điều khiển BA</h1>
+  <header class="rail">
+    <h1><img src="./icon.svg" width="30" height="30" alt="">Bảng điều khiển BA</h1>
     <nav aria-label="Các trang">
-      <a href="#start" data-page="start">Bắt đầu</a>
-      <a href="#skills" data-page="skills">Skill</a>
-      <a href="#projects" data-page="projects">Dự án</a>
-      <a href="#setup" data-page="setup">Bộ cài</a>
+      <a href="#start" data-page="start"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9.5L5 20v-4H4zM8 10.5h8"/></svg>Bắt đầu</a>
+      <a href="#skills" data-page="skills"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 7.5 4.5 4 4.5v13c3.5 0 6 .5 8 2 2-1.5 4.5-2 8-2v-13c-3.5 0-6 .5-8 2zM12 6.5v13"/></svg>Skill</a>
+      <a href="#projects" data-page="projects"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5h6l2 2.5h10v10H3z"/></svg>Dự án</a>
+      <a href="#setup" data-page="setup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h8M18 8h2M4 16h2M12 16h8"/><circle cx="15" cy="8" r="2.5"/><circle cx="9" cy="16" r="2.5"/></svg>Bộ cài<span id="badge" role="img" hidden></span></a>
     </nav>
-    <div class="topbar-actions">
-      <span id="checked" class="muted"></span>
+    <div class="rail-projects" hidden><h2>Bộ nhớ dùng gần đây</h2><ul id="recent"></ul></div>
+    <div class="rail-foot">
+      <span id="checked"></span>
       <button id="refresh" type="button">Kiểm tra lại</button>
-      <button id="close" type="button" class="quiet">Đóng</button>
+      <button id="close" type="button">Đóng</button>
     </div>
   </header>
-  <main id="main" tabindex="-1" aria-busy="true"><p class="loading">Đang kiểm tra bộ cài trên máy…</p></main>
+  <main id="main" tabindex="-1" aria-busy="true">
+    <p class="loading" role="status">Đang kiểm tra bộ cài trên máy…</p>
+    <div class="bones" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+  </main>
   <div id="toast" role="status" aria-live="polite"></div>
   <dialog id="consent" aria-labelledby="consent-title">
     <h2 id="consent-title"></h2>
     <p id="consent-text"></p>
     <p>Bạn tắt lại được bất cứ lúc nào ở trang này.</p>
-    <div class="actions"><button id="consent-yes" type="button" class="primary">Cho phép</button><button id="consent-no" type="button">Không cho phép</button></div>
+    <div class="actions"><button id="consent-no" type="button">Không cho phép</button><button id="consent-yes" type="button" class="primary">Cho phép</button></div>
   </dialog>
   <script src="./app.js"></script>
 </body>

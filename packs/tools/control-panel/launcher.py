@@ -312,7 +312,8 @@ def tray_on(home, platform=sys.platform):
     environ = {k: v for k, v in os.environ.items() if k not in {n for names in AGENT_ENV.values() for n in names}}
     program, prefix = found
     subprocess.Popen([program, *prefix.split(), '-B', str(folder(home)/'launch.py'), 'tray'], env=environ, cwd=str(folder(home)),
-                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True,
+                     creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
     return status(home, platform)
 
 
@@ -374,10 +375,11 @@ def remove(home, platform=sys.platform):
     if left:
         raise LauncherError('Chưa gỡ được: ' + ', '.join(left))
     if platform.startswith('linux') and Path(home) == Path.home():
-        favorites('remove')
+        if not os.path.lexists(targets(home, platform)[0]):  # File cùng tên của người khác thì giữ cả mục ghim.
+            favorites('remove')
     if tray_wanted(home, platform):
         return status(home, platform)  # Khay còn dùng điểm mở và hình biểu tượng.
-    for name in ('launch.py', 'icon.svg', 'icon.ico', 'panel.log', 'khong-mo-duoc.html', 'launcher.json'):
+    for name in ('launch.py', 'icon.svg', 'icon.ico', 'panel.log', 'khong-mo-duoc.html', 'launcher.json', 'tray.lock'):
         try:
             (root/name).unlink(missing_ok=True)
         except OSError:

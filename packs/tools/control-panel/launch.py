@@ -45,7 +45,9 @@ def source():
     try:
         with open(os.path.join(HERE, 'launcher.json'), encoding='utf-8') as stream:
             folder = json.load(stream)['source']
-        return folder if os.path.isabs(folder) and usable(folder) else None
+        # Thư mục tạm có thể bị tài khoản khác dựng lại, nên chỉ chạy mã của chính người dùng.
+        mine = os.name == 'nt' or all(os.stat(p).st_uid == os.getuid() for p in (folder, os.path.join(folder, 'panel.py'), os.path.join(folder, 'tray.py')))
+        return folder if os.path.isabs(folder) and mine and usable(folder) else None
     except (OSError, ValueError, KeyError, TypeError):
         return None
 
@@ -60,11 +62,13 @@ def find():
     return best[1] if best else source()
 
 
-def explain(reason, detail=''):
-    """Mở từ biểu tượng thì không có cửa sổ lệnh, nên lỗi phải hiện thành trang."""
+def explain(reason, detail='', page_wanted=True):
+    """Mở từ biểu tượng thì không có cửa sổ lệnh, nên lỗi phải hiện thành trang. Khay tự chạy thì chỉ ghi lại."""
     try:
         with open(os.path.join(HERE, 'panel.log'), 'w', encoding='utf-8') as stream:
             stream.write(time.strftime('%Y-%m-%d %H:%M:%S ') + reason + '\n' + detail)
+        if not page_wanted:
+            return
         page = os.path.join(HERE, 'khong-mo-duoc.html')
         with open(page, 'w', encoding='utf-8') as stream:
             stream.write('<!doctype html><html lang="vi"><meta charset="utf-8"><title>Chưa mở được Bảng điều khiển BA</title>'
@@ -80,7 +84,7 @@ def explain(reason, detail=''):
 def main():
     tray = sys.argv[1:] == ['tray']
     if sys.version_info < (3, 11):
-        explain('Máy đang dùng Python %d.%d. Bảng điều khiển cần Python 3.11 trở lên.' % sys.version_info[:2])
+        explain('Máy đang dùng Python %d.%d. Bảng điều khiển cần Python 3.11 trở lên.' % sys.version_info[:2], page_wanted=not tray)
         return 1
     folder = find()
     if not folder and tray:
@@ -97,10 +101,10 @@ def main():
         runpy.run_path(sys.argv[0], run_name='__main__')
     except SystemExit as exc:
         if exc.code:
-            explain('Bảng điều khiển dừng với lỗi. Hãy thử mở lại.', errors.getvalue() if errors else '')
+            explain('Bảng điều khiển dừng với lỗi. Hãy thử mở lại.', errors.getvalue() if errors else '', page_wanted=not tray)
         return exc.code or 0
     except Exception as exc:
-        explain('Bảng điều khiển gặp lỗi ' + type(exc).__name__ + '.', traceback.format_exc())
+        explain('Bảng điều khiển gặp lỗi ' + type(exc).__name__ + '.', traceback.format_exc(), page_wanted=not tray)
         return 1
     return 0
 

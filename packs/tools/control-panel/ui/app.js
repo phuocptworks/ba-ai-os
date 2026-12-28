@@ -3,6 +3,8 @@
 (() => {
   const TOKEN = "ba_panel_token_v1";
   const PAGES = ["start", "skills", "projects", "setup"];
+  const TABS = { status: "Tình trạng", tools: "Công cụ và quyền", tokens: "Token", files: "Vị trí file", launcher: "Mở nhanh" };
+  const NARROW = matchMedia("(max-width: 880px)");
   const SOURCES = {
     kit: "Thuộc bộ cài", company: "Thuộc bộ cài của công ty",
     habit: "Bạn tạo từ việc hay lặp lại", external: "Không do bộ cài quản lý"
@@ -16,9 +18,12 @@
     warn: "M12 9v4M12 16.5v.01M10.3 4.2 2.6 17.6A2 2 0 0 0 4.3 20.5h15.4a2 2 0 0 0 1.7-2.9L13.7 4.2a2 2 0 0 0-3.4 0Z",
     info: "M12 11v5M12 7.5v.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z",
     fine: "m8 12.5 2.7 2.7L16 9.5M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z",
-    down: "m6 9 6 6 6-6"
+    down: "m6 9 6 6 6-6",
+    copy: "M9 9h10v11H9zM15 9V4H5v11h4",
+    folder: "M3 6.5h6l2 2.5h10v10H3z",
+    open: "M13 5h6v6M19 5l-8 8M16 14v5H5V8h5"
   };
-  const state = { token: null, data: null, projects: [], query: "", skill: null, all: false, find: "", ended: false };
+  const state = { token: null, data: null, projects: [], query: "", task: null, skill: null, all: false, find: "", ended: false };
   const $ = (id) => document.getElementById(id);
   const main = $("main");
 
@@ -51,7 +56,7 @@
 
   const fold = (text) => String(text).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d");
   const tag = (label, kind) => h("span.tag" + (kind ? "." + kind : ""), null, label);
-  const button = (label, onclick, cls) => h("button" + (cls ? "." + cls : ""), { type: "button", onclick }, label);
+  const button = (label, onclick, cls, mark) => h("button" + (cls ? "." + cls : ""), { type: "button", onclick }, mark && icon(mark), label);
 
   function when(iso) {
     const date = iso ? new Date(iso) : null;
@@ -98,7 +103,7 @@
 
   function stop(title, text) {
     state.ended = true;
-    document.querySelectorAll(".topbar nav, .topbar-actions").forEach((n) => { n.hidden = true; });
+    document.querySelectorAll(".rail nav, .rail-projects, .rail-foot").forEach((n) => { n.hidden = true; });
     main.removeAttribute("aria-busy");
     main.replaceChildren(h("div.stop", null, h("h2", null, title), h("p", null, text),
       h("p", null, "Mở lại bằng biểu tượng “Bảng điều khiển BA”, hoặc nhắn agent: “Mở bảng điều khiển.”")));
@@ -122,12 +127,57 @@
 
   function placeActions(place) {
     return h("div.actions", null,
-      button("Sao chép đường dẫn", () => copy(place.full, "Đã sao chép đường dẫn.")),
-      place.openable && button("Mở thư mục", (e) => act(e, () => api("/api/open-folder", { id: place.id }))));
+      button("Sao chép đường dẫn", () => copy(place.full, "Đã sao chép đường dẫn."), "quiet", "copy"),
+      place.openable && button("Mở thư mục", (e) => act(e, () => api("/api/open-folder", { id: place.id })), "quiet", "folder"));
   }
 
   function sampleBox(text) {
-    return [h("p.sample", null, text), button("Sao chép câu mẫu", () => copy(text, "Đã sao chép. Dán vào agent đang mở ở thư mục dự án của bạn."), "primary")];
+    return h("div.compose", null, h("p.compose-title", null, "Nhắn agent câu này"), h("p.sample", null, text),
+      button("Sao chép câu mẫu", () => copy(text, "Đã sao chép. Dán vào agent đang mở ở thư mục dự án của bạn."), "primary", "copy"));
+  }
+
+  // Danh sách bên trái, chi tiết bên phải. Cửa sổ hẹp thì chi tiết nằm ngay dưới dòng đang chọn.
+  function master(cls, label, groups, line, detail, pick) {
+    const list = h("div.picker", { role: "group", "aria-label": label });
+    const pane = h("div.pane", { "aria-live": "polite" });
+    const root = h("div.split" + cls, null, list, pane);
+    let rows = []; let current = null;
+    const select = (row, focus) => {
+      const top = list.scrollTop;
+      pick(row);
+      draw(row);
+      list.scrollTop = top;
+      const active = list.querySelector("[aria-current]");
+      if (focus) active.focus({ preventScroll: NARROW.matches });
+      active.scrollIntoView({ block: "nearest" });
+    };
+    const step = (event, focus) => {
+      const move = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+      if (!move || !rows.length) return;
+      event.preventDefault();
+      select(rows[Math.min(rows.length - 1, Math.max(0, rows.indexOf(current) + move))], focus);
+    };
+    list.addEventListener("keydown", (e) => { if (e.target.matches(".pick")) step(e, true); });
+    const draw = (row) => {
+      const shown = groups();
+      rows = shown.flatMap(([, items]) => items);
+      current = rows.includes(row) ? row : rows[0] || null;
+      pane.replaceChildren(detail(current));
+      list.replaceChildren(...shown.flatMap(([title, items]) => [title && h("h3.group", null, title), h("ul", null, items.map((item) => h("li", null,
+        h("button.pick", { type: "button", "aria-current": item === current ? "true" : null, onclick: () => select(item, true) }, line(item)),
+        item === current && NARROW.matches && pane)))].filter(Boolean)));
+      if (!NARROW.matches || !current) root.append(pane);
+    };
+    return { root, draw, step };
+  }
+
+  function grouped(rows, guide) {
+    const groups = new Map();
+    for (const row of rows) {
+      const name = (guide(row) || {}).group || "Khác";
+      groups.set(name, [...(groups.get(name) || []), row]);
+    }
+    return [...groups];
   }
 
   function openProject(event, project) {
@@ -151,15 +201,11 @@
     return button(guide ? guide.title : name, () => { state.skill = name; state.find = ""; go("skills"); }, "link");
   }
 
-  function list(nodes, separator) {
-    return nodes.flatMap((node, i) => (i ? [separator || ", ", node] : [node]));
-  }
-
   // ---------- Bắt đầu ----------
 
   function matches(query) {
     const words = fold(query).split(/\s+/).filter(Boolean);
-    const rows = Object.entries(state.data.catalog).filter(([name]) => state.data.skills.some((s) => s.name === name));
+    const rows = state.tasks;
     if (!words.length) return rows;
     return rows.map(([name, g]) => {
       const strong = fold(g.title + " " + g.keywords + " " + name);
@@ -175,40 +221,46 @@
     }).filter((m) => m.hits * 2 >= words.length && (m.score > 1 || m.hits === words.length)).sort((a, b) => b.score - a.score).map((m) => m.row);
   }
 
-  function taskRows() {
-    const rows = matches(state.query);
-    if (!rows.length) {
+  function taskDetail(row) {
+    if (!row) {
       return h("div.empty", null, state.query
         ? h("p", null, "Chưa có skill nào khớp. Bạn vẫn có thể nói thẳng việc cần làm với agent, hoặc thử từ khác như “họp”, “đặc tả”, “báo cáo”.")
-        : h("p", null, "Chưa thấy skill nào của bộ này trên máy. Xem mục Cần xử lý để biết cách cài."));
+        : h("p", null, "Chưa thấy skill nào của bộ này trên máy. ", button("Xem cách cài", () => go("setup"), "link")));
     }
-    return h("div.rows.tasks", null, rows.map(([name, g], i) => h("details", { name: "task", open: Boolean(state.query) && i === 0 },
-      h("summary", null, h("strong", null, g.title), h("span", null, g.when), icon("down", "chevron")),
-      h("div.task-body", null, h("p", null, h("b", null, "Bạn nhận được: "), g.gives), sampleBox(g.sample).map((n) => n),
-        " ", button("Xem skill này", () => { state.skill = name; go("skills"); }, "quiet")))));
+    const [name, g] = row;
+    return h("article.detail", null, h("h3", null, g.title), sampleBox(g.sample),
+      h("dl.facts", null, h("dt", null, "Bạn nhận được"), h("dd", null, g.gives), h("dt", null, "Dùng khi"), h("dd", null, g.when)),
+      button("Xem skill này", () => { state.skill = name; go("skills"); }, "link"));
   }
 
-  function attention() {
-    const items = state.data.attention;
-    const row = (level, text, step) => h("li." + level, null, icon(level), h("div", null, h("p", null, text), step && h("p", null, step)));
-    if (!items.length) return h("ul.todo", null, row("fine", "Không có việc nào cần xử lý.", "Các file của bộ cài đều nguyên vẹn."));
-    const urgent = items.some((i) => i.level !== "info");
-    return h("ul.todo", null, !urgent && row("fine", "Các file của bộ cài đều nguyên vẹn."), items.map((i) => row(i.level, i.text, i.step)));
+  const urgent = () => state.data.attention.filter((i) => i.level !== "info");
+
+  function attention(items) {
+    return h("ul.todo", null, items.map((i) => h("li." + i.level, null, icon(i.level), h("div", null, h("p", null, i.text), i.step && h("p", null, i.step)))));
+  }
+
+  function notice() {
+    const items = urgent();
+    if (!items.length) return null;
+    const error = items.some((i) => i.level === "error");
+    return h("details.notice" + (error ? ".error" : ""), { open: error },
+      h("summary", null, icon(error ? "error" : "warn"), h("b", null, `${items.length} mục cần xem lại`), h("span", null, items[0].text), icon("down", "chevron")),
+      attention(items), button("Mở trang Bộ cài", () => go("setup"), "link"));
   }
 
   function launcherOffer() {
     const l = state.data.launcher;
     if (l.created || !l.supported) return null;
-    return h("section", null, h("h2", null, "Lần sau mở nhanh hơn"),
-      h("p.muted.small", null, l.desktop ? "Đặt biểu tượng ngoài màn hình và trong Start Menu." : l.dock ? "Ghim biểu tượng lên dock và thêm vào danh sách ứng dụng." : "Thêm biểu tượng vào danh sách ứng dụng của máy."),
-      button("Tạo biểu tượng", (e) => changeLauncher(e, "create")));
+    return h("section.offer", null, h("div", null, h("h3", null, "Lần sau mở nhanh hơn"),
+      h("p.muted", null, l.desktop ? "Đặt biểu tượng ngoài màn hình và trong Start Menu." : l.dock ? "Ghim biểu tượng lên dock và thêm vào danh sách ứng dụng." : "Thêm biểu tượng vào danh sách ứng dụng của máy.")),
+    button("Tạo biểu tượng", (e) => changeLauncher(e, "create")));
   }
 
   function changeLauncher(event, action) {
     act(event, async () => {
       state.data.launcher = await api("/api/launcher", { action });
       render();
-      toast(action === "remove" ? "Đã gỡ biểu tượng." : state.data.launcher.partial ? "Mới tạo được một phần. Xem chi tiết ở trang Bộ cài." : state.data.launcher.desktop
+      toast(action === "remove" ? "Đã gỡ biểu tượng." : state.data.launcher.partial ? "Mới tạo được một phần. Xem chi tiết ở trang Bộ cài, mục Mở nhanh." : state.data.launcher.desktop
         ? "Đã tạo. Hãy nhìn ra màn hình xem có biểu tượng “Bảng điều khiển BA” chưa."
         : state.data.launcher.dock ? "Đã ghim “Bảng điều khiển BA” lên dock."
         : "Đã tạo. Tìm “Bảng điều khiển BA” trong danh sách ứng dụng.");
@@ -216,18 +268,15 @@
   }
 
   function startPage() {
-    const results = h("div", null, taskRows());
+    const view = master(".tasks", "Việc bạn có thể nhờ", () => {
+      const rows = matches(state.query);
+      return state.query.trim() ? (rows.length ? [["", rows]] : []) : grouped(rows, ([, g]) => g);
+    }, ([, g]) => [h("strong", null, g.title), h("span", null, g.when)], taskDetail, (row) => { state.task = row[0]; });
+    view.draw(state.tasks.find(([name]) => name === state.task));
     const input = h("input", { type: "search", id: "ask", value: state.query, placeholder: "Ví dụ: viết biên bản họp", autocomplete: "off",
-      oninput: (e) => { state.query = e.target.value; results.replaceChildren(taskRows()); } });
-    const recent = state.projects.filter((p) => p.state === "ok").slice(0, 4);
-    return h("div.start", null,
-      h("div.ask", null, h("label", { for: "ask" }, "Bạn muốn làm gì?"), input, results),
-      h("div.side", null,
-        h("section", null, h("h2", null, "Cần xử lý"), attention()),
-        launcherOffer(),
-        h("section", null, h("h2", null, "Dự án gần đây"), recent.length
-          ? h("ul.recent", null, recent.map((p) => h("li", null, button(p.name, (e) => openProject(e, p), "link"), h("span.muted.small", null, p.facts + " điều đã ghi"))))
-          : h("p.muted.small", null, "Chưa có dự án nào dùng bộ nhớ. ", button("Xem cách bắt đầu", () => go("projects"), "link")))));
+      onkeydown: (e) => view.step(e, false), oninput: (e) => { state.query = e.target.value; state.task = null; view.draw(); } });
+    return h("div", null, notice(),
+      h("div.ask", null, h("h2", null, h("label", { for: "ask" }, "Bạn muốn làm gì?")), input), view.root, launcherOffer());
   }
 
   // ---------- Skill ----------
@@ -244,47 +293,42 @@
   }
 
   function skillDetail(skill) {
-    if (!skill) return h("div.empty", null, h("p", null, "Chọn một skill ở danh sách bên cạnh."));
+    if (!skill) return h("div.empty", null, h("p", null, "Không có skill nào khớp. Thử từ khác, hoặc xem tất cả skill trong thư mục cá nhân."));
     const g = skill.guide;
     const packs = g ? g.packs : [];
-    return h("div.detail", null,
-      h("h2", null, g ? g.title : skill.name),
-      h("p", null, h("span.path", null, skill.name), " ", tag(SOURCES[skill.source], skill.source === "kit" || skill.source === "company" ? "ok" : "")),
-      g ? [h("p", null, h("b", null, "Dùng khi: "), g.when), h("p", null, h("b", null, "Bạn nhận được: "), g.gives), sampleBox(g.sample)]
+    return h("article.detail", null,
+      h("header", null, h("h3", null, g ? g.title : skill.name), h("p.muted", null, h("span.path", null, skill.name), " · ", SOURCES[skill.source])),
+      g ? [h("dl.facts", null, h("dt", null, "Dùng khi"), h("dd", null, g.when), h("dt", null, "Bạn nhận được"), h("dd", null, g.gives)), sampleBox(g.sample)]
         : h("p", null, skill.description || "Không đọc được mô tả của skill này."),
-      packs.length > 0 && [h("h3", null, "Liên kết với công cụ"), h("dl.chain", null, packs.map(toolLine))],
-      h("h3", null, "Nằm ở đâu"),
-      h("ul.rows", null, skill.places.map((p) => h("li.row", null, h("div", null,
-        h("p", null, "Có trong thư mục của ", h("b", null, p.agents.join(", ")), " ", p.condition && tag(...CONDITIONS[p.condition])),
-        h("p.path", null, p.path), p.link && h("p.path", null, "→ ", p.link)), placeActions(p)))),
+      packs.length > 0 && h("section", null, h("h4", null, "Công cụ skill này dùng"), h("dl.facts", null, packs.map(toolLine))),
+      h("section", null, h("h4", null, "Nằm ở đâu"),
+        h("ul.places", null, skill.places.map((p) => h("li", null, h("div", null,
+          h("p", null, h("b", null, p.agents.join(", ")), " ", p.condition && tag(...CONDITIONS[p.condition])),
+          h("p.path", null, p.path), p.link && h("p.path", null, "Trỏ tới ", p.link)), placeActions(p))))),
       g && skill.description && h("details", null, h("summary", null, h("span.more", null, "Xem mô tả gốc dành cho AI")), h("p.small", null, skill.description)));
   }
 
   function skillsPage() {
     const own = state.data.skills.filter(kitSkill);
-    let current = state.data.skills.find((s) => s.name === state.skill);
+    const current = state.data.skills.find((s) => s.name === state.skill);
     if (current && !kitSkill(current)) state.all = true;
-    const shown = () => (state.all ? state.data.skills : own).filter((s) =>
-      fold([s.name, s.guide && s.guide.title, s.guide && s.guide.keywords, s.description].join(" ")).includes(fold(state.find.trim())));
-    if (!current) current = shown()[0];
-    const picker = h("ul.rows.picker");
-    const detail = h("div", { "aria-live": "polite" });
-    const draw = () => {
-      const rows = shown();
-      picker.replaceChildren(...(rows.length ? rows.map((s) => h("li", null, h("button", { type: "button", "aria-current": s === current ? "true" : null,
-        onclick: () => { current = s; state.skill = s.name; const top = picker.scrollTop; draw(); picker.scrollTop = top; picker.querySelector("[aria-current]").focus(); } },
-      s.guide ? s.guide.title : s.name, h("span", null, s.guide ? s.name : SOURCES[s.source])))) : [h("li.row", null, h("p.muted", null, "Không có skill nào khớp."))]));
-      detail.replaceChildren(skillDetail(current));
+    const shown = () => {
+      const rows = (state.all ? state.data.skills : own).filter((s) =>
+        fold([s.name, s.guide && s.guide.title, s.guide && s.guide.keywords, s.description].join(" ")).includes(fold(state.find.trim())));
+      const other = rows.filter((s) => !kitSkill(s));
+      return [...grouped(rows.filter(kitSkill), (s) => s.guide), ...(other.length ? [["Ngoài bộ cài", other]] : [])];
     };
-    draw();
+    const view = master(state.all ? ".long" : "", "Danh sách skill", shown, (s) => [h("strong", null, s.guide ? s.guide.title : s.name), s.guide && h("span.path", null, s.name)],
+      skillDetail, (s) => { state.skill = s.name; });
+    view.draw(current);
     const mode = (all, label) => h("button", { type: "button", "aria-pressed": String(state.all === all), onclick: () => { state.all = all; state.skill = null; render(); } }, label);
     return h("div", null,
-      h("div.head", null, h("h2", null, "Skill"), h("div.seg", { role: "group", "aria-label": "Phạm vi" },
-        mode(false, `Skill BA (${own.length})`), mode(true, `Tất cả trong thư mục cá nhân (${state.data.skills.length})`)),
-      h("p", null, "Skill là bản hướng dẫn dạy AI làm một việc đúng quy trình. Bạn không cần gọi tên skill, chỉ cần nói việc cần làm.")),
-      h("div.split", null, h("div", null,
-        h("input", { type: "search", "aria-label": "Tìm skill", placeholder: "Tìm skill", value: state.find, oninput: (e) => { state.find = e.target.value; draw(); } }),
-        picker), detail));
+      h("div.head", null, h("h2", null, "Skill"),
+        h("p", null, "Skill là bản hướng dẫn dạy AI làm một việc đúng quy trình. Bạn không cần gọi tên skill, chỉ cần nói việc cần làm.")),
+      h("div.tools", null,
+        h("input", { type: "search", "aria-label": "Tìm skill", placeholder: "Tìm skill", value: state.find, onkeydown: (e) => view.step(e, false), oninput: (e) => { state.find = e.target.value; view.draw(); } }),
+        h("div.seg", { role: "group", "aria-label": "Phạm vi" }, mode(false, `Skill BA (${own.length})`), mode(true, `Tất cả (${state.data.skills.length})`))),
+      view.root);
   }
 
   // ---------- Dự án ----------
@@ -313,15 +357,14 @@
     return h("div", null, h("div.head", null, h("h2", null, "Dự án"),
       h("p", null, "Các dự án có bộ nhớ trên máy này. Dự án tự hiện ở đây khi agent dùng bộ nhớ của nó.")),
     damaged,
-    state.projects.length ? h("ul.rows", null, state.projects.map((p) => h("li.row", null,
+    state.projects.length ? h("ul.rows.projects", null, state.projects.map((p) => h("li.row", null,
       h("div", null, h("h3", null, p.name, " ", p.state !== "ok" && tag(states[p.state], "warn")), h("p.path", null, p.path),
         h("p.muted.small", null, p.state === "ok" ? `${p.facts} điều đã ghi, gồm cả bản cũ · dùng gần nhất ${when(p.used)}`
           : p.state === "missing" ? "Có thể thư mục đã được chuyển hoặc đổi tên. Dán đường dẫn mới ở dưới để thêm lại." : p.state === "unreadable" ? "Hãy kiểm tra quyền truy cập, hoặc ổ đĩa mạng đã kết nối chưa." : "Thư mục còn, nhưng không thấy .ba-os.")),
-      h("div.actions", null, p.state === "ok" && button("Mở bộ nhớ", (e) => openProject(e, p), "primary"), button("Bỏ khỏi danh sách", (e) => hide(e, p), "quiet")))))
+      h("div.actions", null, p.state === "ok" && button("Mở bộ nhớ", (e) => openProject(e, p), "primary", "open"), button("Bỏ khỏi danh sách", (e) => hide(e, p), "quiet")))))
       : h("div.empty", null, h("p", null, h("b", null, "Chưa có dự án nào.")),
         h("p", null, "Mở thư mục dự án bằng agent rồi nhắn câu dưới đây. Dự án sẽ hiện ở trang này."),
-        h("p.sample", null, "Khởi tạo bộ nhớ cho dự án này và ghi lại những điều đã chốt, cho tôi duyệt trước khi ghi."),
-        h("div.actions", null, button("Sao chép câu mẫu", () => copy("Khởi tạo bộ nhớ cho dự án này và ghi lại những điều đã chốt, cho tôi duyệt trước khi ghi.")))),
+        sampleBox("Khởi tạo bộ nhớ cho dự án này và ghi lại những điều đã chốt, cho tôi duyệt trước khi ghi.")),
     h("section", null, h("h3", null, "Thêm dự án có sẵn"), h("form.add", { onsubmit: add }, input, h("button", { type: "submit" }, "Thêm")), error));
   }
 
@@ -340,14 +383,49 @@
     return tag(`Đủ ${count("total")} file, nguyên vẹn`, "ok");
   }
 
+  function healthy(a) {
+    const parts = [a.files, a.company && a.company.files].filter(Boolean);
+    return a.installed && a.readable && !(a.company && !a.company.readable) && parts.every((f) => !f.missing.length && !f.modified.length && !f.unknown.length);
+  }
+
   function changed(a) {
     const rows = [["Thiếu", "missing"], ["Bị sửa", "modified"], ["Chưa kiểm tra được", "unknown"]].flatMap(([label, key]) =>
       [a.files, a.company && a.company.files].filter(Boolean).flatMap((f) => f[key].map((path) => `${label}: ~/${path}`)));
     return rows.length > 0 && h("details", null, h("summary", null, h("span.more", null, "Xem danh sách")), h("ul.files", null, rows.map((r) => h("li.path", null, r))));
   }
 
-  function yes(value, kind) {
-    return value === null ? tag("Chưa rõ") : value ? tag("Có", kind) : h("span.muted", null, "Không");
+  function rights(p) {
+    const all = [["Tự kết nối mạng", p.network], ["Đọc lịch sử chat", p.history], ["Ghi ra hệ thống ngoài", p.external_write]];
+    const has = all.filter(([, v]) => v === true).map(([t]) => tag(t, "warn"));
+    const unknown = all.filter(([, v]) => v === null).map(([t]) => t.toLowerCase());
+    if (!has.length && !unknown.length) return h("span.muted", null, "Không có");
+    return h("div.links", null, has, unknown.length > 0 && h("span.muted", null, "Chưa rõ: " + unknown.join(", ")));
+  }
+
+  // Mỗi ô là một file của bộ cài, file lệch dồn về cuối để dễ thấy.
+  function strip(a) {
+    const parts = [a.files, a.company && a.company.files].filter(Boolean);
+    const sum = (key) => parts.reduce((n, f) => n + f[key].length, 0);
+    const total = parts.reduce((n, f) => n + f.total, 0);
+    const bad = [["unknown", sum("unknown")], ["modified", sum("modified")], ["missing", sum("missing")]];
+    const cells = [...Array(Math.max(0, total - bad.reduce((n, [, c]) => n + c, 0))).fill("good"), ...bad.flatMap(([k, c]) => Array(c).fill(k))];
+    const across = 48;
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    for (const [k, v] of Object.entries({ viewBox: `0 0 ${across * 8 - 2} ${Math.ceil(cells.length / across) * 12 - 3}`, class: "strip", "aria-hidden": "true" })) svg.setAttribute(k, v);
+    cells.forEach((kind, i) => {
+      const cell = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+      for (const [k, v] of Object.entries({ x: (i % across) * 8, y: Math.floor(i / across) * 12, width: 6, height: 9, rx: 1.5, class: kind })) cell.setAttribute(k, v);
+      svg.append(cell);
+    });
+    return svg;
+  }
+
+  function agentRow(a) {
+    const bare = !a.installed && !a.orphan;
+    return h("li.agent", null,
+      h("div", null, h("h3", null, a.name), h("p.muted", null, a.version ? ["Phiên bản ", a.version, a.company && " + công ty"] : bare ? "Chưa cài bộ này" : "Chưa rõ phiên bản")),
+      h("div", null, a.installed && a.readable && a.files && strip(a), h("p", null, !bare && agentState(a)), a.readable && changed(a)),
+      h("p.muted", null, a.installed && ["Cài lúc ", when(a.installed_at), h("br"), a.restore ? "Có bản lưu để quay lại" : "Chưa có bản lưu để quay lại"]));
   }
 
   function table(headers, rows) {
@@ -404,53 +482,95 @@
       t.warnings.map((w) => h("p.error-text", null, w))), placeActions(t));
   }
 
-  function setupPage() {
-    const d = state.data;
-    const outside = d.skills.filter((s) => s.source === "external");
-    const made = d.skills.filter((s) => s.source === "habit").length;
-    const section = (title, note, ...body) => h("section", null, h("div.head", null, h("h2", null, title), note && h("p", null, note)), body);
-    const l = d.launcher;
-    return h("div", null,
-      section("Tình trạng", "So từng file trên máy với bản lúc cài. Trang này không lên mạng nên không biết có bản mới hay chưa.",
-        table(["Agent", "Tình trạng", "Phiên bản", "Cài gần nhất", "Quay lại bản trước"], d.agents.map((a) => [
-          a.name, [agentState(a), a.readable && changed(a)], a.version ? [a.version, a.company && h("span.muted", null, " + công ty")] : "–", a.installed ? when(a.installed_at) : "–",
-          a.restore ? "Có bản lưu trước lần cài gần nhất" : "–"])),
-        h("p.note", null, "Muốn cập nhật, bật tắt agent hoặc quay lại bản trước, mở thư mục bộ cài bằng agent rồi nhắn việc cần làm, ví dụ: “Cập nhật bộ này, cho tôi xem trước thay đổi.”")),
-      section("Công cụ và quyền riêng tư", "Công cụ là chương trình nhỏ mà skill gọi tới. Các công cụ chạy ngay trên máy, nhưng nội dung agent đọc vẫn có thể được gửi tới nhà cung cấp AI.",
-        table(["Công cụ", "Dùng bởi", "Tự kết nối mạng", "Đọc lịch sử chat", "Ghi ra hệ thống ngoài"], d.packs.map((p) => [
+  const SETUP = {
+    status(d) {
+      const notes = d.attention;
+      return [h("ul.agents", null, d.agents.map(agentRow)),
+        h("p.note", null, "Mỗi ô là một file, so với bản lúc cài. Trang này không lên mạng nên không biết có bản mới hay chưa."),
+        h("section", null, h("h3", null, "Ghi chú"), notes.length ? attention(notes) : h("p", null, "Không có việc nào cần xử lý.")),
+        h("section", null, h("h3", null, "Cập nhật, bật tắt agent, quay lại bản trước"),
+          h("p", null, "Mở thư mục bộ cài bằng agent rồi nhắn việc cần làm."), sampleBox("Cập nhật bộ này, cho tôi xem trước thay đổi."))];
+    },
+    tools(d) {
+      return [d.consent.length > 0 && h("section", null, h("h3", null, "Cho phép đọc lịch sử chat"),
+        h("p.lead", null, "Chỉ dùng để tìm việc bạn hay lặp lại và gợi ý biến thành skill. Mỗi agent có công tắc riêng."), h("ul.rows", null, d.consent.map(consentRow))),
+      h("section", null, h("h3", null, "Công cụ trên máy"),
+        h("p.lead", null, "Công cụ là chương trình nhỏ mà skill gọi tới. Các công cụ chạy ngay trên máy, nhưng nội dung agent đọc vẫn có thể được gửi tới nhà cung cấp AI."),
+        table(["Công cụ", "Dùng bởi", "Quyền đặc biệt"], d.packs.map((p) => [
           [p.title, h("p.path", null, [p.title === p.name ? "" : p.name, p.versions.join(", ")].filter(Boolean).join(" ")), p.origin === "external" && tag("Bộ cài không quản lý", "warn")],
           p.used_by.length ? h("div.links", null, p.used_by.map(skillButton)) : h("span.muted", null, p.name === "control-panel" ? "Bạn mở khi cần" : "Agent gọi khi cần"),
-          yes(p.network), yes(p.history, "warn"), yes(p.external_write, "warn")]))),
-      d.consent.length > 0 && section("Cho phép đọc lịch sử chat", "Chỉ dùng để tìm việc bạn hay lặp lại và gợi ý biến thành skill. Mỗi agent có công tắc riêng.",
-        h("ul.rows", null, d.consent.map(consentRow))),
-      d.tokens.length > 0 && section("Token", "Trang chỉ xem file có tồn tại hay không, không đọc và không hiện nội dung. Có file chưa có nghĩa là token còn dùng được.",
-        h("ul.rows", null, d.tokens.map(tokenRow))),
-      section("Skill ngoài bộ cài", null, made > 0 && h("p", null, `Có ${made} skill bạn tạo từ việc hay lặp lại.`), h("p", null, outside.length
+          rights(p)])))];
+    },
+    tokens(d) {
+      return [h("p.lead", null, "Trang chỉ xem file có tồn tại hay không, không đọc và không hiện nội dung. Có file chưa có nghĩa là token còn dùng được."),
+        h("ul.rows", null, d.tokens.map(tokenRow))];
+    },
+    files(d) {
+      const outside = d.skills.filter((s) => s.source === "external");
+      const made = d.skills.filter((s) => s.source === "habit").length;
+      return [h("div.rows", null, d.locations.map((g) => h("details.fold", null,
+        h("summary", null, h("span", null, h("b", null, g.title), h("span.muted", null, g.note)), icon("down", "chevron")),
+        g.rows.map((r) => h("div.row", null, h("div", null, h("p", null, r.label, " ", !r.exists && tag("Không thấy", "warn")), h("p.path", null, r.path)), placeActions(r)))))),
+      h("section", null, h("h3", null, "Skill ngoài bộ cài"), made > 0 && h("p", null, `Có ${made} skill bạn tạo từ việc hay lặp lại.`), h("p.lead", null, outside.length
         ? [`Có ${outside.length} skill khác trong thư mục cá nhân không do bộ cài quản lý, gồm đồ bạn tự gắn thêm hoặc do công cụ khác đặt vào. Bộ cài không cập nhật và không gỡ các skill này. `, button("Xem danh sách", () => { state.all = true; state.skill = outside[0].name; go("skills"); }, "link")]
-        : "Không thấy skill nào ngoài bộ cài trong thư mục cá nhân.")),
-      section("File nằm ở đâu", null, h("div.rows", null, d.locations.map((g) => h("details.fold", null,
-        h("summary", null, g.title, h("span.muted.small", null, g.note), icon("down", "chevron")),
-        g.rows.map((r) => h("div.row", null, h("div", null, h("p", null, r.label, " ", !r.exists && tag("Không thấy", "warn")), h("p.path", null, r.path)), placeActions(r))))))),
-      section("Biểu tượng mở nhanh", null, !l.supported ? h("p", null, "Bản này chưa tạo được biểu tượng trên hệ điều hành của bạn. Hãy nhắn agent: “Mở bảng điều khiển.”")
-        : h("div", null, h("p", null, l.created ? "Đã có biểu tượng “Bảng điều khiển BA”." : "Chưa có biểu tượng. Bạn cũng có thể nhắn agent: “Mở bảng điều khiển.”"),
-          l.partial && h("p.error-text", null, "Có chỗ chưa tạo được: " + l.partial + "."),
-          h("div.actions", null, button(l.created ? "Tạo lại biểu tượng" : "Tạo biểu tượng", (e) => changeLauncher(e, "create")), l.created && button("Gỡ biểu tượng", (e) => changeLauncher(e, "remove"), "quiet")),
-          h("ul.rows", null, trayRow(l)))));
+        : "Không thấy skill nào ngoài bộ cài trong thư mục cá nhân."))];
+    },
+    launcher(d) {
+      const l = d.launcher;
+      if (!l.supported) return h("p", null, "Bản này chưa tạo được biểu tượng trên hệ điều hành của bạn. Hãy nhắn agent: “Mở bảng điều khiển.”");
+      return h("ul.rows", null, h("li.row", null, h("div", null, h("b", null, "Biểu tượng ứng dụng"),
+        h("p.muted", null, l.created ? "Đã có biểu tượng “Bảng điều khiển BA”." : "Chưa có biểu tượng. Bạn cũng có thể nhắn agent: “Mở bảng điều khiển.”"),
+        l.partial && h("p.error-text", null, "Có chỗ chưa tạo được: " + l.partial + ".")),
+      h("div.actions", null, l.created && button("Gỡ biểu tượng", (e) => changeLauncher(e, "remove"), "quiet"), button(l.created ? "Tạo lại biểu tượng" : "Tạo biểu tượng", (e) => changeLauncher(e, "create")))),
+      trayRow(l));
+    }
+  };
+
+  function verdict(d) {
+    const installed = d.agents.filter((a) => a.installed || a.orphan);
+    if (!installed.length) return "Chưa cài cho agent nào";
+    const bad = installed.filter((a) => !healthy(a));
+    if (!bad.length) return "Bộ cài nguyên vẹn";
+    return bad.length === installed.length && bad.length > 1 ? "Các agent cần xem lại" : `${bad.map((a) => a.name).join(", ")} cần xem lại`;
+  }
+
+  function setupPage() {
+    const d = state.data;
+    const tabs = Object.keys(TABS).filter((t) => t !== "tokens" || d.tokens.length);
+    const asked = location.hash.split("/")[1];
+    const tab = tabs.includes(asked) ? asked : "status";
+    return h("div", null, h("div.head", null, h("h2", null, tab === "status" ? verdict(d) : "Bộ cài")),
+      h("nav.tabs", { "aria-label": "Các phần của bộ cài" }, tabs.map((t) => h("a", { href: "#setup/" + t, "aria-current": t === tab ? "page" : null }, TABS[t]))),
+      h("div.tab", null, SETUP[tab](d)));
   }
 
   // ---------- điều hướng ----------
 
-  const pageName = () => (PAGES.includes(location.hash.slice(1)) ? location.hash.slice(1) : "start");
+  const pageName = () => {
+    const name = location.hash.slice(1).split("/")[0];
+    return PAGES.includes(name) ? name : "start";
+  };
 
   function go(page) {
-    if (pageName() === page) navigate();
+    if (location.hash === "#" + page) navigate();
     else location.hash = page;
+  }
+
+  function rail() {
+    const count = urgent().length;
+    $("badge").hidden = !count;
+    $("badge").textContent = count;
+    $("badge").setAttribute("aria-label", count + " mục cần xem lại");
+    const recent = state.projects.filter((p) => p.state === "ok").slice(0, 4);
+    $("recent").parentElement.hidden = !recent.length;
+    $("recent").replaceChildren(...recent.map((p) => h("li", null, h("button", { type: "button", title: p.path, onclick: (e) => openProject(e, p) }, h("span", null, p.name), icon("open")))));
   }
 
   function render() {
     if (state.ended || !state.data) return;
     const page = pageName();
-    document.querySelectorAll(".topbar nav a").forEach((a) => (a.dataset.page === page ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
+    rail();
+    document.querySelectorAll(".rail nav a").forEach((a) => (a.dataset.page === page ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
     $("checked").textContent = "Kiểm tra lúc " + new Date(state.data.checked_at).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
     main.replaceChildren({ start: startPage, skills: skillsPage, projects: projectsPage, setup: setupPage }[page]());
   }
@@ -465,6 +585,7 @@
   async function load() {
     const [data, projects] = await Promise.all([api("/api/inventory"), api("/api/projects")]);
     state.data = data;
+    state.tasks = Object.entries(data.catalog).filter(([name]) => data.skills.some((s) => s.name === name));
     state.projects = projects.projects;
     state.damaged = projects.damaged;
     main.removeAttribute("aria-busy");
@@ -484,6 +605,7 @@
     }
     if (!state.token) return stop("Cần mở lại bảng điều khiển", "Đường dẫn này chỉ dùng được một lần.");
     addEventListener("hashchange", navigate);
+    NARROW.addEventListener("change", () => { if (["start", "skills"].includes(pageName())) render(); });
     $("refresh").addEventListener("click", (e) => act(e, async () => { await load(); toast("Đã kiểm tra lại."); }));
     $("close").addEventListener("click", (e) => act(e, async () => { await api("/api/close", {}); stop("Đã đóng bảng điều khiển", "Bạn có thể đóng thẻ này."); }));
     try {

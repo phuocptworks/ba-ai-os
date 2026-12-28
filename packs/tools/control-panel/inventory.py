@@ -388,7 +388,7 @@ class Inventory:
                 if files and files['missing']:
                     add('error', f'{a["name"]}{label}: thiếu {len(files["missing"])} file.', f'Mở thư mục bộ cài rồi nhắn agent: "Chạy sync lại cho {a["name"]}, cho tôi xem trước thay đổi."')
                 if files and files['modified']:
-                    add('warn', f'{a["name"]}{label}: {len(files["modified"])} file đã bị sửa sau khi cài.', 'Nếu bạn tự sửa thì để nguyên, lần cài sau sẽ bỏ qua file này. Danh sách nằm ở trang Bộ cài.')
+                    add('warn', f'{a["name"]}{label}: {len(files["modified"])} file đã bị sửa sau khi cài.', 'Nếu bạn tự sửa thì để nguyên, lần cài sau sẽ bỏ qua file này. Danh sách nằm ở trang Bộ cài, mục Tình trạng.')
                 if files and files['unknown']:
                     add('warn', f'{a["name"]}{label}: {len(files["unknown"])} file chưa kiểm tra được.', 'Kiểm tra quyền đọc thư mục của agent này.')
             if a['company'] and not a['company']['readable']:
@@ -407,7 +407,7 @@ class Inventory:
             if not t['exists']:
                 add('info', f'{t["label"]}: chưa có file ở vị trí mặc định.', t['help'] or 'Chỉ cần khi bạn dùng công cụ này.')
             for warning in t['warnings']:
-                add('warn', f'{t["label"]}: {warning}', 'Xem vị trí file ở trang Bộ cài.')
+                add('warn', f'{t["label"]}: {warning}', 'Xem vị trí file ở trang Bộ cài, mục Token.')
         for a in installed:
             if a['company'] and os.path.isfile(self.home/AGENTS[a['id']]['company']/'CLAUDE.company.md'):
                 text = head(self.home/AGENTS[a['id']]['guide'], 1024*1024)

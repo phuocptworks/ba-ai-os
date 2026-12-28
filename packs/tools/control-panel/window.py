@@ -10,17 +10,18 @@ import webbrowser
 LINUX = {'microsoft-edge': ('microsoft-edge', 'microsoft-edge-stable'), 'com.microsoft.edge': ('microsoft-edge', 'microsoft-edge-stable'),
          'google-chrome': ('google-chrome', 'google-chrome-stable'), 'com.google.chrome': ('google-chrome', 'google-chrome-stable'),
          'brave-browser': ('brave-browser',), 'com.brave.browser': ('brave-browser',), 'chromium-browser': ('chromium-browser', 'chromium'), 'chromium': ('chromium',)}
-WINDOWS = {'MSEdge': 'msedge.exe', 'ChromeHTML': 'chrome.exe', 'BraveHTML': 'brave.exe'}
+WINDOWS = {'MSEdgeHTM': 'msedge.exe', 'ChromeHTML': 'chrome.exe', 'BraveHTML': 'brave.exe'}
 
 
 def windows_browser():
     import winreg
     with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Software\Microsoft\Windows\Shell\Associations\UrlAssociations\http\UserChoice') as key:
         chosen = winreg.QueryValueEx(key, 'ProgId')[0]
-    program = next((exe for prefix, exe in WINDOWS.items() if chosen.startswith(prefix)), None)
+    program = next((exe for prefix, exe in WINDOWS.items() if str(chosen).startswith(prefix)), None)
     for root in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE) if program else ():
         try:
-            path = winreg.QueryValue(root, 'SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\'+program).strip('"')
+            path = winreg.QueryValue(root, 'SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\'+program)
+            path = os.path.expandvars(path.strip().strip('"'))
         except OSError:
             continue
         if os.path.isfile(path):

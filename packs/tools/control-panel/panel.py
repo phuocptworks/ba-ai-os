@@ -62,7 +62,7 @@ class Server(ThreadingHTTPServer):
     def __init__(self, home=None, idle_seconds=900):
         self.home = Path(home or Path.home()).absolute()
         self.idle = idle_seconds
-        self.key = secrets.token_urlsafe(32)
+        self.keys = [secrets.token_urlsafe(32)]  # Bấm mở hai lần liền thì cả hai trang đều vào được.
         self.token = secrets.token_urlsafe(32)
         self.lock = threading.Lock()
         self.touched = time.monotonic()
@@ -76,6 +76,11 @@ class Server(ThreadingHTTPServer):
         self.host = '127.0.0.1:%d' % self.server_address[1]
         self.url = f'http://{self.host}{PREFIX}/#k={self.key}'
         self.timeout = .2
+
+    @property
+    def key(self):
+        """Mã mở phiên mới nhất chưa dùng."""
+        return self.keys[-1] if self.keys else None
 
     @contextmanager
     def working(self):
@@ -96,9 +101,15 @@ class Server(ThreadingHTTPServer):
         with self.lock, self.state:
             if self.closing or self.stopped:
                 return None
-            self.key = secrets.token_urlsafe(32)
+            self.keys = [*self.keys[-3:], secrets.token_urlsafe(32)]
             self.touched = time.monotonic()
             return f'http://{self.host}{PREFIX}/#k={self.key}'
+
+    def finished(self):
+        """Quyết định dừng và đánh dấu đã dừng trong cùng một khóa, để renew() không trả địa chỉ sắp tắt."""
+        with self.state:
+            self.stopped = self.closing or not (self.active or self.memory_open() or time.monotonic()-self.touched < self.idle)
+            return self.stopped
 
     def memory_open(self):
         return any(thread.is_alive() for _, thread in list(self.opened.values()))
@@ -106,7 +117,7 @@ class Server(ThreadingHTTPServer):
     def serve(self):
         try:
             # Còn trang bộ nhớ đang mở thì bảng cũng còn, để quay lại được.
-            while not self.closing and (self.active or self.memory_open() or time.monotonic()-self.touched < self.idle):
+            while not self.finished():
                 self.handle_request()
         except KeyboardInterrupt:
             self.close_memory()
@@ -299,9 +310,10 @@ class Handler(BaseHTTPRequestHandler):
         if method == 'POST' and path == '/api/session':
             key = self.body().get('key')
             with server.lock:
-                if not (server.key and isinstance(key, str) and secrets.compare_digest(key.encode('utf-8', 'replace'), server.key.encode())):
+                known = [k for k in server.keys if isinstance(key, str) and secrets.compare_digest(key.encode('utf-8', 'replace'), k.encode())]
+                if not known:
                     raise Refused(403, 'Đường dẫn này đã được dùng.')
-                server.key = None
+                server.keys.remove(known[0])
                 server.touched = time.monotonic()
             return self.reply(200, {'token': server.token})
         token = (self.header('X-Panel-Token') or '').encode('utf-8', 'replace')
