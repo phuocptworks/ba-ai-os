@@ -27,8 +27,18 @@ AGENT_ENV = {'claude-code': ('CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT'),
              'antigravity': ('ANTIGRAVITY_CONVERSATION_ID',)}
 HEAD = 64*1024
 MAX_JSON = 8*1024*1024
+ACCEPTED = '.ai-os/panel/accepted.json'
 SKIPPED = {'symlink': 'là liên kết tới nơi khác', 'collision': 'trùng tên với skill có sẵn của bạn',
            'user_edit': 'đã bị sửa nên bộ cài giữ nguyên'}
+
+
+def own_environ(environ=None):
+    """Môi trường không còn dấu của phiên agent đã mở bảng, cho chương trình sống lâu hơn phiên đó."""
+    environ = os.environ if environ is None else environ
+    markers = {n for names in AGENT_ENV.values() for n in names} | {'CLAUDE_PID', 'CLAUDE_EFFORT', 'CLAUDE_AGENT_SDK_VERSION'}
+    inside = bool(environ.get('CLAUDECODE'))
+    return {k: v for k, v in environ.items() if k not in markers and
+            not (inside and k.startswith('CLAUDE_CODE_') and not k.startswith('CLAUDE_CODE_USE_'))}
 
 
 def is_link(path):
@@ -81,6 +91,13 @@ def modified(path):
         return None
 
 
+def accepted(home):
+    """File người dùng báo là tự sửa, kèm dấu của đúng bản đó. Sổ hỏng thì coi như trống để cảnh báo hiện lại."""
+    data, _ = read_json(Path(home)/ACCEPTED)
+    files = (data or {}).get('files')
+    return {k: v for k, v in files.items() if isinstance(v, str)} if isinstance(files, dict) else {}
+
+
 def safe_rel(rel):
     if not isinstance(rel, str) or not rel or '\\' in rel or ':' in rel or any(ord(c) < 32 for c in rel):
         return False
@@ -116,6 +133,8 @@ class Inventory:
     def __init__(self, home=None, environ=None):
         self.home = Path(home or Path.home()).absolute()
         self.environ = os.environ if environ is None else environ
+        self.changed = {}  # Phần của bộ cài -> {file bị sửa: dấu của đúng bản đang thấy}.
+        self.accepted = accepted(self.home)
         self.places = {}  # Mã mục -> thư mục; trang chỉ được mở những thư mục này.
         catalog, _ = read_json(HERE/'catalog.json')
         self.catalog = {k: v if isinstance(v, dict) else {} for k in ('skills', 'packs') for v in [(catalog or {}).get(k)]}
@@ -136,12 +155,12 @@ class Inventory:
             self.places[key] = folder
         return {'id': key, 'path': self.show(path), 'full': str(path), 'exists': os.path.exists(path), 'openable': os.path.isdir(folder)}
 
-    def check(self, state, roots):
+    def check(self, state, roots, part):
         """So từng file với mã băm đã lưu lúc cài. Chỉ mở file trong thư mục của bộ cài, dù sổ ghi gì."""
         files = state.get('managed_files')
         if not isinstance(files, dict) or not files:
             return None
-        result = {'total': len(files), 'ok': 0, 'modified': [], 'missing': [], 'unknown': []}
+        result = {'total': len(files), 'ok': 0, 'accepted': [], 'modified': [], 'missing': [], 'unknown': []}
         for rel, expected in sorted(files.items()):
             if not safe_rel(rel) or not rel.startswith(tuple(r+'/' for r in roots)):
                 result['unknown'].append(rel)
@@ -153,10 +172,15 @@ class Inventory:
                     result['missing'].append(rel)
                 elif any(is_link(p) for p in path.parents if self.home in p.parents):
                     result['unknown'].append(rel)
-                elif is_link(path) or not stat.S_ISREG(info.st_mode) or hashlib.sha256(path.read_bytes()).hexdigest() != expected:
-                    result['modified'].append(rel)
                 else:
-                    result['ok'] += 1
+                    # Liên kết thì chỉ nhớ nó trỏ đi đâu, không đọc nội dung ở đích.
+                    seen = ('link:'+os.readlink(path) if is_link(path) else hashlib.sha256(path.read_bytes()).hexdigest() if stat.S_ISREG(info.st_mode) else None)
+                    if seen == expected:
+                        result['ok'] += 1
+                        continue
+                    if seen:
+                        self.changed.setdefault(part, {})[rel] = seen
+                    result['accepted' if seen and self.accepted.get(rel) == seen else 'modified'].append(rel)
             except OSError:
                 result['unknown'].append(rel)
         return result
@@ -178,7 +202,7 @@ class Inventory:
         state = state or {}
         version = state.get('ba_ai_os_version')
         # Sổ thiếu các mục này thì doctor cũng coi là hỏng.
-        files = self.check(state, (layout['base'], layout['skills'])) if isinstance(version, str) and isinstance(state.get('enabled_packs'), list) else None
+        files = self.check(state, (layout['base'], layout['skills']), runtime+'/kit') if isinstance(version, str) and isinstance(state.get('enabled_packs'), list) else None
         result['readable'] = files is not None
         if files is None:
             return result, set(), set()
@@ -200,7 +224,7 @@ class Inventory:
         company, company_status = read_json(self.home/layout['company_state'])
         company_managed = set()
         if company_status != 'missing':
-            company_files = self.check(company or {}, (layout['company'], layout['skills']))
+            company_files = self.check(company or {}, (layout['company'], layout['skills']), runtime+'/company')
             company_managed = set((company or {}).get('managed_files') or ()) if company_files else set()
             packs = self.home/layout['company']/'packs'
             names = sorted({r.split('/packs/', 1)[1].split('/')[0] for r in company_managed if '/packs/' in r})
@@ -255,7 +279,7 @@ class Inventory:
                         pass
                     place['condition'] = 'unknown' if blocked else 'linked' if os.path.exists(entry) else 'broken'
                 elif source in ('kit', 'company'):
-                    place['condition'] = next((k for k in ('missing', 'modified', 'unknown') if any(r.startswith(prefix) for r in checks[k])), 'ok')
+                    place['condition'] = next((k for k in ('missing', 'modified', 'unknown', 'accepted') if any(r.startswith(prefix) for r in checks[k])), 'ok')
                 elif blocked:
                     place['condition'] = 'unknown'
                 item = items.setdefault(entry.name, {'name': entry.name, 'places': [], 'description': None})
@@ -368,8 +392,8 @@ class Inventory:
     def attention(self, agents, tokens, company, consent):
         """Việc cần xử lý, mỗi việc kèm một bước cụ thể."""
         result = []
-        def add(level, text, step, page='setup'):
-            result.append({'level': level, 'text': text, 'step': step, 'page': page})
+        def add(level, text, step, page='setup', **more):
+            result.append({'level': level, 'text': text, 'step': step, 'page': page, **more})
         installed = [a for a in agents if a['installed']]
         lost = [a for a in agents if a['orphan']]
         for a in lost:
@@ -384,17 +408,20 @@ class Inventory:
             if not a['readable']:
                 add('error', f'{a["name"]}: không đọc được sổ cài đặt nên chưa biết tình trạng.', f'Mở thư mục bộ cài rồi nhắn agent: "Kiểm tra bộ cài trên {a["name"]} và giải thích kết quả."')
                 continue
-            for label, files in (('', a['files']), (' (phần công ty)', (a['company'] or {}).get('files'))):
+            for part, label, files in (('kit', '', a['files']), ('company', ' (phần công ty)', (a['company'] or {}).get('files'))):
                 if files and files['missing']:
                     add('error', f'{a["name"]}{label}: thiếu {len(files["missing"])} file.', f'Mở thư mục bộ cài rồi nhắn agent: "Đồng bộ lại bộ cài trên {a["name"]}, cho tôi xem trước thay đổi."')
                 if files and files['modified']:
-                    add('warn', f'{a["name"]}{label}: {len(files["modified"])} file khác với lúc cài.', f'Bạn tự sửa thì không cần làm gì, lần cài sau sẽ bỏ qua file này. Nếu không, mở thư mục bộ cài bằng agent rồi nhắn: "Kiểm tra file bị sửa trong bộ cài trên {a["name"]}, cho tôi xem trước khi khôi phục."')
+                    add('warn', f'{a["name"]}{label}: {len(files["modified"])} file khác với lúc cài.', f'Bạn tự sửa thì bấm bỏ qua, bảng chỉ nhắc lại khi file đổi tiếp. Nếu không, mở thư mục bộ cài bằng agent rồi nhắn: "Kiểm tra file bị sửa trong bộ cài trên {a["name"]}, cho tôi xem trước khi khôi phục."',
+                        accept=f'{a["id"]}/{part}', files=files['modified'])
                 if files and files['unknown']:
                     add('warn', f'{a["name"]}{label}: {len(files["unknown"])} file chưa kiểm tra được.', 'Kiểm tra quyền đọc thư mục của agent này.')
             if a['company'] and not a['company']['readable']:
                 add('error', f'{a["name"]}: không đọc được sổ cài đặt của phần công ty.', 'Mở thư mục bộ cài của công ty rồi nhắn agent: "Kiểm tra phần công ty của bộ cài và giải thích kết quả."')
             for name, reason in a['skipped'].items():
-                add('warn', f'{a["name"]}: skill {name} chưa được cập nhật vì {reason}.', 'Giữ bản của bạn, hoặc đổi tên nó rồi cài lại để nhận bản mới.')
+                prefix = AGENTS[a['id']]['skills']+'/'+name+'/'
+                own = reason == SKIPPED['user_edit'] and any(r.startswith(prefix) for r in a['files']['accepted']) and not any(r.startswith(prefix) for r in a['files']['modified'])
+                add('info' if own else 'warn', f'{a["name"]}: skill {name} chưa được cập nhật vì {reason}.', 'Giữ bản của bạn, hoặc đổi tên nó rồi cài lại để nhận bản mới.')
             for name in a['unmanaged_packs']:
                 add('info', f'{a["name"]}: công cụ {name} có trên máy nhưng bộ cài không quản lý.', 'Vẫn dùng được, nhưng bộ cài không kiểm tra và không gỡ công cụ này.')
         versions = {a['version'] for a in installed if a['version']}
@@ -446,8 +473,8 @@ class Inventory:
         return sorted(found.values(), key=lambda p: (('kit', 'company', 'external').index(p['origin']), p['title']))
 
     def collect(self):
-        self.places = {}
-        agents = []; managed = set(); company_managed = set(); checks = {'missing': set(), 'modified': set(), 'unknown': set()}
+        self.places = {}; self.changed = {}
+        agents = []; managed = set(); company_managed = set(); checks = {k: set() for k in ('missing', 'modified', 'unknown', 'accepted')}
         for runtime in AGENTS:
             data, own, theirs = self.agent(runtime)
             agents.append(data); managed |= own; company_managed |= theirs

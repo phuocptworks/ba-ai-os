@@ -122,7 +122,8 @@ class Projects:
         write(target, json.dumps({'schema': 1, 'path': str(path), 'hidden': hidden}, ensure_ascii=False).encode())
         return target.stem
 
-    def add(self, value):
+    def folder_from(self, value):
+        """Thư mục có thật từ đường dẫn người dùng dán."""
         text = value.strip() if isinstance(value, str) else ''
         # "Copy as path" của Windows kèm một cặp nháy; nháy lẻ có thể là một phần của tên.
         if len(text) > 1 and text[0] == text[-1] and text[0] in '"\'':
@@ -139,6 +140,10 @@ class Projects:
             path = path.parent
         if not os.path.isdir(path):
             raise ProjectError('Không tìm thấy hoặc không vào được thư mục này.')
+        return path
+
+    def add(self, value):
+        path = self.folder_from(value)
         if is_link(path/'.ba-os') or not os.path.isdir(path/'.ba-os'):
             raise ProjectError('Thư mục này chưa có bộ nhớ. Mở nó bằng agent rồi nhắn: "Khởi tạo bộ nhớ cho dự án này."')
         return self.save(path, False)

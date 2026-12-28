@@ -12,7 +12,7 @@
   };
   const CONDITIONS = {
     ok: ["Nguyên vẹn", "ok"], modified: ["Đã bị sửa", "warn"], missing: ["Thiếu file", "error"], unknown: ["Chưa kiểm tra được", "warn"],
-    linked: ["Liên kết", ""], broken: ["Liên kết hỏng", "error"]
+    accepted: ["Bạn tự sửa", ""], linked: ["Liên kết", ""], broken: ["Liên kết hỏng", "error"]
   };
   const ICONS = {
     error: "M12 8v5M12 16.5v.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z",
@@ -24,7 +24,7 @@
     folder: "M3 6.5h6l2 2.5h10v10H3z",
     open: "M13 5h6v6M19 5l-8 8M16 14v5H5V8h5"
   };
-  const state = { token: null, data: null, projects: [], query: "", task: null, forms: {}, folded: { start: new Set(), skills: new Set() }, last: null, skill: null, all: false, find: "", ended: false };
+  const state = { token: null, data: null, projects: [], query: "", task: null, folder: null, typed: "", forms: {}, folded: { start: new Set(), skills: new Set() }, last: null, skill: null, all: false, find: "", ended: false };
   const $ = (id) => document.getElementById(id);
   const main = $("main");
 
@@ -76,10 +76,10 @@
   async function copy(text, message) {
     try {
       await navigator.clipboard.writeText(text);
-      toast(message || "Đã sao chép.");
+      if (message !== null) toast(message || "Đã sao chép.");
       return true;
     } catch (_err) {
-      toast("Trình duyệt không cho sao chép. Hãy bôi đen rồi chép tay.");
+      if (message !== null) toast("Trình duyệt không cho sao chép. Hãy bôi đen rồi chép tay.");
       return false;
     }
   }
@@ -268,6 +268,39 @@
         commands.length > 0 && h("li", null, h("b", null, "Dùng terminal: "), "mở terminal ngay trong thư mục dự án, gõ ", list(commands.map((c) => h("code", null, c)), " hoặc "), " rồi nhấn Enter.")));
   }
 
+  // Chọn thư mục dự án rồi mở agent. Câu luôn được chép trước, để agent không điền sẵn được thì dán tay.
+  function launchBox(ready, plain, next) {
+    const known = state.projects.filter((p) => p.state === "ok");
+    const status = h("p.sent", { role: "status" });
+    const error = h("p.error-text", { role: "alert" });
+    const typed = h("input", { type: "text", id: "folder", value: state.typed, placeholder: "Dán đường dẫn thư mục dự án", autocomplete: "off", spellcheck: "false", "aria-label": "Đường dẫn thư mục dự án", oninput: (e) => { state.typed = e.target.value; error.textContent = ""; } });
+    if (state.folder === null || (state.folder && !known.some((p) => p.id === state.folder))) state.folder = known.length ? known[0].id : "";
+    const pick = known.length > 0 && h("select", { id: "project", onchange: (e) => { state.folder = e.target.value; typed.hidden = Boolean(state.folder); error.textContent = ""; if (!state.folder) typed.focus(); } },
+      known.map((p) => h("option", { value: p.id, selected: p.id === state.folder }, known.some((q) => q !== p && q.name === p.name) ? `${p.name} (${p.path})` : p.name)),
+      h("option", { value: "", selected: !state.folder }, "Thư mục khác…"));
+    typed.hidden = Boolean(state.folder);
+    const open = (event, a) => {
+      const text = plain();
+      status.textContent = error.textContent = "";
+      if (!state.folder && !state.typed.trim()) { error.textContent = "Hãy dán đường dẫn thư mục dự án trước."; typed.focus(); return; }
+      act(event, async () => {
+        const copied = await copy(text, null);
+        try {
+          const way = await api("/api/agents/open", { agent: a.id, text, ...(state.folder ? { id: state.folder } : { folder: state.typed }) });
+          const place = way.place === "app" ? "ứng dụng" : "cửa sổ lệnh";
+          status.textContent = way.fills ? `Đang mở ${a.name} (${place}). Câu được điền sẵn trong ô chat: xem lại rồi nhấn Enter để gửi. Nếu agent hỏi có tin thư mục này không thì kiểm tra đường dẫn rồi đồng ý.`
+            : copied ? `Đang mở ${a.name} (${place}). Câu đã được chép: dán vào bằng ${/Windows/.test(navigator.userAgent) ? "Ctrl+V" : "Ctrl+Shift+V"} rồi nhấn Enter.`
+              : `Đang mở ${a.name} (${place}). Trình duyệt không cho chép, hãy bôi đen câu ở bước 2 rồi chép tay.`;
+          next();
+        } catch (err) {
+          if (!state.ended) error.textContent = err.message;
+        }
+      });
+    };
+    return [h("div.field", null, h("label", { for: known.length ? "project" : "folder" }, "Thư mục dự án"), pick, typed),
+      h("div.actions.open", null, ready.map((a) => button("Mở " + a.name, (e) => open(e, a), ready.length === 1 ? "primary" : "", "open"))), error, status];
+  }
+
   const list = (nodes, separator) => nodes.flatMap((node, i) => (i ? [separator, node] : [node]));
 
   function taskDetail(row) {
@@ -280,14 +313,16 @@
     const form = g.form;
     const values = state.forms[name] = state.forms[name] || {};
     const preview = h("p.sample");
-    const paste = h("li");
+    const send = h("li");
     const attach = h("p", null, "Câu này nhắc tới file gửi kèm: kéo file vào ô chat trước khi gửi.");
     const draw = () => {
       const parts = sentence(form, values);
       attach.hidden = !parts.some((p) => p.blank && p.text.includes("gửi kèm"));
       preview.replaceChildren(...parts.map((p) => (p.typed ? h("b", null, p.text) : p.blank ? h("span.blank", null, p.text) : p.text)));
-      paste.classList.remove("next");
+      send.classList.remove("next");
     };
+    const plain = () => sentence(form, values).map((p) => p.text).join("").trim();
+    const next = () => { send.classList.add("next"); send.scrollIntoView({ block: "nearest" }); };
     const field = (f) => {
       const id = "f-" + f.name;
       if (f.options) {
@@ -297,15 +332,17 @@
       return h("div.field", null, h("label", { for: id }, f.label),
         h("input", { type: "text", id, value: values[f.name] || "", placeholder: "Ví dụ: " + f.hint, autocomplete: "off", spellcheck: "false", oninput: (e) => { values[f.name] = e.target.value; draw(); } }));
     };
-    const last = agentNames();
-    paste.append(h("h4", null, "Dán vào agent"), h("p", null, `Mở thư mục dự án trong ${last}, dán câu vừa chép vào ô chat rồi gửi.`), attach, howToOpen());
+    // Chỉ hiện agent vừa có skill này vừa mở được trên máy.
+    const ready = state.data.agents.filter((a) => state.data.openers[a.id] && state.data.skills.some((s) => s.name === name && s.places.some((p) => p.agents.includes(a.name))));
+    if (ready.length) send.append(h("h4", null, "Mở agent và gửi"), ...launchBox(ready, plain, next), attach);
+    else send.append(h("h4", null, "Dán vào agent"), h("p", null, `Mở thư mục dự án trong ${agentNames()}, dán câu vừa chép vào ô chat rồi gửi.`), attach, howToOpen());
     draw();
     return h("article.detail", null, h("header", null, h("h3", null, g.task), h("p", null, "Dùng khi " + g.when[0].toLowerCase() + g.when.slice(1))),
       h("ol.steps", null,
         form.fields.length > 0 && h("li", null, h("h4", null, "Điền thông tin"), h("p.muted", null, (form.fields.some((f) => f.name === "file") ? "File nằm trong thư mục dự án thì chỉ cần ghi tên. " : "") + "Ô nào chưa biết thì bỏ trống."), form.fields.map(field)),
-        h("li", null, h("h4", null, "Chép câu này"), h("div.compose", null, preview,
-          button("Sao chép", () => copy(sentence(form, values).map((p) => p.text).join("").trim(), "Đã chép. Giờ mở agent và dán vào.").then((done) => { if (done) { paste.classList.add("next"); paste.scrollIntoView({ block: "nearest" }); } }), "primary", "copy"))),
-        paste),
+        h("li", null, h("h4", null, ready.length ? "Xem lại câu" : "Chép câu này"), h("div.compose", null, preview,
+          button("Sao chép", () => copy(plain(), "Đã chép. Giờ mở agent và dán vào.").then((done) => { if (done) next(); }), ready.length ? "" : "primary", "copy"))),
+        send),
       h("dl.facts", null, h("dt", null, "Bạn nhận được"), h("dd", null, g.gives)),
       button("Xem chi tiết skill", () => { state.skill = name; state.find = ""; go("skills"); }, "link"));
   }
@@ -314,8 +351,18 @@
 
   function attention(items) {
     return h("ul.todo", null, items.map((i) => h("li." + i.level, null, icon(i.level), h("div", null, h("p", null, i.text), i.step && h("p", null, i.step),
+      i.files && h("details", null, h("summary", null, h("span.more", null, "Xem file nào")), h("ul.files", null, i.files.map((f) => h("li.path", null, "~/" + f)))),
       h("div.actions", null, /"[^"]+"/.test(i.step) && button("Sao chép câu nhắn", () => copy(i.step.match(/"([^"]+)"/)[1], "Đã chép. Giờ mở agent và dán vào."), "quiet", "copy"),
+        i.accept && button("Tôi tự sửa, bỏ qua", (e) => accept(e, i.accept, true), "quiet", "fine"),
         i.page.includes("/") && location.hash !== "#" + i.page && button("Xem vị trí file", () => go(i.page), "quiet", "folder"))))));
+  }
+
+  function accept(event, part, on) {
+    act(event, async () => {
+      state.data = Object.assign(state.data, await api("/api/accept", { part, on }));
+      render();
+      toast(on ? "Đã bỏ qua. File đổi tiếp thì bảng sẽ nhắc lại." : "Đã bật lại cảnh báo cho các file này.");
+    });
   }
 
   function notice() {
@@ -356,7 +403,7 @@
       onkeydown: (e) => view.step(e, false), oninput: (e) => { state.query = e.target.value; state.task = null; view.draw(); } });
     return h("div", null, notice(),
       h("div.ask", null, h("h2", null, h("label", { for: "ask" }, "Bạn muốn nhờ AI làm gì?")),
-        h("p", null, `Chọn một việc, điền vài chỗ rồi chép câu có sẵn sang ${agentNames()}. Không cần nhớ câu lệnh.`), input), view.root, launcherOffer());
+        h("p", null, `Chọn một việc, điền vài chỗ rồi gửi câu có sẵn cho ${agentNames()}. Không cần nhớ câu lệnh.`), input), view.root, launcherOffer());
   }
 
   // ---------- Skill ----------
@@ -460,6 +507,7 @@
     if (a.company && !a.company.readable) return tag("Không đọc được phần công ty", "error");
     if (count("modified")) return tag(`${count("modified")} file bị sửa`, "warn");
     if (count("unknown")) return tag(`${count("unknown")} file chưa kiểm tra được`, "warn");
+    if (count("accepted")) return tag(`Đủ ${count("total")} file, ${count("accepted")} file bạn tự sửa`, "ok");
     return tag(`Đủ ${count("total")} file, nguyên vẹn`, "ok");
   }
 
@@ -469,9 +517,11 @@
   }
 
   function changed(a) {
-    const rows = [["Thiếu", "missing"], ["Bị sửa", "modified"], ["Chưa kiểm tra được", "unknown"]].flatMap(([label, key]) =>
+    const undo = [["kit", a.files], ["company", a.company && a.company.files]].filter(([, f]) => f && f.accepted.length);
+    const rows = [["Thiếu", "missing"], ["Bị sửa", "modified"], ["Chưa kiểm tra được", "unknown"], ["Bạn tự sửa", "accepted"]].flatMap(([label, key]) =>
       [a.files, a.company && a.company.files].filter(Boolean).flatMap((f) => f[key].map((path) => `${label}: ~/${path}`)));
-    return rows.length > 0 && h("details", null, h("summary", null, h("span.more", null, "Xem danh sách")), h("ul.files", null, rows.map((r) => h("li.path", null, r))));
+    return rows.length > 0 && h("details", null, h("summary", null, h("span.more", null, "Xem danh sách")), h("ul.files", null, rows.map((r) => h("li.path", null, r))),
+      undo.length > 0 && h("div.actions", null, undo.map(([part]) => button(part === "kit" ? "Nhắc lại file tôi tự sửa" : "Nhắc lại file tôi tự sửa (phần công ty)", (e) => accept(e, a.id + "/" + part, false), "quiet"))));
   }
 
   function rights(p) {
@@ -487,7 +537,7 @@
     const parts = [a.files, a.company && a.company.files].filter(Boolean);
     const sum = (key) => parts.reduce((n, f) => n + f[key].length, 0);
     const total = parts.reduce((n, f) => n + f.total, 0);
-    const bad = [["unknown", sum("unknown")], ["modified", sum("modified")], ["missing", sum("missing")]];
+    const bad = [["accepted", sum("accepted")], ["unknown", sum("unknown")], ["modified", sum("modified")], ["missing", sum("missing")]];
     const cells = [...Array(Math.max(0, total - bad.reduce((n, [, c]) => n + c, 0))).fill("good"), ...bad.flatMap(([k, c]) => Array(c).fill(k))];
     const across = 48;
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -616,7 +666,7 @@
     const installed = d.agents.filter((a) => a.installed || a.orphan);
     if (!installed.length) return "Chưa cài cho agent nào";
     const bad = installed.filter((a) => !healthy(a));
-    if (!bad.length) return "Bộ cài nguyên vẹn";
+    if (!bad.length) return installed.some((a) => [a.files, a.company && a.company.files].some((f) => f && f.accepted.length)) ? "Bộ cài đủ file" : "Bộ cài nguyên vẹn";
     return bad.length === installed.length && bad.length > 1 ? "Các agent cần xem lại" : `${bad.map((a) => a.name).join(", ")} cần xem lại`;
   }
 

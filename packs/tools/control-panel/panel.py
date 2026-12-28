@@ -18,8 +18,9 @@ from urllib.parse import urlsplit
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-from inventory import AGENTS, Inventory, read_json  # noqa: E402
+from inventory import ACCEPTED, AGENTS, Inventory, accepted, is_link, read_json  # noqa: E402
 import launcher  # noqa: E402
+import opener  # noqa: E402
 from projects import Projects  # noqa: E402
 import window  # noqa: E402
 
@@ -71,6 +72,7 @@ class Server(ThreadingHTTPServer):
         self.active = 0
         self.stopped = False
         self.places = {}
+        self.changed = {}
         self.opened = {}  # Mỗi dự án một máy chủ và một cổng riêng, để trang bộ nhớ không gọi được chức năng của bảng.
         super().__init__(('127.0.0.1', 0), Handler)
         self.host = '127.0.0.1:%d' % self.server_address[1]
@@ -166,6 +168,8 @@ def inventory(server, body=None):
     found = Inventory(server.home)
     data = found.collect()
     server.places = found.places
+    server.changed = found.changed
+    data['openers'] = opener.ways(server.home)
     data['launcher'] = launcher.status(server.home)
     data['catalog'] = {k: v for k, v in found.catalog['skills'].items()}
     data['notice'] = (found.catalog['packs'].get('habit-to-skill') or {}).get('notice')
@@ -233,6 +237,29 @@ def set_consent(server, body):
     return Inventory(server.home).consent(runtime)
 
 
+def accept(server, body):
+    """Nhớ hoặc quên đúng bản file bị sửa mà trang đang hiện; file đổi tiếp thì dấu không còn khớp."""
+    part, on = text(body, 'part'), body.get('on')
+    if not isinstance(on, bool) or part not in {f'{a}/{p}' for a in AGENTS for p in ('kit', 'company')}:
+        raise Refused(400, 'Yêu cầu không hợp lệ.')
+    shown = server.changed.get(part)
+    if not shown:
+        raise Refused(409, 'Danh sách file đã đổi. Hãy bấm Kiểm tra lại.')
+    path = server.home/ACCEPTED
+    if is_link(path.parent) or is_link(path.parent.parent):
+        raise Refused(409, 'Không ghi qua thư mục là liên kết: ~/.ai-os.')
+    files = {k: v for k, v in accepted(server.home).items() if k not in shown}
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    launcher.write(path, json.dumps({'schema': 1, 'files': {**files, **shown} if on else files}, ensure_ascii=False, indent=1).encode())
+    return inventory(server)
+
+
+def open_agent(server, body):
+    projects = Projects(server.home)
+    path = projects.path(text(body, 'id')) if body.get('id') else projects.folder_from(body.get('folder'))
+    return opener.start(text(body, 'agent'), server.home, path, text(body, 'text'))
+
+
 def set_launcher(server, body):
     action = body.get('action')
     if action not in ('create', 'remove', 'tray_on', 'tray_off'):
@@ -243,7 +270,7 @@ def set_launcher(server, body):
 GET = {'/api/alive': lambda server, _: {},  # Đang gõ thì không tự tắt.
        '/api/inventory': inventory, '/api/projects': list_projects}
 POST = {'/api/projects/add': add_project, '/api/projects/hide': hide_project, '/api/projects/open': open_project,
-        '/api/open-folder': open_folder, '/api/consent': set_consent, '/api/launcher': set_launcher}
+        '/api/open-folder': open_folder, '/api/consent': set_consent, '/api/accept': accept, '/api/agents/open': open_agent, '/api/launcher': set_launcher}
 
 
 class Handler(BaseHTTPRequestHandler):

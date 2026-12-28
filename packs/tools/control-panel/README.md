@@ -17,14 +17,31 @@ Trang tự đóng sau 15 phút không dùng (`--idle-minutes`). Khi một trang 
 
 ### Bốn trang
 
-- **Bắt đầu** liệt kê việc có thể nhờ AI. Chọn một việc, điền vài chỗ, chép câu đã ghép rồi dán vào agent. Có file thiếu hoặc bị sửa thì một dải báo hiện ở đầu trang.
+- **Bắt đầu** liệt kê việc có thể nhờ AI. Chọn một việc, điền vài chỗ, xem lại câu đã ghép rồi bấm mở agent trong thư mục dự án (xem mục Mở agent). Có file thiếu hoặc bị sửa thì một dải báo hiện ở đầu trang.
 - **Skill** liệt kê skill của bộ cài, skill tạo từ thói quen và skill tự gắn thêm; mỗi skill có vị trí file, agent dùng được và công cụ đi kèm.
 - **Dự án** liệt kê dự án có bộ nhớ và mở bộ nhớ từng dự án ở một cổng riêng. Bốn dự án gần nhất nằm ở thanh bên khi thanh đang mở rộng.
-- **Bộ cài** chia thành các mục Tình trạng, Công cụ và quyền, Khóa truy cập, Vị trí file, Biểu tượng mở nhanh. Ở Tình trạng, mỗi ô vuông là một file của bộ cài: xanh là nguyên vẹn, cam là bị sửa, đỏ là thiếu, xám là chưa kiểm tra được. Mục Khóa truy cập chỉ hiện khi bộ cài có khai báo token.
+- **Bộ cài** chia thành các mục Tình trạng, Công cụ và quyền, Khóa truy cập, Vị trí file, Biểu tượng mở nhanh. Ở Tình trạng, mỗi ô vuông là một file của bộ cài: xanh là nguyên vẹn, cam là bị sửa, đỏ là thiếu, xanh đậm là bạn tự sửa, xám là chưa kiểm tra được. Mục Khóa truy cập chỉ hiện khi bộ cài có khai báo token.
 
-Trên trang chỉ đổi được hai thứ: biểu tượng mở nhanh và quyền đọc lịch sử của `habit-to-skill`. Quyền này đặt riêng cho từng agent và có thông báo riêng tư trước khi bật. Cài đặt khác chỉ để xem, kèm câu nhắn cho agent.
+Cảnh báo file khác với lúc cài có nút **Tôi tự sửa, bỏ qua**. Bảng nhớ đúng bản file đang thấy, nên file đổi tiếp thì cảnh báo hiện lại. File bị thiếu không bỏ qua được. Bấm **Nhắc lại file tôi tự sửa** trong danh sách file của agent để bật lại cảnh báo.
+
+Trên trang đổi được ba thứ: biểu tượng mở nhanh, dấu file tự sửa và quyền đọc lịch sử của `habit-to-skill`. Quyền này đặt riêng cho từng agent và có thông báo riêng tư trước khi bật. Cài đặt khác chỉ để xem, kèm câu nhắn cho agent.
 
 Thanh bên thu gọn được và nhớ lựa chọn bằng cookie của `127.0.0.1`. **Thoát** tắt chương trình và đóng cửa sổ; khi mở bằng thẻ trình duyệt thường thì bạn tự đóng thẻ.
+
+### Mở agent
+
+Bước 3 của mỗi việc có nút cho từng agent vừa có skill đó vừa mở được trên máy. Bảng không bao giờ gửi câu thay bạn. Câu cũng được chép sẵn vào bộ nhớ tạm.
+
+| Agent | Cách mở, theo thứ tự ưu tiên |
+|---|---|
+| Claude Code | Ứng dụng Claude (`claude://code/new`), rồi terminal (`claude-cli://open`): câu được điền sẵn. Không có cả hai thì mở `claude` trong terminal và bạn tự dán |
+| Codex | Ứng dụng (`codex://new`): câu được điền sẵn. Không có thì mở `codex` trong terminal và bạn tự dán |
+| Antigravity | Mở `agy` trong terminal và bạn tự dán, vì `agy` chỉ có cờ chạy câu ngay (`-i`), không có cách điền sẵn |
+
+- Thư mục lấy từ danh sách dự án hoặc đường dẫn bạn dán; thư mục mạng trên Windows (`\\máy\thư mục`) không được nhận.
+- Ứng dụng Claude luôn hỏi có tin thư mục không. Câu điền sẵn thay chữ đang gõ dở trong ô chat mới của ứng dụng.
+- Trình duyệt và hệ điều hành không báo lại ứng dụng đã mở hay chưa, nên trang chỉ nói "Đang mở".
+- macOS chỉ có nút Sao chép.
 
 ### Lệnh
 
@@ -45,6 +62,7 @@ python3 -B packs/tools/control-panel/panel.py launcher status  # hoặc create, 
 | `projects.py` | Danh sách dự án, lấy từ sổ do `local-memory` ghi và từ chỉ mục |
 | `launcher.py` | Tạo và gỡ biểu tượng, ghim dock GNOME, bật tắt khay |
 | `window.py` | Mở trang thành cửa sổ riêng |
+| `opener.py` | Tìm agent trên máy và mở agent đúng thư mục |
 | `tray.py` | Biểu tượng khay hệ thống: AppIndicator trên Linux, `Shell_NotifyIcon` trên Windows |
 | `launch.py` | Điểm mở cố định, chép vào `~/.ai-os/panel/`; chọn bản mới nhất trong ba agent |
 | `catalog.json` | Tên tiếng Việt, câu mẫu và từ khóa của skill và công cụ |
@@ -56,8 +74,9 @@ Khi thêm skill hoặc công cụ vào bộ cài, thêm mục tương ứng tron
 
 - Trang chỉ nghe trên `127.0.0.1`, mở bằng mã dùng một lần và từ chối yêu cầu đến từ trang khác.
 - File token không bao giờ được mở. Trang chỉ xem file có tồn tại, có rỗng, quyền đọc và ngày sửa.
+- Câu bạn soạn chỉ đi qua liên kết đã mã hóa, không được ghép vào dòng lệnh.
 - Mở thư mục chỉ nhận mã của vị trí đã kiểm kê, không nhận đường dẫn.
-- Dữ liệu ghi ra gồm `~/.ai-os/local-memory/projects/` (đường dẫn dự án), `~/.ai-os/panel/` (điểm mở, nhật ký lỗi, sổ biểu tượng) và biểu tượng.
+- Dữ liệu ghi ra gồm `~/.ai-os/local-memory/projects/` (đường dẫn dự án), `~/.ai-os/panel/` (điểm mở, nhật ký lỗi, sổ biểu tượng, dấu file tự sửa trong `accepted.json`) và biểu tượng.
 - Biểu tượng chỉ bị ghi đè hoặc gỡ khi nội dung vẫn là của bảng điều khiển; file khác nằm cùng chỗ được giữ nguyên.
 - Thư mục không vào được chỉ báo ở dòng của nó. Ổ đĩa mạng mất kết nối có thể làm trang chờ tới khi hệ điều hành báo lỗi.
 - Bỏ một dự án khỏi danh sách không xóa file nào của dự án.
@@ -84,4 +103,4 @@ Khi mở từ biểu tượng mà lỗi, trình duyệt hiện trang giải thí
 python3 -B -m unittest tests.test_control_panel
 ```
 
-Phần Windows được kiểm thử bằng hàm giả lập. Giao diện đã chạy đủ luồng trên Chrome và Firefox 161 ở Linux. Dock và khay đã thử trên Ubuntu 24.04 (GNOME, X11). Shortcut và khay trên Windows, Wayland và toàn bộ phần macOS chưa được thử.
+Phần Windows được kiểm thử bằng hàm giả lập. Giao diện đã chạy đủ luồng trên Chrome và Firefox 161 ở Linux. Dock và khay đã thử trên Ubuntu 24.04 (GNOME, X11). Trên máy này, link ứng dụng Claude và `agy` trong terminal đã mở thật; link Codex mới đối chiếu với tài liệu. Shortcut, khay và mở agent trên Windows, Wayland và toàn bộ phần macOS chưa được thử.

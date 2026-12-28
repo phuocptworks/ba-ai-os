@@ -25,6 +25,7 @@ sys.path.insert(0, str(PACK))
 import inventory  # noqa: E402
 import launch  # noqa: E402
 import launcher  # noqa: E402
+import opener  # noqa: E402
 import panel  # noqa: E402
 import projects  # noqa: E402
 import tray  # noqa: E402
@@ -152,6 +153,68 @@ class InventoryTests(Base):
         self.assertEqual([i['level'] for i in data['attention']], ['error', 'warn', 'info'])
         memory = next(s for s in data['skills'] if s['name'] == 'ba-memory')
         self.assertEqual((memory['places'][0]['condition'], memory['description']), ('modified', None))
+
+    def accept(self, part, on=True):
+        found = inventory.Inventory(self.home, {}); found.collect()
+        server = types.SimpleNamespace(home=self.home, changed=found.changed, places={})
+        return panel.accept(server, {'part': part, 'on': on})
+
+    def test_own_edit_is_quiet_until_the_file_changes_again(self):
+        self.install()
+        edited = self.home/'.codex/ba-ai-os/safety-floor.md'
+        edited.write_text('bản của tôi', encoding='utf-8')
+        item = self.collect()['attention'][0]
+        self.assertEqual((item['level'], item['accept'], item['files']), ('warn', 'codex/kit', ['.codex/ba-ai-os/safety-floor.md']))
+        data = self.accept('codex/kit')
+        files = next(a for a in data['agents'] if a['id'] == 'codex')['files']
+        self.assertEqual((data['attention'], files['modified'], files['accepted']), ([], [], item['files']))
+        self.assertEqual(files['ok']+1, files['total'])
+        edited.write_text('sửa thêm lần nữa', encoding='utf-8')
+        self.assertEqual([i['accept'] for i in self.collect()['attention']], ['codex/kit'])
+        edited.write_text('bản của tôi', encoding='utf-8')
+        self.assertEqual(self.collect()['attention'], [])
+        self.assertEqual(len(self.accept('codex/kit', False)['attention']), 1)
+        self.accept('codex/kit'); edited.unlink()
+        self.assertEqual(self.collect()['attention'][0]['level'], 'error')
+
+    def test_only_the_version_on_screen_is_accepted(self):
+        self.install()
+        edited = self.home/'.codex/ba-ai-os/safety-floor.md'
+        edited.write_text('bản đang hiện', encoding='utf-8')
+        found = inventory.Inventory(self.home, {}); found.collect()
+        edited.write_text('bản đổi sau khi trang đã hiện', encoding='utf-8')
+        data = panel.accept(types.SimpleNamespace(home=self.home, changed=found.changed, places={}), {'part': 'codex/kit', 'on': True})
+        self.assertEqual(data['attention'][0]['accept'], 'codex/kit')
+
+    def test_accept_refuses_what_is_not_on_the_list(self):
+        self.install()
+        for part in ('codex/kit', '../x', 'codex'):
+            with self.assertRaises(panel.Refused):
+                self.accept(part)
+        (self.home/'.codex/ba-ai-os/safety-floor.md').write_text('x', encoding='utf-8')
+        record = self.home/inventory.ACCEPTED; record.parent.mkdir(parents=True, exist_ok=True)
+        for broken in ('{', '[]', '{"files": [1]}', '{"files": {".codex/ba-ai-os/safety-floor.md": 5}}'):
+            record.write_text(broken, encoding='utf-8')
+            self.assertEqual(len(self.collect()['attention']), 1)
+        self.assertEqual(self.accept('codex/kit')['attention'], [])
+
+    @unittest.skipIf(os.name == 'nt', 'symlink cần quyền trên Windows')
+    def test_accepted_link_is_not_followed(self):
+        self.install()
+        secret = self.base/'bi-mat'; secret.write_text('token', encoding='utf-8')
+        edited = self.home/'.codex/ba-ai-os/safety-floor.md'; edited.unlink(); edited.symlink_to(secret)
+        self.assertEqual(self.accept('codex/kit')['attention'], [])
+        self.assertIn('link:'+str(secret), (self.home/inventory.ACCEPTED).read_text(encoding='utf-8'))
+        edited.unlink(); edited.symlink_to(self.base/'noi-khac')
+        self.assertEqual(len(self.collect()['attention']), 1)
+
+    def test_skill_kept_because_of_an_accepted_edit_is_only_a_note(self):
+        self.install()
+        name = engine.CORE_SKILLS[0]
+        (self.home/'.claude/skills'/name/'SKILL.md').write_text('bản của tôi', encoding='utf-8')
+        self.edit_state(lambda state: state.update(skipped_skills={name: 'user_edit'}))
+        self.assertEqual({i['level'] for i in self.collect()['attention']}, {'warn'})
+        self.assertEqual({i['level'] for i in self.accept('claude-code/kit')['attention']}, {'info'})
 
     def test_unreadable_state_is_never_green(self):
         self.install('claude-code')
@@ -682,6 +745,71 @@ class LauncherTests(Base):
                 chosen.append(value); self.assertEqual(bool(window.app_browser('win32')), found, value)
 
 
+class OpenerTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.path = self.base/'Dự án & "nháy" $(x)'; self.path.mkdir()
+        self.calls = []
+
+    def start(self, runtime, text='Viết biên bản', schemes=(), programs=(), platform='linux'):
+        fake = types.SimpleNamespace(Popen=lambda command, **kw: self.calls.append((command, kw)), DEVNULL=subprocess.DEVNULL, SubprocessError=subprocess.SubprocessError)
+        with patch.object(opener, 'subprocess', fake), patch.object(opener, 'registered', lambda scheme, _: scheme in schemes), \
+                patch.object(opener, 'command', lambda name, *_: '/bin/'+name if name in programs else None), \
+                patch.object(opener, 'terminal', lambda _: [] if platform == 'win32' else ['/usr/bin/term', '-e']), \
+                patch.object(opener.os, 'startfile', lambda url: self.calls.append(([url], {})), create=True):
+            return opener.start(runtime, self.home, self.path, text, platform)
+
+    def test_links_carry_the_sentence_and_folder(self):
+        from urllib.parse import parse_qs, urlsplit
+        text = 'Khách đổi ý: "A & B" #1 100%\nxem $(rm) giúp tôi'
+        for runtime, scheme, prompt, folder in (('claude-code', 'claude', 'q', 'folder'), ('claude-code', 'claude-cli', 'q', 'cwd'), ('codex', 'codex', 'prompt', 'path')):
+            for platform in ('linux', 'win32'):
+                self.assertTrue(self.start(runtime, text, {scheme}, platform=platform)['fills'])
+                url = self.calls.pop()[0][-1]
+                self.assertEqual(urlsplit(url).scheme, scheme)
+                self.assertNotIn('+', url)
+                self.assertEqual(parse_qs(urlsplit(url).query), {prompt: [text.replace('\n', ' ')], folder: [str(self.path)]})
+
+    def test_terminal_never_receives_the_sentence(self):
+        for runtime, program in opener.COMMANDS.items():
+            for platform in ('linux', 'win32'):
+                result = self.start(runtime, 'BÍ-MẬT', programs={program}, platform=platform)
+                self.assertEqual(result, {'fills': False, 'place': 'terminal'})
+                command, options = self.calls.pop()
+                self.assertNotIn('BÍ-MẬT', ' '.join(command))
+                self.assertEqual((command[-1], options['cwd']), ('/bin/'+program, str(self.path)))
+                self.assertNotIn('shell', options)
+
+    @unittest.skipIf(os.name == 'nt', 'chạy bash thật')
+    def test_terminal_script_enters_awkward_folder(self):
+        program = self.base/'agent giả'; program.write_text('#!/bin/sh\npwd\n', encoding='utf-8'); program.chmod(0o755)
+        done = subprocess.run(['/bin/bash', '-c', opener.SCRIPT, '/bin/true', str(self.path), str(program)], capture_output=True, encoding='utf-8', cwd=self.base)
+        self.assertEqual(done.stdout.strip(), str(self.path))
+
+    def test_missing_agent_long_text_and_network_folder(self):
+        with self.assertRaisesRegex(ValueError, 'Không thấy agent'):
+            self.start('codex')
+        with self.assertRaisesRegex(ValueError, 'quá dài'):
+            self.start('codex', 'a'*5000, {'codex'})
+        self.path = '\\\\may-chu\\chung'
+        with self.assertRaisesRegex(ValueError, 'thư mục mạng'):
+            self.start('codex', schemes={'codex'})
+        self.assertEqual(self.calls, [])
+
+    def test_marks_of_the_calling_agent_are_dropped(self):
+        inside = {'CLAUDECODE': '1', 'CLAUDE_CODE_SESSION_ID': 'x', 'CODEX_THREAD_ID': 'y', 'CLAUDE_CONFIG_DIR': 'giữ', 'CLAUDE_CODE_USE_VERTEX': '1', 'PATH': 'p'}
+        self.assertEqual(set(inventory.own_environ(inside)), {'CLAUDE_CONFIG_DIR', 'CLAUDE_CODE_USE_VERTEX', 'PATH'})
+        self.assertEqual(inventory.own_environ({'CLAUDE_CODE_MAX_OUTPUT_TOKENS': '9'}), {'CLAUDE_CODE_MAX_OUTPUT_TOKENS': '9'})
+
+    def test_program_outside_path_is_found_but_not_in_current_folder(self):
+        folder = self.home/'.local/bin'; folder.mkdir(parents=True)
+        name = 'agy.exe' if os.name == 'nt' else 'agy'
+        (folder/name).write_text('', encoding='utf-8'); (folder/name).chmod(0o755)
+        with patch.dict(os.environ, {'PATH': '.'}):
+            self.assertEqual(Path(opener.command('agy', self.home)), folder/name)
+            self.assertIsNone(opener.command('agy', self.base))
+
+
 class ServerTests(Base):
     def setUp(self):
         super().setUp()
@@ -813,6 +941,25 @@ class ServerTests(Base):
         self.assertIsNone(tray.single(self.home))
         first.close(); again = tray.single(self.home)
         self.assertIsNotNone(again); again.close()
+
+    def test_open_agent_uses_known_project_or_real_folder(self):
+        path = self.project(); key = projects.Projects(self.home).add(str(path))
+        calls = []
+        with patch.object(opener, 'start', lambda runtime, home, folder, text: calls.append((runtime, folder, text)) or {'fills': True, 'place': 'app'}):
+            self.assertEqual(self.call('POST', '/api/agents/open', {'agent': 'codex', 'id': key, 'text': 'câu'})[0], 200)
+            self.assertEqual(self.call('POST', '/api/agents/open', {'agent': 'codex', 'folder': f'"{self.base}"', 'text': 'câu'})[0], 200)
+            for body in ({'id': 'sai'}, {'folder': 'tương/đối'}, {'folder': str(self.base/'không có')}, {'folder': ''}, {'id': key, 'text': ''}):
+                self.assertEqual(self.call('POST', '/api/agents/open', {'agent': 'codex', 'text': 'câu', **body})[0], 400, body)
+        self.assertEqual(calls, [('codex', path, 'câu'), ('codex', self.base, 'câu')])
+        self.assertEqual(self.call('POST', '/api/agents/open', {'agent': 'lạ', 'id': key, 'text': 'câu'})[0], 400)
+
+    def test_accept_needs_a_fresh_list(self):
+        self.install(); (self.home/'.codex/ba-ai-os/safety-floor.md').write_text('x', encoding='utf-8')
+        self.assertEqual(self.call('POST', '/api/accept', {'part': 'codex/kit', 'on': True})[0], 409)
+        self.assertEqual(len(self.call('GET', '/api/inventory')[1]['attention']), 1)
+        status, data = self.call('POST', '/api/accept', {'part': 'codex/kit', 'on': True})
+        self.assertEqual((status, data['attention']), (200, []))
+        self.assertIn('launcher', data)
 
     def test_open_folder_accepts_only_known_ids(self):
         self.skill('.claude/skills', 'mot')

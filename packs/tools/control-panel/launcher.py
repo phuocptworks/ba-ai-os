@@ -12,7 +12,7 @@ import sys
 import tempfile
 import time
 
-from inventory import AGENT_ENV, is_link, read_json
+from inventory import is_link, own_environ, read_json
 
 HERE = Path(__file__).resolve().parent
 NAME = 'Bảng điều khiển BA'
@@ -309,9 +309,8 @@ def tray_on(home, platform=sys.platform):
     except OSError as exc:
         raise LauncherError(f'Chưa bật được biểu tượng khay: {exc}.') from None
     # Khay sống lâu hơn agent đã mở trang, nên không mang theo dấu hiệu của agent đó.
-    environ = {k: v for k, v in os.environ.items() if k not in {n for names in AGENT_ENV.values() for n in names}}
     program, prefix = found
-    subprocess.Popen([program, *prefix.split(), '-B', str(folder(home)/'launch.py'), 'tray'], env=environ, cwd=str(folder(home)),
+    subprocess.Popen([program, *prefix.split(), '-B', str(folder(home)/'launch.py'), 'tray'], env=own_environ(), cwd=str(folder(home)),
                      stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True,
                      creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
     return status(home, platform)

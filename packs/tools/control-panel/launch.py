@@ -20,7 +20,7 @@ sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
 HOME = os.path.dirname(os.path.dirname(HERE))
 # Bằng phiên bản thì theo thứ tự này.
-PARTS = ('panel.py', 'inventory.py', 'projects.py', 'launcher.py', 'window.py', 'tray.py', 'catalog.json', 'ui/index.html', 'ui/app.js', 'ui/style.css')
+PARTS = ('panel.py', 'inventory.py', 'projects.py', 'launcher.py', 'window.py', 'opener.py', 'tray.py', 'catalog.json', 'ui/index.html', 'ui/app.js', 'ui/style.css')
 BASES = ('.claude/ba-ai-os', '.gemini/ba-ai-os', '.codex/ba-ai-os')
 
 
