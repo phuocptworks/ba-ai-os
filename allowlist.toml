@@ -35,7 +35,7 @@ sha256 = "5ab22aef2c7c1505ae9c81dd7f0dca91b75f632d56393ad8f6a830448c6bf99a"
 [files."allowlist.toml"]
 provenance = "original"
 license = "MIT"
-sha256 = "0c8765eaa7821e853addbf819302003d56227cc5d0051cd124f340b2fd443920"
+sha256 = "c748204452e9b761bca9cd4d80a19bcc34310b77da7882eeaca57ee44728e24f"
 
 [files."check_env.py"]
 provenance = "original"
@@ -255,7 +255,7 @@ sha256 = "1e86e042b5a49503aabc739a4d931d4e838acf2126904ddb680dcd7e231821a7"
 [files."packs/tools/local-memory/README.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "6f95778fdee6b761c20c756f154f88d23cab9843c24f18e885474d098865562d"
+sha256 = "ea22d90c6d6d91936f074b6f12d0e69212fbd77f686dc906193844e8a1bfabb8"
 
 [files."packs/tools/local-memory/adapters/antigravity.json"]
 provenance = "original"
@@ -305,17 +305,17 @@ sha256 = "94978b17d15b993292faf822980edb052427738d75fad0651d15e33659b39648"
 [files."packs/tools/local-memory/ui/app.js"]
 provenance = "original"
 license = "MIT"
-sha256 = "ffb155599a54e8d51b3e8e044cecae41c2b17a34061f0610ea4e30fcf240340d"
+sha256 = "023ee2a5e5203bb581e6fc31cc4c0cb0952b048df202ec99328a396a9ade7365"
 
 [files."packs/tools/local-memory/ui/index.html"]
 provenance = "original"
 license = "MIT"
-sha256 = "9c9f9b6dca429510ebdc13d9982a40fb09e0adc8d9224893b31c53bcc25e6f9f"
+sha256 = "0e37540b410c38070f680710403d26d877dd292a8e5d7261e2aebb3e462b85c4"
 
 [files."packs/tools/local-memory/ui/style.css"]
 provenance = "original"
 license = "MIT"
-sha256 = "1ae6175594885cc311c097cde007076776c496b0c2819e43a43885ec72f4c708"
+sha256 = "41ae22ad6c2fff307e18b835e6928f91587c7a448e32968ac81b84fe6d76692e"
 
 [files."packs/tools/local-memory/ui/vendor/3d-force-graph.min.js"]
 provenance = "third-party"
@@ -755,4 +755,4 @@ sha256 = "ae840e3f97dcff12a7407def13d36d321cf94dd09b0ab99138f4ffd24fbf3f90"
 [files."tests/ui_3d.test.cjs"]
 provenance = "original"
 license = "MIT"
-sha256 = "fe6264b99defb9e08c440db4cf9a83faf6070283b4d111fe7e69aed724fdac3e"
+sha256 = "fa476014005b458e7b82b3ce101715320f513244a989531c0fd959d4cfb83ed5"

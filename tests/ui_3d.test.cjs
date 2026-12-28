@@ -7,7 +7,7 @@ const vm = require("node:vm");
 const { test } = require("node:test");
 
 // Chạy các quy tắc đồ thị bằng Node, không mở socket hoặc cần WebGL.
-function loadUI() {
+function loadUI(options = {}) {
   const frames = new Map();
   const timers = new Map();
   let nextId = 1;
@@ -15,12 +15,11 @@ function loadUI() {
     style: {}, hidden: false, clientWidth: 800, clientHeight: 600,
     appendChild() {}, replaceChildren() {}, setAttribute() {}
   });
-  const dark = { matches: false, addEventListener() {} };
   const context = vm.createContext({
     console, Float32Array, performance: { now: () => 100 },
     document: { getElementById: element, createElement: element, hidden: false },
     window: {
-      matchMedia: (query) => query.includes("color-scheme") ? dark : { matches: false },
+      matchMedia: () => ({ matches: Boolean(options.reduced) }),
       requestAnimationFrame: (fn) => { const id = nextId++; frames.set(id, fn); return id; },
       cancelAnimationFrame: (id) => frames.delete(id),
       setTimeout: (fn) => { const id = nextId++; timers.set(id, fn); return id; },
@@ -33,9 +32,10 @@ function loadUI() {
     globalThis.ui = { state, dom, ensure3DMentionBatch, dispose3DMentions,
       update3DMentionPositions, update3DMentionColors, mention3DVisibility,
       start3DParticles, directional3DArrowAccessor, rotation3DFitDistance,
-      schedule3DLabelSync, sync3DLabelsNow, stop3DLabelSync };
+      schedule3DLabelSync, sync3DLabelsNow, stop3DLabelSync, syncAutoRotate3D,
+      handleGraphNodeClick, cardCollisionForce, relationCurve };
   `), context);
-  return { ...context.ui, dark, timers, frame() {
+  return { ...context.ui, timers, frame() {
     const [id, fn] = frames.entries().next().value;
     frames.delete(id);
     fn();
@@ -94,9 +94,6 @@ test("mention gộp đủ cặp điểm, đổi màu/alpha, theo nút kéo và g
   ui.state.highlightLinks.add("0");
   ui.update3DMentionColors();
   assert.ok(Math.abs(batch.geometry.attributes.color.array[3] - 0.8) < 1e-6);
-  ui.dark.matches = true;
-  ui.update3DMentionColors();
-  assert.ok(Math.abs(batch.geometry.attributes.color.array[3] - 0.85) < 1e-6);
   ui.state.selectedNodeId = "a";
   ui.state.graphNodeById.set("a", source);
   ui.update3DMentionColors();
@@ -119,11 +116,12 @@ test("hạt và ngưỡng mũi tên dùng dữ liệu mới trên cùng instance
   ui.state.graphInstance = graph;
   ui.state.graphInstanceMode = "3d";
   ui.start3DParticles(graph);
-  ui.frame();
+  for (let i = 0; i < 100; i++) ui.frame();
+  assert.ok(emitted.length >= 4 && emitted.length <= 6, "một liên kết chỉ phát thưa");
   assert.equal(emitted[0], oldLink);
   data = { links: [newLink] };
   emitted.length = 0;
-  ui.frame();
+  for (let i = 0; i < 40; i++) ui.frame();
   assert.ok(emitted.length > 0 && emitted.every((link) => link === newLink));
   data = { links: [] };
   emitted.length = 0;
@@ -184,4 +182,46 @@ test("vừa khung giữ mọi nút trong khung qua 360 độ và các góc nghi�
   }
   const flat = [{ x: 300, y: 0, z: 0 }];
   assert.ok(rotation3DFitDistance(flat, center, { x: 0, y: 0, z: 1 }, halfX, halfY) < 0.75 * (308 + 308 / halfY));
+});
+
+test("3D luôn xoay, kể cả sau khi bấm nút; chỉ đứng yên khi hệ thống giảm chuyển động", () => {
+  for (const reduced of [false, true]) {
+    const ui = loadUI({ reduced });
+    const controls = {};
+    ui.state.graphInstance = { controls: () => controls };
+    ui.state.graphInstanceMode = "3d";
+    ui.syncAutoRotate3D();
+    assert.equal(controls.autoRotate, !reduced);
+    ui.handleGraphNodeClick({ type: "none" });
+    ui.syncAutoRotate3D();
+    assert.equal(controls.autoRotate, !reduced);
+  }
+});
+
+test("thẻ 2D không chồng nhau sau khi mô phỏng nguội", () => {
+  const ui = loadUI();
+  const nodes = Array.from({ length: 120 }, (_, i) => ({
+    type: i % 3 ? "entity" : "fact", x: Math.cos(i) * 60, y: Math.sin(i * 1.7) * 60,
+    w: i % 3 ? 60 + (i % 7) * 20 : 11, h: i % 3 ? 26 + (i % 2) * 14 : 11
+  }));
+  const force = ui.cardCollisionForce();
+  force.initialize(nodes);
+  for (let i = 0; i < 60; i++) force(Math.pow(1 - 0.085, i));
+  force.settle(5000);
+  for (let i = 0; i < nodes.length; i++) {
+    for (let j = i + 1; j < nodes.length; j++) {
+      const [a, b] = [nodes[i], nodes[j]];
+      assert.ok(Math.abs(a.x - b.x) >= (a.w + b.w) / 2 || Math.abs(a.y - b.y) >= (a.h + b.h) / 2, i + "-" + j);
+    }
+  }
+});
+
+test("đường quan hệ 2D bắt đầu và kết thúc ở mép thẻ", () => {
+  const { relationCurve } = loadUI();
+  const source = { x: 0, y: 0, w: 100, h: 30 };
+  const down = relationCurve({ source, target: { x: 40, y: 200, w: 80, h: 40 } });
+  assert.deepEqual([down[0], down[1], down[6], down[7]], [0, 15, 40, 180]);
+  const side = relationCurve({ source, target: { x: 300, y: 5, w: 80, h: 40 } });
+  assert.deepEqual([side[0], side[1], side[6], side[7]], [50, 0, 260, 5]);
+  assert.ok(relationCurve({ source, target: source }).every(Number.isFinite));
 });

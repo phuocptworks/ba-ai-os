@@ -10,7 +10,7 @@
   const DIM_ALPHA = 0.28;
   const BASE_LINK_WIDTH = { supersedes: 1.7, relation: 1.5, mention: 0.7 };
   const MAX_3D_LABELS = 28;
-  const MAX_2D_LABELS = 56;
+  const MAX_2D_LABELS = 90;
   const SLOW_3D_FPS = 12;
 
   const STATUS_META = {
@@ -61,6 +61,7 @@
     slow3DNotified: false,
 
     script3DPromise: null,
+    // Luôn xoay; chỉ đứng yên khi hệ điều hành yêu cầu giảm chuyển động.
     autoRotate3D: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
     particle3DRafId: 0,
     mention3DBatch: null,
@@ -99,8 +100,6 @@
     searchInput: $("search-input"),
     searchKbd: $("search-kbd"),
     searchClear: $("search-clear"),
-    statActive: $("stat-active"),
-    statTotal: $("stat-total"),
     btnConflicts: $("btn-conflicts"),
     conflictsCount: $("conflicts-count"),
     btnRefresh: $("btn-refresh"),
@@ -125,11 +124,9 @@
     graphControls: $("graph-controls"),
     btnMode2D: $("btn-mode-2d"),
     btnMode3D: $("btn-mode-3d"),
-    btnAutoRotate: $("btn-auto-rotate"),
     filterShowOld: $("filter-show-old"),
     filterHideSingle: $("filter-hide-single"),
     btnFit: $("btn-fit"),
-    graphCounts: $("graph-counts"),
     listControls: $("list-controls"),
     listStatusFilter: $("list-status-filter"),
     listSort: $("list-sort"),
@@ -140,9 +137,14 @@
     graphStage: $("graph-stage"),
     graphMount: $("graph-mount"),
     graph3DLabels: $("graph-3d-labels"),
+    btnZoomIn: $("btn-zoom-in"),
+    btnZoomOut: $("btn-zoom-out"),
     graphLegend: $("graph-legend"),
-    btnLegendToggle: $("btn-legend-toggle"),
-    graphLegendBody: $("graph-legend-body"),
+    storeSize: $("store-size"),
+    legendCounts: {
+      active: $("count-active"), old: $("count-old"), entity: $("count-entity"),
+      relation: $("count-relation"), supersedes: $("count-supersedes"), mention: $("count-mention")
+    },
     graphEmpty: $("graph-empty"),
     graphEmptyTitle: $("graph-empty-title"),
     graphEmptyDesc: $("graph-empty-desc"),
@@ -316,87 +318,48 @@
   }
 
   // ---------------------------------------------------------------------------
-  // 3. Theme & Reduced Motion Watchers
+  // 3. Palette & Reduced Motion
   // ---------------------------------------------------------------------------
-  const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
   const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
 
   function prefersReducedMotion() {
     return motionQuery.matches;
   }
 
+  // Một bảng màu sáng duy nhất, khớp với biến CSS trong style.css.
+  const PALETTE = {
+    canvasBg: "#f7f8fa",
+    gridDot: "#d3d9e2",
+    ink: "#17202e",
+    fact: "#2f6fde",
+    future: "#0e8aa8",
+    oldStroke: "#7b8798",
+    oldFill: "#e6eaf0",
+    entity: "#e8630a",
+    // Bóng đổ của 3D làm màu sẫm đi, nên 3D dùng tông sáng hơn.
+    fact3D: "#5a92f7",
+    entity3D: "#ff8b3d",
+    cardBg: "#ffffff",
+    hitRing: "#d99a00",
+    selectedRing: "#17202e",
+    conflictRing: "#c92a2a",
+    edgeMention: "rgba(100, 116, 139, 0.24)",
+    edgeMentionHi: "rgba(71, 85, 105, 0.8)",
+    edgeRelation: "rgba(27, 87, 168, 0.62)",
+    edgeRelationHi: "#1b57a8",
+    edgeSupersedes: "rgba(201, 42, 82, 0.75)",
+    edgeSupersedesHi: "#c92a52",
+    dimMention: "rgba(100, 116, 139, 0.12)",
+    dimRelation: "rgba(27, 87, 168, 0.2)",
+    dimSupersedes: "rgba(201, 42, 82, 0.25)",
+    labelBg: "#ffffff",
+    labelBorder: "#d5dbe4",
+    particle: "#0d9488"
+  };
+
   function getPalette() {
-    if (darkQuery.matches) {
-      return {
-        canvasBg: "#090e1a",
-        fact: "#60a5fa",
-        future: "#38bdf8",
-        oldStroke: "#94a3b8",
-        oldFill: "rgba(100, 116, 139, 0.34)",
-        entity: "#fb923c",
-        hitRing: "#facc15",
-        selectedRing: "#ffffff",
-        conflictRing: "#f87171",
-        nodeBorder: "#0f172a",
-        edgeMention: "rgba(148, 163, 184, 0.28)",
-        edgeMentionHi: "rgba(148, 163, 184, 0.85)",
-        edgeRelation: "rgba(45, 212, 191, 0.65)",
-        edgeRelationHi: "#2dd4bf",
-        edgeSupersedes: "rgba(251, 113, 133, 0.78)",
-        edgeSupersedesHi: "#fb7185",
-        dimMention: "rgba(148, 163, 184, 0.12)",
-        dimRelation: "rgba(45, 212, 191, 0.26)",
-        dimSupersedes: "rgba(251, 113, 133, 0.3)",
-        labelBg: "rgba(15, 23, 42, 0.86)",
-        labelBorder: "rgba(71, 85, 105, 0.75)",
-        labelText: "#f1f5f9",
-        labelSelectedBg: "#2563eb",
-        labelSelectedText: "#ffffff"
-      };
-    }
-    return {
-      canvasBg: "#eef2f6",
-      fact: "#2563eb",
-      future: "#0284c7",
-      oldStroke: "#64748b",
-      oldFill: "rgba(148, 163, 184, 0.26)",
-      entity: "#ea580c",
-      hitRing: "#eab308",
-      selectedRing: "#0f172a",
-      conflictRing: "#dc2626",
-      nodeBorder: "#ffffff",
-      edgeMention: "rgba(100, 116, 139, 0.24)",
-      edgeMentionHi: "rgba(71, 85, 105, 0.8)",
-      edgeRelation: "rgba(13, 148, 136, 0.62)",
-      edgeRelationHi: "#0d9488",
-      edgeSupersedes: "rgba(225, 29, 72, 0.72)",
-      edgeSupersedesHi: "#e11d48",
-      dimMention: "rgba(100, 116, 139, 0.12)",
-      dimRelation: "rgba(13, 148, 136, 0.26)",
-      dimSupersedes: "rgba(225, 29, 72, 0.3)",
-      labelBg: "rgba(255, 255, 255, 0.9)",
-      labelBorder: "rgba(203, 213, 225, 0.9)",
-      labelText: "#0f172a",
-      labelSelectedBg: "#2563eb",
-      labelSelectedText: "#ffffff"
-    };
+    return PALETTE;
   }
-
-  function handleThemeChange() {
-    const graph = state.graphInstance;
-    if (!graph) return;
-    graph.backgroundColor(getPalette().canvasBg);
-    refreshGraphVisuals();
-    if (state.graphInstanceMode === "2d") {
-      // Mô phỏng đã dừng thì thư viện không tự vẽ lại; bật vẽ liên tục một nhịp.
-      graph.autoPauseRedraw(false);
-      window.setTimeout(() => {
-        if (state.graphInstance === graph) graph.autoPauseRedraw(true);
-      }, 200);
-    }
-  }
-
-  darkQuery.addEventListener("change", handleThemeChange);
 
   // ---------------------------------------------------------------------------
   // 4. Notifications, Blocking States & API Client
@@ -736,13 +699,10 @@
   function updateOverviewChrome() {
     updateProjectHeader();
     const counts = (state.overview && state.overview.counts) || {};
-    const activeCount = Number(counts.active || 0);
     const totalCount = state.facts.length;
     const bytes = state.overview ? state.overview.bytes : 0;
 
-    dom.statActive.textContent = formatNumber(activeCount);
-    dom.statTotal.textContent =
-      totalCount > 0 ? "/ " + formatNumber(totalCount) + " · " + formatBytes(bytes) : "";
+    dom.storeSize.textContent = formatBytes(bytes);
 
     const conflictPairs =
       state.overview && Array.isArray(state.overview.conflicts) ? state.overview.conflicts : [];
@@ -1235,9 +1195,13 @@
 
   function updateGraphEmptyAndCounts() {
     const nodeCount = state.graphData.nodes.length;
-    const linkCount = state.graphData.links.length;
-    dom.graphCounts.textContent =
-      formatNumber(nodeCount) + " nút · " + formatNumber(linkCount) + " liên kết";
+    // Chú thích kiêm số đếm của đúng những gì đang vẽ (sau bộ lọc).
+    const tally = { active: 0, old: 0, entity: 0, relation: 0, supersedes: 0, mention: 0 };
+    for (const n of state.graphData.nodes) {
+      tally[n.type === "entity" ? "entity" : isOldStatus(n.status) ? "old" : "active"] += 1;
+    }
+    for (const l of state.graphData.links) tally[l.kind] += 1;
+    for (const key of Object.keys(tally)) dom.legendCounts[key].textContent = formatNumber(tally[key]);
 
     if (state.facts.length === 0) {
       dom.graphEmptyTitle.textContent = "Dự án chưa có fact nào";
@@ -1262,109 +1226,279 @@
     return false;
   }
 
-  function drawHexagonPath(ctx, x, y, r) {
-    ctx.beginPath();
-    for (let i = 0; i < 6; i += 1) {
-      const angle = (Math.PI / 3) * i - Math.PI / 2;
-      const px = x + r * Math.cos(angle);
-      const py = y + r * Math.sin(angle);
-      if (i === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    }
-    ctx.closePath();
+  // --- 2D: thực thể là thẻ có chữ, fact là chấm, quan hệ là đường cong nét đứt ---
+  const CARD_LINE = 1.28;
+  let measureCtx = null;
+
+  function cardFont(size) {
+    return "600 " + size + "px " + getComputedStyle(document.body).fontFamily;
   }
 
-  function draw2DNode(node, ctx, globalScale) {
-    if (!Number.isFinite(node.x) || !Number.isFinite(node.y)) return;
-    const pal = getPalette();
-    const dimmed = isDimmedNode(node);
-    const selected = node.id === state.selectedNodeId;
-    const isHit = node.type === "fact" && state.searchHits.has(node.factId);
-    const r = node.radius || 5;
-    const invScale = 1 / Math.max(globalScale, 0.35);
+  function wrapCardText(ctx, text, maxWidth) {
+    const fits = (s) => ctx.measureText(s).width <= maxWidth;
+    const clip = (s) => {
+      if (fits(s)) return s;
+      let cut = s;
+      while (cut.length > 1 && !fits(cut + "…")) cut = cut.slice(0, -1);
+      return cut.trimEnd() + "…";
+    };
+    const words = String(text).replace(/\s+/g, " ").trim().split(" ");
+    let first = words.shift();
+    while (words.length && fits(first + " " + words[0])) first += " " + words.shift();
+    return words.length ? [clip(first), clip(words.join(" "))] : [clip(first)];
+  }
 
+  // Đo thẻ một lần mỗi khi dữ liệu đổi; thực thể nhiều liên kết có thẻ và chữ to hơn để đọc được từ xa.
+  function measure2DNodes(nodes) {
+    if (!measureCtx) measureCtx = document.createElement("canvas").getContext("2d");
+    for (const node of nodes) {
+      if (node.type !== "entity") {
+        node.w = node.h = node.radius * 2;
+        continue;
+      }
+      const size = 11 + Math.min(17, 2.9 * (Math.sqrt(node.degree || 1) - 1));
+      measureCtx.font = cardFont(size);
+      node.fontSize = size;
+      node.lines = wrapCardText(measureCtx, node.entityName, size * 12);
+      node.w = Math.max(...node.lines.map((l) => measureCtx.measureText(l).width)) + size * 1.7;
+      node.h = node.lines.length * size * CARD_LINE + size * 1.05;
+    }
+  }
+
+  // Đẩy các thẻ chồng nhau ra theo cạnh chồng ít hơn; lúc mô phỏng nguội thì gỡ hẳn.
+  function cardCollisionForce() {
+    let nodes = [];
+    const pass = (strength) => {
+      const order = nodes.slice().sort((a, b) => a.x - b.x);
+      const widest = order.reduce((m, n) => Math.max(m, n.w), 0);
+      let overlapping = false;
+      for (let i = 0; i < order.length; i += 1) {
+        const a = order[i];
+        for (let j = i + 1; j < order.length; j += 1) {
+          const b = order[j];
+          if (b.x - a.x > (a.w + widest) / 2 + 40) break;
+          const gap = a.type === "entity" && b.type === "entity" ? 24 : 11;
+          const ox = (a.w + b.w) / 2 + gap - Math.abs(b.x - a.x);
+          const oy = (a.h + b.h) / 2 + gap - Math.abs(b.y - a.y);
+          if (ox <= 0.01 || oy <= 0.01) continue;
+          // Chỉ tính là còn chồng khi hai thẻ chạm nhau thật, thiếu khoảng hở thì chấp nhận được.
+          if (ox > gap && oy > gap) overlapping = true;
+          const axis = ox < oy ? "x" : "y";
+          const sign = b[axis] >= a[axis] ? 1 : -1;
+          const push = Math.min(ox, oy) * strength * sign;
+          const share = (b.w * b.h) / (a.w * a.h + b.w * b.h); // thẻ nhỏ nhường thẻ to
+          a[axis] -= push * share;
+          b[axis] += push * (1 - share);
+        }
+      }
+      return overlapping;
+    };
+    // Khối thẻ quá đặc thì không còn chỗ để gỡ: giãn đều một lần theo tổng diện tích thẻ.
+    let spread = false;
+    const scaleAll = (scale) => {
+      for (const n of nodes) {
+        n.x *= scale;
+        n.y *= scale;
+      }
+    };
+    const spreadOut = () => {
+      const span = (axis) => {
+        const [lo, hi] = nodes.reduce((m, n) => [Math.min(m[0], n[axis]), Math.max(m[1], n[axis])], [Infinity, -Infinity]);
+        return hi - lo;
+      };
+      const need = nodes.reduce((sum, n) => sum + (n.w + 24) * (n.h + 24), 0) / 0.5;
+      const have = (Math.PI / 4) * span("x") * span("y");
+      const scale = have > 0 ? Math.min(3, Math.sqrt(need / have)) : 1;
+      if (scale > 1) scaleAll(scale);
+    };
+    const force = (alpha) => {
+      if (alpha > 0.06) pass(0.45);
+      else for (let i = 0; i < 3 && pass(0.9); i += 1);
+    };
+    // Kho lớn chưa kịp gỡ hết trong lúc mô phỏng; có hạn giờ để không treo trang.
+    force.settle = (limitMs) => {
+      const until = performance.now() + limitMs;
+      if (!spread) spreadOut();
+      spread = true;
+      // Cụm nào vẫn kẹt sau 40 lượt thì nới cả khối thêm một chút rồi gỡ tiếp.
+      for (let i = 1; pass(0.9) && performance.now() < until; i += 1) {
+        if (i % 40 === 0) scaleAll(1.12);
+      }
+    };
+    force.initialize = (list) => {
+      nodes = list;
+      spread = false;
+    };
+    return force;
+  }
+
+  function draw2DGrid(ctx, k) {
+    const graph = state.graphInstance;
+    if (!graph || state.graphInstanceMode !== "2d") return;
+    let step = 24;
+    while (step * k < 17) step *= 2;
+    const tl = graph.screen2GraphCoords(0, 0);
+    const br = graph.screen2GraphCoords(dom.graphStage.clientWidth, dom.graphStage.clientHeight);
+    const dot = 1.3 / k;
+    ctx.fillStyle = PALETTE.gridDot;
+    for (let x = Math.floor(tl.x / step) * step; x < br.x; x += step) {
+      for (let y = Math.floor(tl.y / step) * step; y < br.y; y += step) ctx.fillRect(x, y, dot, dot);
+    }
+  }
+
+  function draw2DNode(node, ctx, k) {
+    if (!Number.isFinite(node.x) || !Number.isFinite(node.y)) return;
+    const pal = PALETTE;
+    const selected = node.id === state.selectedNodeId;
+    const px = 1 / k;
     ctx.save();
-    if (dimmed) ctx.globalAlpha = DIM_ALPHA;
+    if (isDimmedNode(node)) ctx.globalAlpha = 0.2;
 
     if (node.type === "entity") {
-      // Hexagon shape for entities (visually distinct from circles)
-      drawHexagonPath(ctx, node.x, node.y, r);
-      ctx.fillStyle = pal.entity;
-      ctx.fill();
-      ctx.lineWidth = Math.min(2.2, 1.3 * invScale);
-      ctx.strokeStyle = selected ? pal.selectedRing : pal.nodeBorder;
-      ctx.stroke();
-    } else if (isOldStatus(node.status)) {
-      // Hollow/translucent circle with dashed border for old facts
+      const size = node.fontSize;
       ctx.beginPath();
-      ctx.arc(node.x, node.y, r, 0, Math.PI * 2);
-      ctx.fillStyle = pal.oldFill;
+      ctx.roundRect(node.x - node.w / 2, node.y - node.h / 2, node.w, node.h, size * 0.5);
+      ctx.fillStyle = selected ? pal.entity : pal.cardBg;
       ctx.fill();
-      ctx.setLineDash([Math.max(1.5, 2.2 * invScale), Math.max(1.2, 1.6 * invScale)]);
-      ctx.lineWidth = Math.min(2.2, 1.5 * invScale);
-      ctx.strokeStyle = pal.oldStroke;
+      ctx.lineWidth = Math.max(size * 0.115, 0.9 * px);
+      ctx.strokeStyle = pal.entity;
       ctx.stroke();
-      ctx.setLineDash([]);
-    } else {
-      // Solid circle for active / future facts
-      ctx.beginPath();
-      ctx.arc(node.x, node.y, r, 0, Math.PI * 2);
-      ctx.fillStyle = node.status === "future" ? pal.future : pal.fact;
-      ctx.fill();
-      ctx.lineWidth = Math.min(2.0, 1.2 * invScale);
-      ctx.strokeStyle = pal.nodeBorder;
-      ctx.stroke();
-
-      if (node.status === "future" && !dimmed) {
-        ctx.beginPath();
-        ctx.arc(node.x, node.y, r + 2.2 * invScale, 0, Math.PI * 2);
-        ctx.setLineDash([2 * invScale, 2 * invScale]);
-        ctx.lineWidth = 1.1 * invScale;
-        ctx.strokeStyle = pal.future;
-        ctx.stroke();
-        ctx.setLineDash([]);
+      if (size * k >= 3) {
+        ctx.font = cardFont(size);
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = selected ? "#ffffff" : pal.ink;
+        const top = node.y - ((node.lines.length - 1) * size * CARD_LINE) / 2;
+        node.lines.forEach((line, i) => ctx.fillText(line, node.x, top + i * size * CARD_LINE + size * 0.05));
       }
+      ctx.restore();
+      return;
     }
 
-    // Conflict warning ring
-    if (node.isConflict && !dimmed) {
-      ctx.beginPath();
-      ctx.arc(node.x, node.y, r + 2.8 * invScale, 0, Math.PI * 2);
-      ctx.lineWidth = 1.6 * invScale;
-      ctx.strokeStyle = pal.conflictRing;
-      ctx.stroke();
-    }
-
-    // Search hit halo
-    if (isHit) {
+    const old = isOldStatus(node.status);
+    const r = node.radius;
+    ctx.beginPath();
+    ctx.arc(node.x, node.y, r, 0, Math.PI * 2);
+    ctx.fillStyle = old ? pal.oldFill : node.status === "future" ? pal.future : pal.fact;
+    ctx.fill();
+    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = old ? pal.oldStroke : "#ffffff";
+    if (old) ctx.setLineDash([2.2, 1.6]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    const ring = (offset, color, width) => {
       ctx.globalAlpha = 1;
       ctx.beginPath();
-      ctx.arc(node.x, node.y, r + 3.6 * invScale, 0, Math.PI * 2);
-      ctx.lineWidth = 2.2 * invScale;
-      ctx.strokeStyle = pal.hitRing;
+      ctx.arc(node.x, node.y, r + offset * Math.max(1, px), 0, Math.PI * 2);
+      ctx.lineWidth = width * Math.max(1, px);
+      ctx.strokeStyle = color;
       ctx.stroke();
-    }
-
-    // Selected node ring
-    if (selected) {
-      ctx.globalAlpha = 1;
-      ctx.beginPath();
-      ctx.arc(node.x, node.y, r + 4.2 * invScale, 0, Math.PI * 2);
-      ctx.lineWidth = 2.4 * invScale;
-      ctx.strokeStyle = pal.selectedRing;
-      ctx.stroke();
-    }
-
+    };
+    if (node.isConflict) ring(2.6, pal.conflictRing, 1.6);
+    if (state.searchHits.has(node.factId)) ring(3.4, pal.hitRing, 2.4);
+    if (selected) ring(4, pal.selectedRing, 2.2);
     ctx.restore();
   }
 
   function draw2DPointerArea(node, color, ctx) {
     if (!Number.isFinite(node.x) || !Number.isFinite(node.y)) return;
-    const r = Math.max((node.radius || 5) + 3.5, 7);
+    const w = Math.max(node.w || 0, 16);
+    const h = Math.max(node.h || 0, 16);
     ctx.fillStyle = color;
+    ctx.fillRect(node.x - w / 2, node.y - h / 2, w, h);
+  }
+
+  // Đường cong rời thẻ nguồn và tới thẻ đích ở cạnh gần nhau; quan hệ song song lệch nhau theo curvature.
+  function relationCurve(link) {
+    const s = link.source;
+    const t = link.target;
+    if (!s || !t || !Number.isFinite(s.x) || !Number.isFinite(t.x)) return null;
+    if (s === t) {
+      const x = s.x + s.w / 2;
+      return [x, s.y - s.h / 4, x + 34, s.y - s.h, x + 34, s.y + s.h, x, s.y + s.h / 4];
+    }
+    const fan = (link.curvature || 0) * 90;
+    const lane = (size) => Math.max(-size / 3, Math.min(size / 3, fan));
+    const dx = t.x - s.x;
+    const dy = t.y - s.y;
+    if (Math.abs(dy) > (s.h + t.h) / 2 + 6) {
+      const dir = Math.sign(dy);
+      const y1 = s.y + (dir * s.h) / 2;
+      const y2 = t.y - (dir * t.h) / 2;
+      const bend = dir * Math.max(14, Math.abs(y2 - y1) * 0.5);
+      const x1 = s.x + lane(s.w);
+      const x2 = t.x + lane(t.w);
+      return [x1, y1, x1 + fan, y1 + bend, x2 + fan, y2 - bend, x2, y2];
+    }
+    const dir = Math.sign(dx) || 1;
+    const x1 = s.x + (dir * s.w) / 2;
+    const x2 = t.x - (dir * t.w) / 2;
+    const bend = dir * Math.max(14, Math.abs(x2 - x1) * 0.5);
+    const y1 = s.y + lane(s.h);
+    const y2 = t.y + lane(t.h);
+    return [x1, y1, x1 + bend, y1 + fan, x2 - bend, y2 + fan, x2, y2];
+  }
+
+  function curvePoint(c, t) {
+    const u = 1 - t;
+    const at = (i) => u * u * u * c[i] + 3 * u * u * t * c[i + 2] + 3 * u * t * t * c[i + 4] + t * t * t * c[i + 6];
+    return { x: at(0), y: at(1) };
+  }
+
+  function supersedesCurve(link) {
+    const s = link.source;
+    const t = link.target;
+    if (!Number.isFinite(s.x) || !Number.isFinite(t.x)) return null;
+    const mx = (s.x + t.x) / 2 - (t.y - s.y) * 0.15;
+    const my = (s.y + t.y) / 2 + (t.x - s.x) * 0.15;
+    const len = Math.hypot(t.x - mx, t.y - my) || 1;
+    const stop = t.radius + 2;
+    return [s.x, s.y, mx, my, mx, my, t.x - ((t.x - mx) / len) * stop, t.y - ((t.y - my) / len) * stop];
+  }
+
+  function trace2DLink(link, ctx) {
     ctx.beginPath();
-    ctx.arc(node.x, node.y, r, 0, Math.PI * 2);
-    ctx.fill();
+    if (link.kind === "mention") {
+      ctx.moveTo(link.source.x, link.source.y);
+      ctx.lineTo(link.target.x, link.target.y);
+      return null;
+    }
+    const c = link.kind === "relation" ? relationCurve(link) : supersedesCurve(link);
+    if (!c) return null;
+    ctx.moveTo(c[0], c[1]);
+    ctx.bezierCurveTo(c[2], c[3], c[4], c[5], c[6], c[7]);
+    return c;
+  }
+
+  function draw2DLink(link, ctx, k) {
+    const color = linkColorAccessor(link);
+    const width = Math.max(linkWidthAccessor(link), (state.graphData.links.length > 2000 ? 0.4 : 0.8) / k);
+    ctx.save();
+    const c = trace2DLink(link, ctx);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    if (link.kind === "relation") ctx.setLineDash([width * 3.4, width * 2.4]);
+    ctx.stroke();
+    if (c) {
+      const angle = Math.atan2(c[7] - c[5], c[6] - c[4]);
+      const size = 4 + width * 2;
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.moveTo(c[6], c[7]);
+      ctx.lineTo(c[6] - size * Math.cos(angle - 0.45), c[7] - size * Math.sin(angle - 0.45));
+      ctx.lineTo(c[6] - size * Math.cos(angle + 0.45), c[7] - size * Math.sin(angle + 0.45));
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function draw2DLinkPointerArea(link, color, ctx, k) {
+    trace2DLink(link, ctx);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 7 / Math.max(k, 0.4);
+    ctx.stroke();
   }
 
   function boxesOverlap(a, b, pad) {
@@ -1430,138 +1564,97 @@
     return candidates;
   }
 
-  function render2DLabelsPost(ctx, globalScale) {
-    if (!state.graphInstance || state.graphInstanceMode !== "2d") return;
-    const { nodes, links } = state.graphInstance.graphData();
+  // Vẽ sau cùng: nhãn quan hệ trên đường cong và nội dung fact cạnh chấm, chỉ khi còn chỗ.
+  function render2DLabelsPost(ctx, k) {
+    const graph = state.graphInstance;
+    if (!graph || state.graphInstanceMode !== "2d") return;
+    const { nodes, links } = graph.graphData();
     if (!nodes.length) return;
-
-    const pal = getPalette();
-    const width = dom.graphStage.clientWidth;
-    const height = dom.graphStage.clientHeight;
-    const candidates = getPrioritizedLabelCandidates(nodes, globalScale, false);
-    if (!candidates.length) return;
-
-    // Viewport bounds in graph coordinates for fast off-screen culling
-    const tl = state.graphInstance.screen2GraphCoords(-60, -40);
-    const br = state.graphInstance.screen2GraphCoords(width + 60, height + 40);
-
-    // Cỡ chữ cố định trên màn hình, kể cả khi vừa khung một kho lớn.
-    const unit = 1 / Math.max(globalScale, 0.05);
-    const fontPx = 11.5 * unit;
-    const padX = 5 * unit;
-    const padY = 2.5 * unit;
-    const gapY = 3.5 * unit;
-    const boxPad = 4 * unit;
-
-    ctx.save();
-    ctx.font = "600 " + fontPx + "px " + getComputedStyle(document.body).fontFamily;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "top";
-
-    const placed = [];
+    const pal = PALETTE;
+    const px = 1 / k;
+    const tl = graph.screen2GraphCoords(-40, -20);
+    const br = graph.screen2GraphCoords(dom.graphStage.clientWidth + 40, dom.graphStage.clientHeight + 20);
+    const inView = (p) => p.x > tl.x && p.x < br.x && p.y > tl.y && p.y < br.y;
+    const taken = nodes
+      .filter((n) => n.type === "entity" && Number.isFinite(n.x) && !isDimmedNode(n))
+      .map((n) => ({ x1: n.x - n.w / 2, y1: n.y - n.h / 2, x2: n.x + n.w / 2, y2: n.y + n.h / 2 }))
+      .filter((b) => b.x2 > tl.x && b.x1 < br.x && b.y2 > tl.y && b.y1 < br.y);
+    const isFree = (box) => !taken.some((other) => boxesOverlap(box, other, 2 * px));
+    const boxAt = (x, y, w, h) => ({ x1: x - w / 2, y1: y - h / 2, x2: x + w / 2, y2: y + h / 2 });
     let drawn = 0;
 
-    for (const item of candidates) {
-      if (drawn >= MAX_2D_LABELS && !state.highlightNodes.has(item.node.id)) break;
-      const node = item.node;
-      const mustLabel = item.isSelected || state.highlightNodes.has(node.id);
-      if (node.x < tl.x || node.x > br.x || node.y < tl.y || node.y > br.y) {
-        continue;
-      }
-      if (isDimmedNode(node) && !item.isSelected && !item.isHit) continue;
-
-      const text = node.label || "";
-      if (!text) continue;
-
-      const textW = ctx.measureText(text).width;
-      const boxW = textW + padX * 2;
-      const boxH = fontPx + padY * 2;
-      const below = node.y + (node.radius || 5) + gapY;
-      const above = node.y - (node.radius || 5) - gapY - boxH;
-      const boxAt = (x, y) => ({ x1: x - boxW / 2, y1: y, x2: x + boxW / 2, y2: y + boxH });
-      const isFree = (box) => !placed.some((other) => boxesOverlap(box, other, boxPad));
-      let rect = boxAt(node.x, below);
-      if (!isFree(rect)) {
-        if (!mustLabel) continue;
-        // Nút đang chọn và hàng xóm phải có nhãn: thử các chỗ xa dần quanh nút.
-        const spot = findFreeSpot((ring) => [
-          boxAt(node.x, above - ring * boxH * 1.3),
-          boxAt(node.x, below + ring * boxH * 1.3),
-          boxAt(node.x + boxW / 2 + node.radius + gapY, node.y - boxH / 2 + ring * boxH * 1.3),
-          boxAt(node.x - boxW / 2 - node.radius - gapY, node.y - boxH / 2 - ring * boxH * 1.3)
-        ], isFree);
-        if (spot) rect = spot;
-      }
-      const cx = (rect.x1 + rect.x2) / 2;
-      const topY = rect.y1;
-
-      placed.push(rect);
-      drawn += 1;
-
-      // Draw rounded label pill
-      const rad = 3.5 / Math.max(globalScale, 0.35);
+    const pill = (box, text, size, color, border) => {
       ctx.beginPath();
-      ctx.moveTo(rect.x1 + rad, rect.y1);
-      ctx.lineTo(rect.x2 - rad, rect.y1);
-      ctx.quadraticCurveTo(rect.x2, rect.y1, rect.x2, rect.y1 + rad);
-      ctx.lineTo(rect.x2, rect.y2 - rad);
-      ctx.quadraticCurveTo(rect.x2, rect.y2, rect.x2 - rad, rect.y2);
-      ctx.lineTo(rect.x1 + rad, rect.y2);
-      ctx.quadraticCurveTo(rect.x1, rect.y2, rect.x1, rect.y2 - rad);
-      ctx.lineTo(rect.x1, rect.y1 + rad);
-      ctx.quadraticCurveTo(rect.x1, rect.y1, rect.x1 + rad, rect.y1);
-      ctx.closePath();
-
-      ctx.fillStyle = item.isSelected ? pal.labelSelectedBg : pal.labelBg;
+      ctx.roundRect(box.x1, box.y1, box.x2 - box.x1, box.y2 - box.y1, size * 0.4);
+      ctx.fillStyle = pal.labelBg;
       ctx.fill();
-      ctx.lineWidth = 0.9 / Math.max(globalScale, 0.35);
-      ctx.strokeStyle = item.isHit
-        ? pal.hitRing
-        : item.isSelected
-          ? pal.labelSelectedBg
-          : pal.labelBorder;
+      ctx.lineWidth = Math.max(0.6, 0.8 * px);
+      ctx.strokeStyle = border;
       ctx.stroke();
+      ctx.fillStyle = color;
+      ctx.fillText(text, (box.x1 + box.x2) / 2, (box.y1 + box.y2) / 2 + size * 0.05);
+      taken.push(box);
+      drawn += 1;
+    };
 
-      ctx.fillStyle = item.isSelected ? pal.labelSelectedText : pal.labelText;
-      ctx.fillText(text, cx, topY + padY);
-    }
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
 
-    // Draw relation labels on highlighted edges (when a node is selected)
-    if (state.highlightLinks.size > 0 && globalScale >= 0.7) {
-      const relFontPx = 10 / Math.max(globalScale, 0.45);
-      ctx.font = "600 " + relFontPx + "px " + getComputedStyle(document.body).fontFamily;
-      ctx.textBaseline = "middle";
-      for (const link of links) {
-        if (!state.highlightLinks.has(link.id)) continue;
-        if (link.kind !== "relation" || !link.label) continue;
-        const s = link.source;
-        const t = link.target;
-        if (!s || !t || !Number.isFinite(s.x) || !Number.isFinite(t.x)) continue;
-        const mx = (s.x + t.x) / 2;
-        const my = (s.y + t.y) / 2;
-        const tw = ctx.measureText(link.label).width;
-        const rect = {
-          x1: mx - tw / 2 - padX,
-          y1: my - relFontPx / 2 - padY,
-          x2: mx + tw / 2 + padX,
-          y2: my + relFontPx / 2 + padY
-        };
-        let collides = false;
-        for (let i = 0; i < placed.length; i += 1) {
-          if (boxesOverlap(rect, placed[i], boxPad * 0.5)) {
-            collides = true;
-            break;
-          }
-        }
-        if (collides) continue;
-        placed.push(rect);
-        ctx.fillStyle = pal.labelBg;
-        ctx.fillRect(rect.x1, rect.y1, rect.x2 - rect.x1, rect.y2 - rect.y1);
-        ctx.fillStyle = pal.edgeRelationHi;
-        ctx.fillText(link.label, mx, my);
+    // Nhìn từ xa chữ trong thẻ quá nhỏ: ghi tên các thực thể lớn bằng cỡ chữ cố định trên màn hình.
+    const hubs = nodes
+      .filter((n) => n.type === "entity" && n.degree >= 6 && n.fontSize * k < 6.5 && Number.isFinite(n.x) && inView(n) && !isDimmedNode(n))
+      .sort((a, b) => b.degree - a.degree)
+      .slice(0, 45);
+    if (hubs.length) {
+      const size = 11.5 * px;
+      const names = [];
+      ctx.font = cardFont(size);
+      for (const n of hubs) {
+        const box = boxAt(n.x, n.y, ctx.measureText(n.label).width + size, size * 1.7);
+        if (names.some((other) => boxesOverlap(box, other, 3 * px))) continue;
+        names.push(box);
+        pill(box, n.label, size, pal.ink, pal.entity);
       }
     }
 
+    // Fact: nút đang chọn luôn có nhãn; kết quả tìm kiếm khi còn chỗ; còn lại chờ phóng to.
+    const factSize = Math.max(9, 11.5 * px);
+    ctx.font = "500 " + factSize + "px " + getComputedStyle(document.body).fontFamily;
+    const facts = nodes.filter((n) => {
+      if (n.type !== "fact" || !Number.isFinite(n.x) || !inView(n)) return false;
+      if (n.id === state.selectedNodeId || state.searchHits.has(n.factId)) return true;
+      return !isDimmedNode(n) && k >= (state.highlightNodes.has(n.id) ? 0.9 : 1.35);
+    });
+    const rank = (n) => (n.id === state.selectedNodeId ? 2 : state.searchHits.has(n.factId) ? 1 : 0);
+    facts.sort((a, b) => rank(b) - rank(a));
+    for (const n of facts) {
+      if (drawn >= MAX_2D_LABELS) break;
+      const must = n.id === state.selectedNodeId;
+      const w = ctx.measureText(n.label).width + factSize;
+      const h = factSize * 1.65;
+      const off = n.radius + 5 * px + h / 2;
+      const spots = [boxAt(n.x, n.y + off, w, h), boxAt(n.x, n.y - off, w, h)];
+      const box = spots.find(isFree) || (must ? spots[0] : null);
+      if (box) pill(box, n.label, factSize, pal.ink, must ? pal.ink : rank(n) ? pal.hitRing : pal.labelBorder);
+    }
+
+    const relSize = Math.max(7.5, 9.5 * px);
+    ctx.font = "600 " + relSize + "px " + getComputedStyle(document.body).fontFamily;
+    for (const link of links) {
+      if (drawn >= MAX_2D_LABELS) break;
+      if (link.kind !== "relation" || isDimmedLink(link)) continue;
+      if (k < (state.highlightLinks.has(link.id) ? 0.4 : 0.8)) continue;
+      const c = relationCurve(link);
+      if (!c || !inView(curvePoint(c, 0.5))) continue;
+      const text = truncate(link.label, 30).toUpperCase();
+      const w = ctx.measureText(text).width + relSize * 0.9;
+      const box = [0.5, 0.36, 0.64]
+        .map((t) => curvePoint(c, t))
+        .map((p) => boxAt(p.x, p.y, w, relSize * 1.6))
+        .find(isFree);
+      if (box) pill(box, text, relSize, pal.edgeRelationHi, pal.labelBorder);
+    }
     ctx.restore();
   }
 
@@ -1589,44 +1682,47 @@
       return;
     }
     const pal = getPalette();
-    const width = dom.graphStage.clientWidth || 800;
-    const height = dom.graphStage.clientHeight || 600;
     const nodeCount = state.graphData.nodes.length;
-    const reduced = prefersReducedMotion();
 
+    const cards = cardCollisionForce();
+    // Xếp xong trước khi vẽ: thẻ chữ mà trôi trong lúc đọc thì khó theo dõi.
     const graph = window.ForceGraph()(dom.graphMount)
-      .width(width)
-      .height(height)
+      .width(dom.graphStage.clientWidth || 800)
+      .height(dom.graphStage.clientHeight || 600)
       .backgroundColor(pal.canvasBg)
       .nodeId("id")
+      .minZoom(0.05)
+      .maxZoom(6)
       .nodeCanvasObject(draw2DNode)
       .nodePointerAreaPaint(draw2DPointerArea)
       .nodeLabel(formatNodeTooltipHtml)
-      .linkColor(linkColorAccessor)
-      .linkWidth(linkWidthAccessor)
-      .linkLineDash((link) => (link.kind === "supersedes" ? [5, 3] : null))
-      .linkCurvature((link) => link.curvature || 0)
-      .linkDirectionalArrowLength((link) =>
-        link.kind === "relation" || link.kind === "supersedes" ? 5.5 : 0
-      )
-      .linkDirectionalArrowRelPos(1)
-      .linkDirectionalArrowColor(linkColorAccessor)
+      .linkCanvasObject(draw2DLink)
+      .linkPointerAreaPaint(draw2DLinkPointerArea)
       .linkLabel(formatLinkTooltipHtml)
+      .onRenderFramePre(draw2DGrid)
       .onRenderFramePost(render2DLabelsPost)
-      .d3AlphaDecay(nodeCount > 500 ? 0.042 : 0.025)
-      .d3VelocityDecay(nodeCount > 500 ? 0.48 : 0.38)
-      .warmupTicks(reduced ? 80 : nodeCount > 400 ? 35 : 0)
-      .cooldownTime(reduced ? 1500 : 8000)
+      .d3AlphaDecay(nodeCount > 800 ? 0.085 : 0.022)
+      .d3VelocityDecay(0.42)
+      .warmupTicks(nodeCount > 800 ? 62 : 260)
+      .cooldownTicks(0)
       .onNodeClick(handleGraphNodeClick)
       .onLinkClick(handleGraphLinkClick)
       .onBackgroundClick(() => clearSelection(false))
-      .onEngineTick(autoFitOnTick)
-      .onEngineStop(() => autoFit(450));
+      .onEngineStop(() => {
+        cards.settle(900);
+        autoFit(0);
+      });
 
-    graph.d3Force("charge").strength(nodeCount > 500 ? -28 : -55);
+    graph.d3Force("charge").strength((n) => (n.type === "entity" ? -150 - (n.w || 0) * 2 : -70)).distanceMax(900).theta(nodeCount > 800 ? 1.4 : 0.9);
+    graph.d3Force("link").distance((l) =>
+      l.kind === "relation" ? 70 + ((l.source.w || 0) + (l.target.w || 0)) * 0.5 : 46 + (l.target.w || 0) * 0.5
+    );
     graph.d3Force("gravity", gravityForce());
+    graph.d3Force("cards", cards);
 
-    graph.graphData(cloneGraphData(state.graphData));
+    const cloned = cloneGraphData(state.graphData);
+    measure2DNodes(cloned.nodes);
+    graph.graphData(cloned);
     state.graphInstance = graph;
     state.graphInstanceMode = "2d";
     attachGraphResizeObserver();
@@ -1648,8 +1744,6 @@
       state.graphInstance.controls().autoRotate = active;
       if (active) schedule3DLabelSync();
     }
-    dom.btnAutoRotate.hidden = state.graphMode !== "3d";
-    dom.btnAutoRotate.setAttribute("aria-pressed", active ? "true" : "false");
   }
 
   function dispose3DMentions() {
@@ -1727,11 +1821,6 @@
     graph.linkVisibility((link) => mention3DVisibility(link));
   }
 
-  function stopAutoRotate3D() {
-    state.autoRotate3D = false;
-    syncAutoRotate3D();
-  }
-
   function start3DParticles(graph) {
     let selected;
     let links = null;
@@ -1743,7 +1832,6 @@
       ensure3DMentionBatch(graph);
       if (!document.hidden && !prefersReducedMotion()) {
         if (links === null || selected !== state.selectedNodeId || data !== graph.graphData()) {
-          if (selected !== undefined && selected !== state.selectedNodeId && state.selectedNodeId) stopAutoRotate3D();
           selected = state.selectedNodeId;
           data = graph.graphData();
           const id = (node) => typeof node === "object" ? node.id : node;
@@ -1754,7 +1842,8 @@
           cursor = 0;
         }
         // Tốc độ 0,01 mỗi khung: hạt sống khoảng 100 khung, 1,5 hạt/khung ≈ 150 hạt.
-        remainder += 1.5;
+        // Ít liên kết thì phát thưa, để hạt không dính thành một vệt.
+        remainder += Math.min(1.5, links.length * 0.05);
         while (links.length && remainder >= 1) {
           graph.emitParticle(links[cursor++ % links.length]);
           remainder -= 1;
@@ -1888,10 +1977,10 @@
 
   function node3DColorAccessor(node) {
     const pal = getPalette();
-    let color = pal.fact;
+    let color = pal.fact3D;
     if (node.id === state.selectedNodeId) color = pal.selectedRing;
     else if (node.type === "fact" && state.searchHits.has(node.factId)) color = pal.hitRing;
-    else if (node.type === "entity") color = pal.entity;
+    else if (node.type === "entity") color = pal.entity3D;
     else if (isOldStatus(node.status)) color = pal.oldStroke;
     else if (node.status === "future") color = pal.future;
     return isDimmedNode(node) ? withAlpha(color, DIM_ALPHA) : color;
@@ -1972,7 +2061,7 @@
         .linkDirectionalParticleSpeed(0.01)
         .linkDirectionalParticleWidth(6)
         .linkDirectionalParticleResolution(8)
-        .linkDirectionalParticleColor(() => darkQuery.matches ? "#fef08a" : "#c026d3")
+        .linkDirectionalParticleColor(() => PALETTE.particle)
         .linkLabel(formatLinkTooltipHtml)
         .d3AlphaDecay(nodeCount > 500 ? 0.045 : 0.028)
         .d3VelocityDecay(nodeCount > 500 ? 0.48 : 0.4)
@@ -2089,6 +2178,7 @@
 
     const cloned = cloneGraphData(state.graphData);
     if (state.graphInstanceMode === "3d") dispose3DMentions();
+    else measure2DNodes(cloned.nodes);
     state.graphInstance.graphData(cloned);
     if (state.graphInstanceMode === "3d") {
       state.graphInstance.linkDirectionalArrowLength(directional3DArrowAccessor(cloned));
@@ -2110,11 +2200,7 @@
       update3DMentionColors();
       schedule3DLabelSync();
     } else {
-      state.graphInstance
-        .nodeCanvasObject(draw2DNode)
-        .linkColor(linkColorAccessor)
-        .linkWidth(linkWidthAccessor)
-        .linkDirectionalArrowColor(linkColorAccessor);
+      state.graphInstance.nodeCanvasObject(draw2DNode).linkCanvasObject(draw2DLink);
     }
   }
 
@@ -2124,8 +2210,10 @@
     const force = (alpha) => {
       for (const node of nodes) {
         const k = (node.degree ? 0.09 : 0.2) * alpha;
-        node.vx -= node.x * k;
-        node.vy -= node.y * k;
+        const flat = node.vz === undefined;
+        node.vx -= node.x * k * (flat ? 0.45 : 1);
+        // 2D kéo dọc mạnh hơn để đồ thị trải theo khung ngang của màn hình.
+        node.vy -= node.y * k * (flat ? 3.4 : 1);
         if (node.vz !== undefined) node.vz -= node.z * k;
       }
     };
@@ -2135,34 +2223,35 @@
     return force;
   }
 
-  // Phần khung bị khung chú thích che (tính theo pixel của khung đồ thị).
-  function legendBox() {
-    const stage = dom.graphStage.getBoundingClientRect();
-    const box = dom.graphLegend.getBoundingClientRect();
-    return { right: box.right - stage.left, top: box.top - stage.top };
+  // Vùng trống để vừa khung; bên trái chừa cột nút phóng to, thu nhỏ.
+  function freeAreas() {
+    return [{ x1: 60, y1: 22, x2: dom.graphStage.clientWidth - 28, y2: dom.graphStage.clientHeight - 22 }];
   }
 
-  // Hai vùng trống có thể dùng: bên phải hoặc phía trên khung chú thích.
-  function freeAreas() {
-    const width = dom.graphStage.clientWidth;
-    const height = dom.graphStage.clientHeight;
-    const legend = legendBox();
-    return [
-      { x1: legend.right + 16, y1: 28, x2: width - 28, y2: height - 36 },
-      { x1: 28, y1: 28, x2: width - 28, y2: legend.top - 24 }
-    ];
+  function zoomBy(factor) {
+    const graph = state.graphInstance;
+    if (!graph) return;
+    state.userMovedGraph = true;
+    const ms = prefersReducedMotion() ? 0 : 180;
+    if (state.graphInstanceMode === "2d") {
+      graph.zoom(graph.zoom() * factor, ms);
+      return;
+    }
+    const { pos, target } = cameraAxes();
+    const at = (axis) => target[axis] + (pos[axis] - target[axis]) / factor;
+    graph.cameraPosition({ x: at("x"), y: at("y"), z: at("z") }, target, ms);
   }
 
   function fit2D(nodes, ms) {
-    const xs = nodes.map((n) => n.x);
-    const ys = nodes.map((n) => n.y);
-    const minX = xs.reduce((a, b) => Math.min(a, b)) - 12;
-    const maxX = xs.reduce((a, b) => Math.max(a, b)) + 12;
-    const minY = ys.reduce((a, b) => Math.min(a, b)) - 12;
-    const maxY = ys.reduce((a, b) => Math.max(a, b)) + 12;
+    const edge = (axis, size, sign) =>
+      nodes.map((n) => n[axis] + (sign * (n[size] || 12)) / 2).reduce((a, b) => (sign < 0 ? Math.min(a, b) : Math.max(a, b)));
+    const minX = edge("x", "w", -1);
+    const maxX = edge("x", "w", 1);
+    const minY = edge("y", "h", -1);
+    const maxY = edge("y", "h", 1);
     let best = null;
     for (const area of freeAreas()) {
-      const k = Math.min(2.5, (area.x2 - area.x1) / (maxX - minX), (area.y2 - area.y1) / (maxY - minY));
+      const k = Math.min(1.5, (area.x2 - area.x1) / (maxX - minX), (area.y2 - area.y1) / (maxY - minY));
       if (!best || k > best.k) best = { k, area };
     }
     const offX = (best.area.x1 + best.area.x2 - dom.graphStage.clientWidth) / 2;
@@ -2269,7 +2358,6 @@
   }
 
   function focusNodeInGraph(nodeId) {
-    stopAutoRotate3D();
     if (!state.graphInstance || state.tab !== "graph") return;
     const target = state.graphInstance.graphData().nodes.find((n) => n.id === nodeId);
     // Đồ thị vừa dựng chưa có tọa độ: để tự vừa khung lo.
@@ -2279,7 +2367,7 @@
     const ms = prefersReducedMotion() ? 0 : 450;
     if (state.graphInstanceMode === "2d") {
       state.graphInstance.centerAt(target.x, target.y, ms);
-      if (state.graphInstance.zoom() < 1.5) state.graphInstance.zoom(1.8, ms);
+      if (state.graphInstance.zoom() < 1.1) state.graphInstance.zoom(1.25, ms);
     } else {
       const { back } = cameraAxes();
       const dist = 160;
@@ -2298,11 +2386,9 @@
     const node = state.graphInstance.graphData().nodes.find((n) => n.id === state.selectedNodeId);
     if (!node || !Number.isFinite(node.x)) return;
     const at = state.graphInstance.graph2ScreenCoords(node.x, node.y, node.z);
-    const legend = legendBox();
     const outside =
       at.x < 40 || at.y < 40 ||
-      at.x > dom.graphStage.clientWidth - 40 || at.y > dom.graphStage.clientHeight - 40 ||
-      (at.x < legend.right + 12 && at.y > legend.top - 12);
+      at.x > dom.graphStage.clientWidth - 40 || at.y > dom.graphStage.clientHeight - 40;
     if (!outside) return;
     const ms = prefersReducedMotion() ? 0 : 450;
     if (state.graphInstanceMode === "2d") {
@@ -2324,13 +2410,11 @@
     let start = null;
     const moved = () => {
       state.userMovedGraph = true;
-      stopAutoRotate3D();
     };
     dom.graphMount.addEventListener("wheel", moved, { capture: true, passive: true });
     dom.graphMount.addEventListener(
       "pointerdown",
       (e) => {
-        stopAutoRotate3D();
         start = { x: e.clientX, y: e.clientY };
       },
       true
@@ -2378,7 +2462,6 @@
   }
 
   function handleGraphNodeClick(node) {
-    stopAutoRotate3D();
     state.userMovedGraph = true;
     // Chờ khung chi tiết mở và đồ thị co lại rồi mới xét nút có bị khuất không.
     window.setTimeout(revealSelectedNode, 120);
@@ -2552,7 +2635,6 @@
 
       // Main content
       const textSection = el("div", "detail-section");
-      textSection.appendChild(el("div", "detail-label", "Nội dung"));
       textSection.appendChild(el("p", "detail-fact-text", fact.text));
       dom.detailBody.appendChild(textSection);
 
@@ -2620,7 +2702,7 @@
           btnB.type = "button";
           btnB.addEventListener("click", () => selectEntity(b, { focusGraph: true }));
           item.appendChild(btnA);
-          item.appendChild(el("span", "relation-verb", "→ " + verb + " →"));
+          item.appendChild(el("span", "relation-verb", verb));
           item.appendChild(btnB);
           list.appendChild(item);
         }
@@ -2718,7 +2800,7 @@
           factBtn.addEventListener("click", () => selectFact(rel.factId, { focusGraph: true }));
 
           item.appendChild(btnA);
-          item.appendChild(el("span", "relation-verb", "→ " + rel.label + " →"));
+          item.appendChild(el("span", "relation-verb", rel.label));
           item.appendChild(btnB);
           item.appendChild(factBtn);
           list.appendChild(item);
@@ -3595,6 +3677,7 @@
     dom.panelGraph.hidden = !isGraph;
     dom.panelList.hidden = isGraph;
     dom.graphControls.hidden = !isGraph;
+    dom.graphLegend.hidden = !isGraph;
     dom.listControls.hidden = isGraph;
 
     const is3D = state.graphMode === "3d";
@@ -3683,7 +3766,6 @@
 
     dom.btnSearchReset.addEventListener("click", clearSearch);
     dom.btnSearchFit.addEventListener("click", () => {
-      stopAutoRotate3D();
       state.userMovedGraph = true;
       if (state.searchHitOrder.length === 1) {
         focusNodeInGraph(factNodeId(state.searchHitOrder[0]));
@@ -3733,12 +3815,6 @@
     // Graph controls
     dom.btnMode2D.addEventListener("click", () => switchGraphMode("2d"));
     dom.btnMode3D.addEventListener("click", () => switchGraphMode("3d"));
-    dom.btnAutoRotate.addEventListener("click", () => {
-      state.autoRotate3D = !state.autoRotate3D;
-      syncAutoRotate3D();
-      if (state.autoRotate3D) fitGraphToView(0);
-    });
-
     dom.filterShowOld.addEventListener("change", () => {
       state.showOldFacts = dom.filterShowOld.checked;
       rebuildGraphAndRender({ resetFit: true });
@@ -3763,15 +3839,8 @@
       rebuildGraphAndRender({ resetFit: true });
     });
 
-    dom.btnLegendToggle.addEventListener("click", () => {
-      const expanded = dom.btnLegendToggle.getAttribute("aria-expanded") === "true";
-      dom.btnLegendToggle.setAttribute("aria-expanded", expanded ? "false" : "true");
-      dom.btnLegendToggle.setAttribute(
-        "aria-label",
-        expanded ? "Mở rộng chú thích" : "Thu gọn chú thích"
-      );
-      dom.graphLegendBody.hidden = expanded;
-    });
+    dom.btnZoomIn.addEventListener("click", () => zoomBy(1.35));
+    dom.btnZoomOut.addEventListener("click", () => zoomBy(1 / 1.35));
 
     // List controls
     dom.listStatusFilter.addEventListener("change", () => {

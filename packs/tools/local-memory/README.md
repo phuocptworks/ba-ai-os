@@ -24,11 +24,14 @@ duyệt mặc định. `--no-open` chỉ in địa chỉ để tự mở. Lệnh
 Đóng, nhấn `Ctrl+C`, hoặc 15 phút không có yêu cầu hợp lệ (`--idle-minutes`).
 Mỗi tiến trình phục vụ một dự án; không có tiến trình nền hay cache đồ thị.
 
-Đồ thị 3D mặc định tự xoay chậm (trừ khi hệ thống yêu cầu giảm chuyển động), dừng khi nhấn/cuộn trên đồ thị hoặc chọn/tìm tới nút và chỉ xoay lại khi bấm “Tự xoay”.
+Giao diện chỉ có nền sáng, không theo chế độ tối của hệ điều hành. Màu đồ thị nằm ở `PALETTE` trong `ui/app.js` và phải khớp các biến `--node-*`, `--edge-*` trong `ui/style.css`. Thanh chân trang vừa là chú thích vừa đếm số nút, liên kết đang vẽ sau bộ lọc.
+
+Đồ thị 2D vẽ thực thể thành thẻ có chữ (thẻ to theo số liên kết), fact thành chấm, quan hệ thành đường cong nét đứt. Bố cục được tính xong trước khi hiện nên thẻ đứng yên; kéo được từng thẻ. Bước gỡ thẻ chồng nhau có hạn 0,9 giây, nên kho khoảng 1.000 fact có thể còn vài thẻ chạm nhau và trang đứng khoảng 2 giây lúc dựng. Tên quan hệ và nội dung fact chỉ hiện khi phóng to đủ và còn chỗ; nút đang chọn luôn có nhãn.
+Đồ thị 3D luôn tự xoay chậm, kể cả sau khi kéo, cuộn hoặc chọn nút; chỉ đứng yên trong lúc đang kéo hoặc khi hệ điều hành yêu cầu giảm chuyển động.
 Hạt sáng chạy từ nguồn tới đích trên các quan hệ, giữ khoảng 150 hạt; khi chọn một nút, hạt chỉ chạy trên liên kết của nút đó. Hạt ngừng phát khi giảm chuyển động, ẩn tab hoặc rời 3D.
 Chế độ nhẹ gộp các liên kết `mention` vào một đối tượng đoạn thẳng khi có hơn 400 liên kết, vẫn giữ đủ liên kết và màu khi chọn/tìm kiếm. Mũi tên tự ẩn khi có hơn 400 quan hệ có hướng; nhãn được bố trí khoảng bốn lần mỗi giây và bố trí đầy đủ sau chuyển động cuối.
 
-Kiểm tra hồi quy logic 3D không cần socket/WebGL: `node tests/ui_3d.test.cjs` (chạy từ gốc repo). Bộ kiểm tra này không đo FPS hoặc thay thế kiểm tra hình ảnh trong trình duyệt.
+Kiểm tra hồi quy logic đồ thị 2D và 3D không cần socket/WebGL: `node tests/ui_3d.test.cjs` (chạy từ gốc repo). Bộ kiểm tra này không đo FPS hoặc thay thế kiểm tra hình ảnh trong trình duyệt.
 
 Giao diện có đồ thị 2D/3D, danh sách, tìm kiếm và chi tiết fact; cho sửa bằng
 bản thay thế (fact cũ giữ nguyên), đánh dấu hết hiệu lực và xóa sau khi xem
