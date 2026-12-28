@@ -240,7 +240,8 @@ def set_launcher(server, body):
     return getattr(launcher, action)(server.home)
 
 
-GET = {'/api/inventory': inventory, '/api/projects': list_projects}
+GET = {'/api/alive': lambda server, _: {},  # Đang gõ thì không tự tắt.
+       '/api/inventory': inventory, '/api/projects': list_projects}
 POST = {'/api/projects/add': add_project, '/api/projects/hide': hide_project, '/api/projects/open': open_project,
         '/api/open-folder': open_folder, '/api/consent': set_consent, '/api/launcher': set_launcher}
 

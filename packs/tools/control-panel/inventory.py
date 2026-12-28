@@ -357,7 +357,7 @@ class Inventory:
                 found = []
             readmes = [((self.catalog['packs'].get(p.parent.name) or {}).get('title', p.parent.name), p) for p in found]
         own = [(f'Hướng dẫn riêng · {AGENTS[r]["name"]}', self.home/AGENTS[r]['guide']) for r in AGENTS if os.path.isfile(self.home/AGENTS[r]['guide'])]
-        group('Hướng dẫn cho AI', 'File .md mà agent đọc khi làm việc.', guides)
+        group('Hướng dẫn cho AI', 'File và thư mục hướng dẫn mà AI đọc khi làm việc.', guides)
         group('Tài liệu cho người đọc', 'Cách dùng từng công cụ.', readmes)
         group('File hướng dẫn riêng của bạn', 'Bộ cài không sửa các file này.', own)
         group('Công cụ', 'Các chương trình nhỏ mà skill gọi tới.', packs)
@@ -375,31 +375,31 @@ class Inventory:
         for a in lost:
             add('error', f'{a["name"]}: còn file của bộ cài nhưng mất sổ cài đặt, nên chưa biết tình trạng.', 'Mở thư mục bộ cài bằng agent rồi nhắn: "Kiểm tra bộ cài và cài lại giúp tôi, cho tôi xem trước thay đổi."')
         if not self.catalog['skills']:
-            add('error', 'Không đọc được danh mục skill của bảng điều khiển.', 'Mở thư mục bộ cài bằng agent rồi nhắn: "Chạy sync lại, cho tôi xem trước thay đổi."')
+            add('error', 'Không đọc được danh mục skill của bảng điều khiển.', 'Mở thư mục bộ cài bằng agent rồi nhắn: "Đồng bộ lại bộ cài, cho tôi xem trước thay đổi."')
         if company.get('broken'):
-            add('error', 'Không đọc được phần khai báo của công ty (panel.json) nên trang có thể thiếu token và công cụ.', 'Mở thư mục bộ cài của công ty rồi nhắn agent chạy doctor.')
+            add('error', 'Không đọc được phần khai báo của công ty (panel.json) nên trang có thể thiếu token và công cụ.', 'Mở thư mục bộ cài của công ty rồi nhắn agent: "Kiểm tra phần công ty của bộ cài và giải thích kết quả."')
         if not installed and not lost:
             add('error', 'Chưa thấy bộ cài trên agent nào.', 'Mở thư mục bộ cài bằng agent rồi nhắn: "Cài bộ này giúp tôi, cho tôi xem trước những file sẽ thêm."')
         for a in installed:
             if not a['readable']:
-                add('error', f'{a["name"]}: không đọc được sổ cài đặt nên chưa biết tình trạng.', f'Mở thư mục bộ cài rồi nhắn agent: "Chạy doctor cho {a["name"]} và giải thích kết quả."')
+                add('error', f'{a["name"]}: không đọc được sổ cài đặt nên chưa biết tình trạng.', f'Mở thư mục bộ cài rồi nhắn agent: "Kiểm tra bộ cài trên {a["name"]} và giải thích kết quả."')
                 continue
             for label, files in (('', a['files']), (' (phần công ty)', (a['company'] or {}).get('files'))):
                 if files and files['missing']:
-                    add('error', f'{a["name"]}{label}: thiếu {len(files["missing"])} file.', f'Mở thư mục bộ cài rồi nhắn agent: "Chạy sync lại cho {a["name"]}, cho tôi xem trước thay đổi."')
+                    add('error', f'{a["name"]}{label}: thiếu {len(files["missing"])} file.', f'Mở thư mục bộ cài rồi nhắn agent: "Đồng bộ lại bộ cài trên {a["name"]}, cho tôi xem trước thay đổi."')
                 if files and files['modified']:
-                    add('warn', f'{a["name"]}{label}: {len(files["modified"])} file đã bị sửa sau khi cài.', 'Nếu bạn tự sửa thì để nguyên, lần cài sau sẽ bỏ qua file này. Danh sách nằm ở trang Bộ cài, mục Tình trạng.')
+                    add('warn', f'{a["name"]}{label}: {len(files["modified"])} file khác với lúc cài.', f'Bạn tự sửa thì không cần làm gì, lần cài sau sẽ bỏ qua file này. Nếu không, mở thư mục bộ cài bằng agent rồi nhắn: "Kiểm tra file bị sửa trong bộ cài trên {a["name"]}, cho tôi xem trước khi khôi phục."')
                 if files and files['unknown']:
                     add('warn', f'{a["name"]}{label}: {len(files["unknown"])} file chưa kiểm tra được.', 'Kiểm tra quyền đọc thư mục của agent này.')
             if a['company'] and not a['company']['readable']:
-                add('error', f'{a["name"]}: không đọc được sổ cài đặt của phần công ty.', 'Mở thư mục bộ cài của công ty rồi nhắn agent chạy doctor.')
+                add('error', f'{a["name"]}: không đọc được sổ cài đặt của phần công ty.', 'Mở thư mục bộ cài của công ty rồi nhắn agent: "Kiểm tra phần công ty của bộ cài và giải thích kết quả."')
             for name, reason in a['skipped'].items():
                 add('warn', f'{a["name"]}: skill {name} chưa được cập nhật vì {reason}.', 'Giữ bản của bạn, hoặc đổi tên nó rồi cài lại để nhận bản mới.')
             for name in a['unmanaged_packs']:
-                add('info', f'{a["name"]}: công cụ {name} có trên máy nhưng bộ cài không quản lý.', 'Vẫn dùng được, nhưng doctor không kiểm và rollback không gỡ công cụ này.')
+                add('info', f'{a["name"]}: công cụ {name} có trên máy nhưng bộ cài không quản lý.', 'Vẫn dùng được, nhưng bộ cài không kiểm tra và không gỡ công cụ này.')
         versions = {a['version'] for a in installed if a['version']}
         if len(versions) > 1:
-            add('warn', 'Các agent đang ở phiên bản khác nhau: ' + ', '.join(f'{a["name"]} {a["version"]}' for a in installed if a['version']) + '.', 'Chạy sync cho tất cả agent để về cùng một phiên bản.')
+            add('warn', 'Các agent đang ở phiên bản khác nhau: ' + ', '.join(f'{a["name"]} {a["version"]}' for a in installed if a['version']) + '.', 'Mở thư mục bộ cài bằng agent rồi nhắn: "Đồng bộ bộ cài cho tất cả agent về cùng một phiên bản, cho tôi xem trước thay đổi."')
         for c in consent:
             if not c['readable']:
                 add('error', f'{c["name"]}: không đọc được trạng thái quyền đọc lịch sử chat.', 'Nhắn agent: "Trạng thái của habit-to-skill bị hỏng, tắt quyền, xóa dữ liệu của nó rồi bật lại giúp tôi."')
@@ -407,7 +407,7 @@ class Inventory:
             if not t['exists']:
                 add('info', f'{t["label"]}: chưa có file ở vị trí mặc định.', t['help'] or 'Chỉ cần khi bạn dùng công cụ này.')
             for warning in t['warnings']:
-                add('warn', f'{t["label"]}: {warning}', 'Xem vị trí file ở trang Bộ cài, mục Token.')
+                add('warn', f'{t["label"]}: {warning}', f'Nhắn agent: "Kiểm tra quyền và vị trí của file {t["path"]}, chỉ cho tài khoản của tôi đọc, đừng mở nội dung file."', 'setup/tokens')
         for a in installed:
             if a['company'] and os.path.isfile(self.home/AGENTS[a['id']]['company']/'CLAUDE.company.md'):
                 text = head(self.home/AGENTS[a['id']]['guide'], 1024*1024)

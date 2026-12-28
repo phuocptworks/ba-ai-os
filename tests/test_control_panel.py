@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import types
 import unittest
 from unittest.mock import patch
@@ -106,7 +107,7 @@ class ContractTests(unittest.TestCase):
     def test_every_task_form_fills_its_own_sentence(self):
         for name, skill in CATALOG['skills'].items():
             fields = skill['form']['fields']
-            self.assertEqual(sorted(re.findall(r'\{(\w+)\}', skill['form']['text'])), sorted(f['name'] for f in fields), name)
+            self.assertEqual(sorted(set(re.findall(r'\{(\w+)\}', json.dumps(skill['form'], ensure_ascii=False)))), sorted(f['name'] for f in fields), name)
             for field in fields:
                 self.assertTrue(field['label'] and (field.get('options') or field['hint'] and field['blank']), name)
                 self.assertTrue(all(len(o) == 2 and o[0] for o in field.get('options', [])), name)
@@ -764,6 +765,12 @@ class ServerTests(Base):
         connection.request('POST', '/api/session', json.dumps({'key': key}), {'Content-Type': 'application/json', 'Origin': 'http://'+host})
         status = connection.getresponse().status; connection.close()
         return status
+
+    def test_typing_keeps_the_panel_open(self):
+        self.assertEqual(self.call('GET', '/api/alive', token=None)[0], 403)
+        self.server.touched = before = time.monotonic()-30
+        self.assertEqual(self.call('GET', '/api/alive')[0], 200)
+        self.assertGreater(self.server.touched, before+20)
 
     def test_two_quick_opens_both_work_once(self):
         first = self.server.renew(); second = self.server.renew()

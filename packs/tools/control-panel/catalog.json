@@ -5,7 +5,7 @@
       "task": "Viết biên bản họp",
       "group": "Họp và chọn hướng",
       "when": "Bạn có ghi chép hoặc bản gỡ băng cuộc họp.",
-      "gives": "Biên bản, điều đã chốt, ai làm gì, câu còn bỏ ngỏ (Word).",
+      "gives": "Biên bản, điều đã chốt, ai làm gì, câu còn bỏ ngỏ.",
       "sample": "Đọc file meeting-notes.md, viết biên bản họp và danh sách việc cần làm. Việc nào chưa rõ người phụ trách hoặc hạn thì ghi là chưa rõ. Xuất ra Word.",
       "form": {
         "text": "Đọc {file}, viết biên bản họp và danh sách việc cần làm. Việc nào chưa rõ người phụ trách hoặc hạn thì ghi là chưa rõ. {out}",
@@ -13,7 +13,7 @@
           {
             "name": "file",
             "label": "File ghi chép cuộc họp",
-            "hint": "ghi-chep-hop.md",
+            "hint": "ghi-chep-hop.docx",
             "blank": "file ghi chép họp tôi gửi kèm"
           },
           {
@@ -32,7 +32,7 @@
           }
         ]
       },
-      "keywords": "họp cuộc họp biên bản MOM meeting ghi chép gỡ băng action items việc cần làm quyết định",
+      "keywords": "họp cuộc họp biên bản MOM meeting ghi chép gỡ băng action items việc cần làm",
       "packs": [
         "local-memory",
         "office-docs"
@@ -81,7 +81,7 @@
       "task": "Viết đặc tả yêu cầu",
       "group": "Viết tài liệu",
       "when": "Hướng đi đã chốt, cần viết thành tài liệu.",
-      "gives": "Đặc tả yêu cầu, user story, điều kiện nghiệm thu, tình huống dễ sót (Word).",
+      "gives": "Đặc tả yêu cầu, user story, điều kiện nghiệm thu, tình huống dễ sót.",
       "sample": "Đọc raw-request.md và quyết định đã chốt, viết đặc tả có user story, điều kiện nghiệm thu và tình huống dễ sót. Chỗ khách chưa nói thì đưa vào câu hỏi mở. Xuất ra Word.",
       "form": {
         "text": "Đọc {file}, viết đặc tả có user story, điều kiện nghiệm thu và tình huống dễ sót. Chỗ khách chưa nói thì đưa vào câu hỏi mở. {out}",
@@ -118,16 +118,17 @@
       "task": "Đánh giá khách đổi yêu cầu",
       "group": "Viết tài liệu",
       "when": "Khách đổi yêu cầu giữa chừng.",
-      "gives": "Những chỗ bị ảnh hưởng, nên làm, không làm hay tách ra (Word, Excel).",
+      "gives": "Những chỗ bị ảnh hưởng, nên làm, không làm hay tách ra.",
       "sample": "Khách muốn thêm slot đặt lịch gấp như trong cr-express-slot.md. So với đặc tả hiện tại, liệt kê những chỗ bị ảnh hưởng và khuyến nghị nên làm, không làm hay tách ra.",
       "form": {
-        "text": "Khách muốn đổi: {change} So với {file}, liệt kê những chỗ bị ảnh hưởng và khuyến nghị nên làm, không làm hay tách ra. {out}",
+        "text": "{change} So với {file}, liệt kê những chỗ bị ảnh hưởng và khuyến nghị nên làm, không làm hay tách ra. {out}",
         "fields": [
           {
             "name": "change",
             "label": "Khách muốn đổi gì",
             "hint": "Thêm slot đặt lịch gấp trong ngày.",
-            "blank": "(hỏi tôi trước khi làm)."
+            "blank": "Hỏi tôi nội dung khách muốn đổi trước.",
+            "lead": "Khách muốn đổi: "
           },
           {
             "name": "file",
@@ -168,7 +169,7 @@
       "gives": "Màn hình bấm thử được, mô tả API, bảng nối màn hình với dữ liệu (Excel), kiểm tra sơ đồ quy trình.",
       "sample": "Từ đặc tả đặt lịch, dựng màn hình HTML bấm thử được và bảng nối từng ô trên màn hình với trường API và cột dữ liệu.",
       "form": {
-        "text": "Từ {file}, dựng màn hình HTML bấm thử được cho {screen} và bảng nối từng ô trên màn hình với trường API và cột dữ liệu.",
+        "text": "Từ {file}, dựng màn hình mẫu bấm thử được trên trình duyệt cho {screen} và bảng nối từng ô trên màn hình với trường API và cột dữ liệu.",
         "fields": [
           {
             "name": "file",
@@ -224,7 +225,7 @@
       "task": "Rà soát backlog",
       "group": "Theo dõi công việc",
       "when": "Backlog lâu chưa dọn.",
-      "gives": "Danh sách việc thiếu người, thiếu điều kiện nghiệm thu, bị bỏ quên (Excel).",
+      "gives": "Danh sách việc thiếu người, thiếu điều kiện nghiệm thu, bị bỏ quên.",
       "sample": "Rà soát backlog.csv: việc nào thiếu người phụ trách, thiếu điều kiện nghiệm thu hoặc lâu chưa cập nhật. Xuất ra Excel.",
       "form": {
         "text": "Rà soát {file}: việc nào thiếu người phụ trách, thiếu điều kiện nghiệm thu hoặc lâu chưa cập nhật. {out}",
@@ -262,7 +263,7 @@
       "task": "Viết test case và dữ liệu demo",
       "group": "Viết tài liệu",
       "when": "Điều kiện nghiệm thu đã duyệt, cần kiểm thử hoặc demo.",
-      "gives": "Test case, bảng đối chiếu với yêu cầu, dữ liệu demo (Excel).",
+      "gives": "Test case, bảng đối chiếu với yêu cầu, dữ liệu demo.",
       "sample": "Từ các điều kiện nghiệm thu đã duyệt, viết test case và bảng đối chiếu xem yêu cầu nào đã có test case. Xuất ra Excel.",
       "form": {
         "text": "Từ điều kiện nghiệm thu trong {file}, viết {what}. {out}",
@@ -318,7 +319,7 @@
       "task": "Viết báo cáo tuần",
       "group": "Theo dõi công việc",
       "when": "Cần tổng hợp tiến độ từ backlog và ghi chú trong tuần.",
-      "gives": "Báo cáo tuần (Word hoặc PowerPoint), hoặc bản cập nhật tình trạng dự án.",
+      "gives": "Báo cáo tuần, hoặc bản cập nhật tình trạng dự án.",
       "sample": "Tổng hợp backlog.csv và ghi chú trong .ba-os thành báo cáo tuần cho sếp, tối đa một trang. Xuất ra Word.",
       "form": {
         "text": "Tổng hợp {file} và ghi chú trong tuần của dự án thành báo cáo cho {reader}, tối đa một trang. {out}",
@@ -369,7 +370,7 @@
       "gives": "Câu trả lời kèm nguồn và lịch sử, hoặc một điều mới được ghi sau khi bạn duyệt.",
       "sample": "Dự án này đã chốt gì về cách đặt lịch?",
       "form": {
-        "text": "{what}{topic}",
+        "text": "{what}",
         "fields": [
           {
             "name": "what",
@@ -377,11 +378,11 @@
             "options": [
               [
                 "Hỏi lại",
-                "Dự án này đã chốt gì về "
+                "Dự án này đã chốt gì về {topic}?"
               ],
               [
                 "Ghi nhớ",
-                "Ghi vào bộ nhớ dự án, cho tôi duyệt trước khi ghi: "
+                "Ghi vào bộ nhớ dự án, cho tôi duyệt trước khi ghi: {topic}."
               ]
             ]
           },
