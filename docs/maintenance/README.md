@@ -41,7 +41,7 @@ python3 -B scripts/clean_room_scan.py
 python3 -B scripts/allowlist_tool.py --verify
 ```
 
-Routing có dev 81 và held_out 68 prompt. Harness tính phân bố theo CORE_SKILLS,
+Routing có dev 82 và held_out 68 prompt. Harness tính phân bố theo CORE_SKILLS,
 yêu cầu ít nhất 6/5 positive mỗi skill ở dev/held_out và có negative. Gate cần ít
 nhất 2 repeats, ≥90% tổng, ≥80% từng skill, ≤10% negative false positive và 0 INVALID.
 Pilot không đạt gate. Offline/mock chỉ kiểm harness; xem [live eval](../../evals/README.md).

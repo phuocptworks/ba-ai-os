@@ -431,7 +431,7 @@
       title: "Phiên làm việc đã hết hạn",
       desc:
         detailMessage ||
-        "Mã mở phiên chỉ dùng một lần hoặc máy chủ đã khởi động lại. Hãy chạy lại lệnh mở giao diện trong terminal để nhận liên kết mới.",
+        "Mã mở phiên chỉ dùng một lần hoặc máy chủ đã khởi động lại. Hãy mở lại dự án từ Bảng điều khiển BA, hoặc chạy lại lệnh dưới đây.",
       code: "local_memory.py <du-an> ui"
     });
   }
@@ -582,7 +582,7 @@
     }
 
     showSessionExpiredState(
-      "Thiếu mã mở phiên. Hãy mở trang bằng đúng đường dẫn mà lệnh local_memory.py in ra."
+      "Thiếu mã mở phiên. Hãy mở lại dự án từ Bảng điều khiển BA, hoặc dùng đúng đường dẫn mà lệnh local_memory.py in ra."
     );
     return false;
   }

@@ -19,6 +19,8 @@ python3 -B packs/tools/local-memory/local_memory.py sample-project ui
 python3 -B packs/tools/local-memory/local_memory.py sample-project ui --no-open --idle-minutes 30
 ```
 
+Cách không cần lệnh: mở [Bảng điều khiển BA](../control-panel/README.md), vào trang Dự án và bấm **Mở bộ nhớ**.
+
 Lệnh nghe trên `127.0.0.1` với cổng do hệ điều hành cấp, in địa chỉ và mở trình
 duyệt mặc định. `--no-open` chỉ in địa chỉ để tự mở. Lệnh chạy tới khi bấm nút
 Đóng, nhấn `Ctrl+C`, hoặc 15 phút không có yêu cầu hợp lệ (`--idle-minutes`).
@@ -85,7 +87,8 @@ thay fact trong đó; thông báo nêu ID. Git, OneDrive và bản sao lưu có 
 ### Chỉ mục và xếp hạng
 
 Chỉ mục nằm ở `~/.ai-os/local-memory/index/<16 hex>.sqlite`; `BA_MEMORY_HOME`
-đổi gốc cache và khóa. Meta chứa đường dẫn dự án resolve/normcase, schema và SHA
+đổi gốc cache và khóa. Mỗi lần dùng, đường dẫn dự án được ghi vào `projects/<16 hex>.json` cạnh đó để
+bảng điều khiển liệt kê (nhiều nhất một lần mỗi giờ, bỏ qua thư mục tạm); ghi lỗi thì lệnh vẫn chạy. Meta chứa đường dẫn dự án resolve/normcase, schema và SHA
 model. Mỗi lần mở đối chiếu mtime_ns, size và ctime_ns (bắt checkout giữ mtime).
 Vector fact là int8 256 byte. Chỉ tính lại vector file đổi; `reindex` dựng lại hết.
 SQLite hỏng, chỉ đọc hoặc bị khóa quá khoảng 3 giây dùng chỉ mục trong RAM.

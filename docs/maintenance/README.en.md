@@ -41,7 +41,7 @@ python3 -B scripts/clean_room_scan.py
 python3 -B scripts/allowlist_tool.py --verify
 ```
 
-Routing has 81 dev and 68 held-out prompts. The harness derives distributions
+Routing has 82 dev and 68 held-out prompts. The harness derives distributions
 from CORE_SKILLS, requiring at least 6/5 positives per skill for dev/held_out and
 negative examples. Gates need at least 2 repeats, ≥90% overall, ≥80% per skill,
 ≤10% negative false positives and zero INVALID. Pilots cannot pass. Offline/mock

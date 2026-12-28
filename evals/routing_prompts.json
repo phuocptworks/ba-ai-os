@@ -566,6 +566,13 @@
       "prompt": "This project already has Agent Memory connected; use its project skill to recall a fact.",
       "expected_skill": null,
       "rationale": "Route by the requested deliverable; local recall is distinct from minutes, weekly synthesis and connected Agent Memory."
+    },
+    {
+      "id": "dev-082",
+      "split": "dev",
+      "prompt": "Mở bảng điều khiển của bộ BA giúp tôi.",
+      "expected_skill": "ba-memory",
+      "rationale": "Opening the kit control panel is owned by ba-memory; no other skill opens a local view."
     }
   ],
   "held_out": [

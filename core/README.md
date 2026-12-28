@@ -51,7 +51,7 @@ python3 -m unittest tests.test_setup_sync tests.test_p2_skills -v
 ### Doctor và pack mặc định
 
 Phiên bản `1.2.0` mặc định gồm `local-memory`, `test-data-factory`,
-`csv-json-tracker`, `office-docs`, `spec-validators`; `CORE_SKILLS` gồm mười skill. Sync cảnh báo profile cũ thiếu pack và nhắc `setup.py init --upgrade-profile`.
+`csv-json-tracker`, `office-docs`, `spec-validators`, `control-panel`; `CORE_SKILLS` gồm mười skill. Sync cảnh báo profile cũ thiếu pack và nhắc `setup.py init --upgrade-profile`.
 Doctor kiểm canary, schema pack/adapter, các file pack theo SHA-256 và metadata
 `doctor_checks`. Ngoài `manifest`/`sha256`, chỉ chấp nhận grammar
 `python3 -B {pack_dir}/script.py --help`, chạy bằng interpreter hiện tại không qua

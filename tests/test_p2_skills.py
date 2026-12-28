@@ -364,7 +364,7 @@ class SkillTests(unittest.TestCase):
                 'defects (ba-backlog-audit).'
             ),
         }
-        pinned['ba-memory'] = 'Use when a project with .ba-os/ needs local fact recall or approved fact storage: nhớ giúp, ghi fact, dự án này đã chốt gì, lưu vào bộ nhớ, recall an earlier decision or convention. Not for projects connected to Agent Memory (use its own skill), meeting minutes or action extraction (ba-meeting-to-action), or weekly/status reports (ba-weekly-status).'
+        pinned['ba-memory'] = 'Use when a project with .ba-os/ needs local fact recall or approved fact storage: nhớ giúp, ghi fact, dự án này đã chốt gì, lưu vào bộ nhớ, recall an earlier decision or convention; also when the user asks to open the kit control panel: mở bảng điều khiển. Not for projects connected to Agent Memory (use its own skill), meeting minutes or action extraction (ba-meeting-to-action), or weekly/status reports (ba-weekly-status).'
         self.assertEqual(set(pinned), set(CORE_SKILLS))
         for name, expected in pinned.items():
             raw = (ROOT / 'core/skills' / name / 'SKILL.md').read_bytes()

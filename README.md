@@ -117,7 +117,7 @@ These are instructions for the AI plus checking tools, so review the output befo
 
 ## Included tools
 
-These five are installed with the kit. We recommend keeping them, but the skills still work without them and return plain text.
+These six are installed with the kit. We recommend keeping them, but the skills still work without them and return plain text.
 
 | Sound familiar? | What helps |
 |---|---|
@@ -126,6 +126,7 @@ These five are installed with the kit. We recommend keeping them, but the skills
 | The client approves the spec, then sees the screen and says "that's not it" | [`spec-validators`](packs/tools/spec-validators/README.md) builds clickable screens that open offline in a browser. It also catches errors in API files before handoff |
 | Your demo is full of "test1" and "abc", or the import fails on table links | [`test-data-factory`](packs/tools/test-data-factory/README.md) exports Vietnamese demo data to SQL, CSV and JSON after checking the links between tables |
 | Every new chat starts with explaining the project again | [`local-memory`](packs/tools/local-memory/README.md) keeps status, facts and decisions in the project folder for the AI to read next time |
+| You forget which skills exist, where files live, or how to open the memory | [`control-panel`](packs/tools/control-panel/README.md) is a browser panel (in Vietnamese). Tell your agent "Mở bảng điều khiển", then click **Tạo biểu tượng** to add an icon for next time |
 
 ### Worth adding
 
@@ -146,7 +147,7 @@ The code and all 10 skills use the [MIT License](LICENSE).
 
 Local memory bundles one 3.16 MB MIT model and two graph libraries for its browser view; runtime code uses Python stdlib. See [notices](THIRD_PARTY_NOTICES.md).
 
-Run `local_memory.py <project> ui` to browse and manage the memory in a browser: 2D and 3D graph, list and search, served only on this machine while the command runs.
+Open it from the control panel or run `local_memory.py <project> ui` to browse and manage the memory in a browser: 2D and 3D graph, list and search, served only on this machine while the command runs.
 
 Local-memory 2.0 includes semantic recall and history. The BA tuning set scores
 18/24; default-threshold XQuAD scores 95.75% / 76.75% / 94.25% (vi/en/unaccented).

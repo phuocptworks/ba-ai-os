@@ -1,0 +1,15 @@
+{
+  "name": "control-panel",
+  "version": "1.0.0",
+  "license": "MIT",
+  "provenance": "original",
+  "category": "tools",
+  "capability": "kit-status-and-project-launcher",
+  "default_enabled": true,
+  "requires_write_guard": false,
+  "dependencies": [],
+  "skills": [],
+  "doctor_checks": [
+    "python3 -B {pack_dir}/panel.py --help"
+  ]
+}

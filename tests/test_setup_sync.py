@@ -454,7 +454,7 @@ class SetupTests(unittest.TestCase):
         self.initialize()
         profile = tomllib.loads((self.repo / 'local/profile.toml').read_text(encoding='utf-8'))
         self.assertEqual(profile['enabled_packs'], engine.DEFAULTS)
-        self.assertEqual(len(profile['enabled_packs']), 5)
+        self.assertEqual(len(profile['enabled_packs']), 6)
         self.assertEqual(len(engine.CORE_SKILLS), 10)
         self.assertEqual(engine.VERSION, '1.2.0')
 

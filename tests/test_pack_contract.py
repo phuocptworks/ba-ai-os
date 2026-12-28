@@ -13,7 +13,7 @@ class PackTests(unittest.TestCase):
         self.adapter = json.loads((base / 'adapters/claude-code.json').read_text())
 
     def test_default_packs(self):
-        for name in ['local-memory', 'test-data-factory', 'csv-json-tracker', 'office-docs', 'spec-validators']:
+        for name in ['local-memory', 'test-data-factory', 'csv-json-tracker', 'office-docs', 'spec-validators', 'control-panel']:
             result = load_pack(ROOT / 'packs/tools' / name)
             self.assertEqual(result['pack']['license'], 'MIT')
 

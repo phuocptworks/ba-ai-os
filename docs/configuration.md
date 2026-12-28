@@ -43,7 +43,7 @@ Thư mục `local/` được gitignore. Đặt pack riêng trong `local/packs/<n
 ```toml
 runtime = "all"
 sync_mode = "copy"
-enabled_packs = ["local-memory", "test-data-factory", "csv-json-tracker", "office-docs", "spec-validators"]
+enabled_packs = ["local-memory", "test-data-factory", "csv-json-tracker", "office-docs", "spec-validators", "control-panel"]
 local_packs = ["personal-tools"]
 local_skills = ["personal-notes"]
 ```

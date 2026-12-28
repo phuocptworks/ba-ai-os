@@ -117,7 +117,7 @@ python3 -B packs/tools/csv-json-tracker/tracker.py audit sample-project/backlog.
 
 ## Công cụ đi kèm
 
-Năm công cụ dưới đây được cài sẵn. Nên giữ, nhưng tắt đi thì skill vẫn chạy và trả kết quả dạng văn bản.
+Sáu công cụ dưới đây được cài sẵn. Nên giữ, nhưng tắt đi thì skill vẫn chạy và trả kết quả dạng văn bản.
 
 | Bạn từng gặp cảnh này? | Công cụ lo giúp |
 |---|---|
@@ -126,6 +126,7 @@ Năm công cụ dưới đây được cài sẵn. Nên giữ, nhưng tắt đi 
 | Khách đọc đặc tả gật đầu, thấy màn hình lại bảo "không phải vậy" | [`spec-validators`](packs/tools/spec-validators/README.md) dựng màn hình bấm thử, mở bằng trình duyệt, không cần mạng. Nó cũng bắt lỗi file mô tả API trước khi giao Dev |
 | Demo với "test1", "abc", hoặc nạp dữ liệu thì báo lỗi liên kết bảng | [`test-data-factory`](packs/tools/test-data-factory/README.md) xuất dữ liệu demo tiếng Việt sang SQL, CSV, JSON sau khi đã kiểm tra liên kết giữa các bảng |
 | Mở phiên chat mới là phải kể lại dự án từ đầu | [`local-memory`](packs/tools/local-memory/README.md) ghi tình trạng, sự thật và quyết định vào thư mục dự án để lần sau AI đọc lại |
+| Không nhớ có skill nào, file nằm đâu, mở bộ nhớ bằng lệnh gì | [`control-panel`](packs/tools/control-panel/README.md) là bảng điều khiển trên trình duyệt. Nhắn agent "Mở bảng điều khiển", rồi bấm **Tạo biểu tượng** để lần sau mở thẳng |
 
 ### Nên cài thêm
 
@@ -146,7 +147,7 @@ Mã nguồn và cả 10 skill dùng [MIT License](LICENSE).
 
 Bộ nhớ cục bộ đóng gói một model MIT 3,16 MB và hai thư viện đồ thị cho giao diện; mã runtime chỉ dùng Python stdlib. Xem [notices](THIRD_PARTY_NOTICES.md).
 
-Chạy `local_memory.py <dự án> ui` để xem và quản trị bộ nhớ trong trình duyệt: đồ thị 2D và 3D, danh sách, tìm kiếm; chỉ phục vụ trên máy này trong lúc lệnh đang chạy.
+Mở từ bảng điều khiển hoặc chạy `local_memory.py <dự án> ui` để xem và quản trị bộ nhớ trong trình duyệt: đồ thị 2D và 3D, danh sách, tìm kiếm; chỉ phục vụ trên máy này trong lúc lệnh đang chạy.
 
 Local-memory 2.0 tìm theo nghĩa và lịch sử. Bộ chỉnh BA đạt 18/24; XQuAD ở
 ngưỡng mặc định đạt 95,75% / 76,75% / 94,25% (vi/en/không dấu). Tỉ lệ câu vô đáp

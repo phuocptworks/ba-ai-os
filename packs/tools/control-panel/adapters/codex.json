@@ -1,0 +1,14 @@
+{
+  "runtime": "codex",
+  "supports_hooks": false,
+  "read_only_tools": [
+    "inventory"
+  ],
+  "write_tools": [
+    "open",
+    "launcher"
+  ],
+  "mcp_servers": {},
+  "hooks": {},
+  "rule_snippets": []
+}

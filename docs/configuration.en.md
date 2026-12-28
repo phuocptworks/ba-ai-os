@@ -46,7 +46,7 @@ put each skill in `local/skills/<name>/SKILL.md`. Select them in the profile:
 ```toml
 runtime = "all"
 sync_mode = "copy"
-enabled_packs = ["local-memory", "test-data-factory", "csv-json-tracker", "office-docs", "spec-validators"]
+enabled_packs = ["local-memory", "test-data-factory", "csv-json-tracker", "office-docs", "spec-validators", "control-panel"]
 local_packs = ["personal-tools"]
 local_skills = ["personal-notes"]
 ```

@@ -273,7 +273,7 @@ class Handler(BaseHTTPRequestHandler):
             key = self.body().get('key')
             with server.lock:
                 if not (server.key and isinstance(key, str) and secrets.compare_digest(key.encode('utf-8', 'replace'), server.key.encode())):
-                    raise Refused(403, 'Mã mở phiên sai hoặc đã dùng. Hãy chạy lại lệnh mở giao diện.')
+                    raise Refused(403, 'Mã mở phiên sai hoặc đã dùng. Hãy mở lại từ Bảng điều khiển BA hoặc chạy lại lệnh mở giao diện.')
                 server.key = None
                 server.touched = time.monotonic()
             return self.reply(200, {'token': server.token, 'project': server.project_root.name, 'path': str(server.project_root)})

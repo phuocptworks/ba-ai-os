@@ -106,8 +106,10 @@ def main(argv=None):
     store = None
     try:
         memory = LocalMemory(args.project_root)
+        from memory_projects import record
         if args.action == 'ui':
             from memory_ui import run
+            record(memory)
             return run(memory.project_root, not args.no_open, args.idle_minutes)
         if args.action in ('init', 'read', 'write'):
             parts = memory.path(args.path).relative_to(memory.root).parts
@@ -182,7 +184,9 @@ def main(argv=None):
                     if r['kind'] == 'doc':
                         continue
                     print(json.dumps(clean(store.view(r)), ensure_ascii=False))
+                record(memory)
                 return 0
+        record(memory)
         result = clean(result)
         if args.json:
             print(json.dumps(result, ensure_ascii=False))

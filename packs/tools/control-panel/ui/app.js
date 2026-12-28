@@ -1,0 +1,483 @@
+"use strict";
+
+(() => {
+  const TOKEN = "ba_panel_token_v1";
+  const PAGES = ["start", "skills", "projects", "setup"];
+  const SOURCES = {
+    kit: "Thuộc bộ cài", company: "Thuộc bộ cài của công ty",
+    habit: "Bạn tạo từ việc hay lặp lại", external: "Không do bộ cài quản lý"
+  };
+  const CONDITIONS = {
+    ok: ["Nguyên vẹn", "ok"], modified: ["Đã bị sửa", "warn"], missing: ["Thiếu file", "error"],
+    linked: ["Liên kết", ""], broken: ["Liên kết hỏng", "error"]
+  };
+  const ICONS = {
+    error: "M12 8v5M12 16.5v.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z",
+    warn: "M12 9v4M12 16.5v.01M10.3 4.2 2.6 17.6A2 2 0 0 0 4.3 20.5h15.4a2 2 0 0 0 1.7-2.9L13.7 4.2a2 2 0 0 0-3.4 0Z",
+    info: "M12 11v5M12 7.5v.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z",
+    fine: "m8 12.5 2.7 2.7L16 9.5M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z",
+    down: "m6 9 6 6 6-6"
+  };
+  const state = { token: null, data: null, projects: [], query: "", skill: null, all: false, find: "", ended: false };
+  const $ = (id) => document.getElementById(id);
+  const main = $("main");
+
+  // Mọi chữ đi qua textContent, vì tên và mô tả skill lấy từ file bất kỳ trên máy.
+  function h(tag, attrs, ...children) {
+    const [name, ...classes] = tag.split(".");
+    const node = document.createElement(name || "div");
+    if (classes.length) node.className = classes.join(" ");
+    for (const [key, value] of Object.entries(attrs || {})) {
+      if (value === null || value === undefined || value === false) continue;
+      if (key.startsWith("on")) node.addEventListener(key.slice(2), value);
+      else if (key === "value") node.value = value;
+      else node.setAttribute(key, value === true ? "" : value);
+    }
+    for (const child of children.flat(3)) {
+      if (child !== null && child !== undefined && child !== false) node.append(child);
+    }
+    return node;
+  }
+
+  function icon(name, cls) {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    for (const [k, v] of Object.entries({ viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" })) svg.setAttribute(k, v);
+    if (cls) svg.setAttribute("class", cls);
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", ICONS[name]);
+    svg.append(path);
+    return svg;
+  }
+
+  const fold = (text) => String(text).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d");
+  const tag = (label, kind) => h("span.tag" + (kind ? "." + kind : ""), null, label);
+  const button = (label, onclick, cls) => h("button" + (cls ? "." + cls : ""), { type: "button", onclick }, label);
+
+  function when(iso) {
+    const date = iso ? new Date(iso) : null;
+    if (!date || Number.isNaN(date.getTime())) return "Chưa rõ";
+    return date.toLocaleString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  }
+
+  let toastTimer = 0;
+  function toast(message) {
+    $("toast").textContent = message;
+    $("toast").classList.add("on");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => $("toast").classList.remove("on"), 4200);
+  }
+
+  async function copy(text, message) {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast(message || "Đã sao chép.");
+    } catch (_err) {
+      toast("Trình duyệt không cho sao chép. Hãy bôi đen rồi chép tay.");
+    }
+  }
+
+  // ---------- kết nối ----------
+
+  async function api(path, body) {
+    let response;
+    try {
+      response = await fetch(path, {
+        method: body ? "POST" : "GET", cache: "no-store",
+        headers: Object.assign({ "X-Panel-Token": state.token || "" }, body ? { "Content-Type": "application/json" } : {}),
+        body: body ? JSON.stringify(body) : undefined
+      });
+    } catch (_err) {
+      stop("Bảng điều khiển đã tắt", "Trang tự tắt khi không dùng một lúc. Dữ liệu của bạn vẫn còn nguyên.");
+      throw new Error("Bảng điều khiển đã tắt.");
+    }
+    const data = await response.json().catch(() => ({}));
+    if (response.status === 403) stop("Cần mở lại bảng điều khiển", "Mỗi lần mở có một mã riêng, và mã của trang này không còn dùng được.");
+    if (!response.ok) throw new Error(data.error || "Có lỗi xảy ra. Hãy thử lại.");
+    return data;
+  }
+
+  function stop(title, text) {
+    state.ended = true;
+    document.querySelectorAll(".topbar nav, .topbar-actions").forEach((n) => { n.hidden = true; });
+    main.removeAttribute("aria-busy");
+    main.replaceChildren(h("div.stop", null, h("h2", null, title), h("p", null, text),
+      h("p", null, "Mở lại bằng biểu tượng “Bảng điều khiển BA”, hoặc nhắn agent: “Mở bảng điều khiển.”")));
+  }
+
+  // Chạy một việc: khóa nút trong lúc chờ và báo lỗi bằng lời.
+  async function act(event, job) {
+    const target = event && event.currentTarget;
+    if (target) target.disabled = true;
+    try {
+      return await job();
+    } catch (err) {
+      if (!state.ended) toast(err.message);
+      return undefined;
+    } finally {
+      if (target) target.disabled = false;
+    }
+  }
+
+  // ---------- phần dùng chung ----------
+
+  function placeActions(place) {
+    return h("div.actions", null,
+      button("Sao chép đường dẫn", () => copy(place.full, "Đã sao chép đường dẫn.")),
+      place.openable && button("Mở thư mục", (e) => act(e, () => api("/api/open-folder", { id: place.id }))));
+  }
+
+  function sampleBox(text) {
+    return [h("p.sample", null, text), button("Sao chép câu mẫu", () => copy(text, "Đã sao chép. Dán vào agent đang mở ở thư mục dự án của bạn."), "primary")];
+  }
+
+  function openProject(event, project) {
+    // Mở thẻ ngay trong cú bấm để trình duyệt không coi là cửa sổ quảng cáo.
+    const tab = window.open("about:blank", "_blank");
+    act(event, async () => {
+      try {
+        const { url } = await api("/api/projects/open", { id: project.id });
+        if (tab) {
+          tab.opener = null;
+          tab.location.replace(url);
+        } else toast("Trình duyệt đang chặn thẻ mới. Hãy cho phép trang này mở thẻ rồi thử lại.");
+      } catch (err) {
+        if (tab) tab.close();
+        throw err;
+      }
+    });
+  }
+
+  function skillButton(name) {
+    const guide = state.data.catalog[name];
+    return button(guide ? guide.title : name, () => { state.skill = name; state.find = ""; go("skills"); }, "link");
+  }
+
+  function list(nodes, separator) {
+    return nodes.flatMap((node, i) => (i ? [separator || ", ", node] : [node]));
+  }
+
+  // ---------- Bắt đầu ----------
+
+  function matches(query) {
+    const words = fold(query).split(/\s+/).filter(Boolean);
+    const rows = Object.entries(state.data.catalog).filter(([name]) => state.data.skills.some((s) => s.name === name));
+    if (!words.length) return rows;
+    return rows.map(([name, g]) => {
+      const strong = fold(g.title + " " + g.keywords + " " + name);
+      const weak = fold(g.when + " " + g.gives + " " + g.sample);
+      let hits = 0; let score = 0;
+      for (const w of words) {
+        const s = new RegExp("(^|[^a-z0-9])" + w.replace(/[^a-z0-9]/g, "\\$&")).test(strong);
+        const k = weak.includes(w);
+        if (s || k) hits += 1;
+        score += s ? 3 : k ? 1 : 0;
+      }
+      return { row: [name, g], hits, score };
+    }).filter((m) => m.hits * 2 >= words.length && (m.score > 1 || m.hits === words.length)).sort((a, b) => b.score - a.score).map((m) => m.row);
+  }
+
+  function taskRows() {
+    const rows = matches(state.query);
+    if (!rows.length) {
+      return h("div.empty", null, state.query
+        ? h("p", null, "Chưa có skill nào khớp. Bạn vẫn có thể nói thẳng việc cần làm với agent, hoặc thử từ khác như “họp”, “đặc tả”, “báo cáo”.")
+        : h("p", null, "Chưa thấy skill nào của bộ này trên máy. Xem mục Cần xử lý để biết cách cài."));
+    }
+    return h("div.rows.tasks", null, rows.map(([name, g], i) => h("details", { name: "task", open: Boolean(state.query) && i === 0 },
+      h("summary", null, h("strong", null, g.title), h("span", null, g.when), icon("down", "chevron")),
+      h("div.task-body", null, h("p", null, h("b", null, "Bạn nhận được: "), g.gives), sampleBox(g.sample).map((n) => n),
+        " ", button("Xem skill này", () => { state.skill = name; go("skills"); }, "quiet")))));
+  }
+
+  function attention() {
+    const items = state.data.attention;
+    const row = (level, text, step) => h("li." + level, null, icon(level), h("div", null, h("p", null, text), step && h("p", null, step)));
+    if (!items.length) return h("ul.todo", null, row("fine", "Không có việc nào cần xử lý.", "Các file của bộ cài đều nguyên vẹn."));
+    const urgent = items.some((i) => i.level !== "info");
+    return h("ul.todo", null, !urgent && row("fine", "Các file của bộ cài đều nguyên vẹn."), items.map((i) => row(i.level, i.text, i.step)));
+  }
+
+  function launcherOffer() {
+    const l = state.data.launcher;
+    if (l.created || !l.supported) return null;
+    return h("section", null, h("h2", null, "Lần sau mở nhanh hơn"),
+      h("p.muted.small", null, l.desktop ? "Đặt biểu tượng ngoài màn hình và trong Start Menu." : "Thêm biểu tượng vào danh sách ứng dụng của máy."),
+      button("Tạo biểu tượng", (e) => changeLauncher(e, "create")));
+  }
+
+  function changeLauncher(event, action) {
+    act(event, async () => {
+      state.data.launcher = await api("/api/launcher", { action });
+      render();
+      toast(action === "remove" ? "Đã gỡ biểu tượng." : state.data.launcher.desktop
+        ? "Đã tạo. Hãy nhìn ra màn hình xem có biểu tượng “Bảng điều khiển BA” chưa."
+        : "Đã tạo. Tìm “Bảng điều khiển BA” trong danh sách ứng dụng.");
+    });
+  }
+
+  function startPage() {
+    const results = h("div", null, taskRows());
+    const input = h("input", { type: "search", id: "ask", value: state.query, placeholder: "Ví dụ: viết biên bản họp", autocomplete: "off",
+      oninput: (e) => { state.query = e.target.value; results.replaceChildren(taskRows()); } });
+    const recent = state.projects.filter((p) => p.state === "ok").slice(0, 4);
+    return h("div.start", null,
+      h("div.ask", null, h("label", { for: "ask" }, "Bạn muốn làm gì?"), input, results),
+      h("div.side", null,
+        h("section", null, h("h2", null, "Cần xử lý"), attention()),
+        launcherOffer(),
+        h("section", null, h("h2", null, "Dự án gần đây"), recent.length
+          ? h("ul.recent", null, recent.map((p) => h("li", null, button(p.name, (e) => openProject(e, p), "link"), h("span.muted.small", null, p.facts + " điều đã ghi"))))
+          : h("p.muted.small", null, "Chưa có dự án nào dùng bộ nhớ. ", button("Xem cách bắt đầu", () => go("projects"), "link")))));
+  }
+
+  // ---------- Skill ----------
+
+  const kitSkill = (s) => s.source === "kit" || s.source === "company" || Boolean(s.guide);
+
+  function toolLine(name) {
+    const pack = state.data.packs.find((p) => p.name === name);
+    const known = pack ? pack.title : name;
+    const tokens = state.data.tokens.filter((t) => t.used_by.includes(name));
+    return [h("dt", null, known), h("dd", null, h("span.path", null, name),
+      pack ? [" · có ở ", pack.agents.join(", ")] : [" · ", tag("Chưa cài", "warn"), " Skill vẫn chạy và trả kết quả dạng văn bản."],
+      tokens.length > 0 && [" · dùng ", tokens.map((t) => t.label).join(", ")])];
+  }
+
+  function skillDetail(skill) {
+    if (!skill) return h("div.empty", null, h("p", null, "Chọn một skill ở danh sách bên cạnh."));
+    const g = skill.guide;
+    const packs = g ? g.packs : [];
+    return h("div.detail", null,
+      h("h2", null, g ? g.title : skill.name),
+      h("p", null, h("span.path", null, skill.name), " ", tag(SOURCES[skill.source], skill.source === "kit" || skill.source === "company" ? "ok" : "")),
+      g ? [h("p", null, h("b", null, "Dùng khi: "), g.when), h("p", null, h("b", null, "Bạn nhận được: "), g.gives), sampleBox(g.sample)]
+        : h("p", null, skill.description || "Không đọc được mô tả của skill này."),
+      packs.length > 0 && [h("h3", null, "Liên kết với công cụ"), h("dl.chain", null, packs.map(toolLine))],
+      h("h3", null, "Nằm ở đâu"),
+      h("ul.rows", null, skill.places.map((p) => h("li.row", null, h("div", null,
+        h("p", null, "Có trong thư mục của ", h("b", null, p.agents.join(", ")), " ", p.condition && tag(...CONDITIONS[p.condition])),
+        h("p.path", null, p.path), p.link && h("p.path", null, "→ ", p.link)), placeActions(p)))),
+      g && skill.description && h("details", null, h("summary", null, h("span.more", null, "Xem mô tả gốc dành cho AI")), h("p.small", null, skill.description)));
+  }
+
+  function skillsPage() {
+    const own = state.data.skills.filter(kitSkill);
+    let current = state.data.skills.find((s) => s.name === state.skill);
+    if (current && !kitSkill(current)) state.all = true;
+    const shown = () => (state.all ? state.data.skills : own).filter((s) =>
+      fold([s.name, s.guide && s.guide.title, s.guide && s.guide.keywords, s.description].join(" ")).includes(fold(state.find.trim())));
+    if (!current) current = shown()[0];
+    const picker = h("ul.rows.picker");
+    const detail = h("div", { "aria-live": "polite" });
+    const draw = () => {
+      const rows = shown();
+      picker.replaceChildren(...(rows.length ? rows.map((s) => h("li", null, h("button", { type: "button", "aria-current": s === current ? "true" : null,
+        onclick: () => { current = s; state.skill = s.name; const top = picker.scrollTop; draw(); picker.scrollTop = top; picker.querySelector("[aria-current]").focus(); } },
+      s.guide ? s.guide.title : s.name, h("span", null, s.guide ? s.name : SOURCES[s.source])))) : [h("li.row", null, h("p.muted", null, "Không có skill nào khớp."))]));
+      detail.replaceChildren(skillDetail(current));
+    };
+    draw();
+    const mode = (all, label) => h("button", { type: "button", "aria-pressed": String(state.all === all), onclick: () => { state.all = all; state.skill = null; render(); } }, label);
+    return h("div", null,
+      h("div.head", null, h("h2", null, "Skill"), h("div.seg", { role: "group", "aria-label": "Phạm vi" },
+        mode(false, `Skill BA (${own.length})`), mode(true, `Tất cả trong thư mục cá nhân (${state.data.skills.length})`)),
+      h("p", null, "Skill là bản hướng dẫn dạy AI làm một việc đúng quy trình. Bạn không cần gọi tên skill, chỉ cần nói việc cần làm.")),
+      h("div.split", null, h("div", null,
+        h("input", { type: "search", "aria-label": "Tìm skill", placeholder: "Tìm skill", value: state.find, oninput: (e) => { state.find = e.target.value; draw(); } }),
+        picker), detail));
+  }
+
+  // ---------- Dự án ----------
+
+  function projectsPage() {
+    const error = h("p.error-text", { role: "alert" });
+    const input = h("input", { type: "text", "aria-label": "Đường dẫn thư mục dự án", placeholder: "Dán đường dẫn thư mục dự án", autocomplete: "off", spellcheck: "false" });
+    const add = async (e) => {
+      e.preventDefault();
+      error.textContent = "";
+      try {
+        state.projects = (await api("/api/projects/add", { path: input.value })).projects;
+        render();
+        toast("Đã thêm dự án.");
+      } catch (err) {
+        if (!state.ended) error.textContent = err.message;
+      }
+    };
+    const hide = (e, p) => act(e, async () => {
+      state.projects = (await api("/api/projects/hide", { id: p.id })).projects;
+      render();
+      toast("Đã bỏ khỏi danh sách. Thư mục và bộ nhớ của dự án vẫn còn nguyên.");
+    });
+    const states = { missing: "Không tìm thấy thư mục", empty: "Chưa có bộ nhớ" };
+    return h("div", null, h("div.head", null, h("h2", null, "Dự án"),
+      h("p", null, "Các dự án có bộ nhớ trên máy này. Dự án tự hiện ở đây khi agent dùng bộ nhớ của nó.")),
+    state.projects.length ? h("ul.rows", null, state.projects.map((p) => h("li.row", null,
+      h("div", null, h("h3", null, p.name, " ", p.state !== "ok" && tag(states[p.state], "warn")), h("p.path", null, p.path),
+        h("p.muted.small", null, p.state === "ok" ? `${p.facts} điều đã ghi, gồm cả bản cũ · dùng gần nhất ${when(p.used)}`
+          : p.state === "missing" ? "Có thể thư mục đã được chuyển hoặc đổi tên. Dán đường dẫn mới ở dưới để thêm lại." : "Thư mục còn, nhưng không thấy .ba-os.")),
+      h("div.actions", null, p.state === "ok" && button("Mở bộ nhớ", (e) => openProject(e, p), "primary"), button("Bỏ khỏi danh sách", (e) => hide(e, p), "quiet")))))
+      : h("div.empty", null, h("p", null, h("b", null, "Chưa có dự án nào.")),
+        h("p", null, "Mở thư mục dự án bằng agent rồi nhắn câu dưới đây. Dự án sẽ hiện ở trang này."),
+        h("p.sample", null, "Khởi tạo bộ nhớ cho dự án này và ghi lại những điều đã chốt, cho tôi duyệt trước khi ghi."),
+        h("div.actions", null, button("Sao chép câu mẫu", () => copy("Khởi tạo bộ nhớ cho dự án này và ghi lại những điều đã chốt, cho tôi duyệt trước khi ghi.")))),
+    h("section", null, h("h3", null, "Thêm dự án có sẵn"), h("form.add", { onsubmit: add }, input, h("button", { type: "submit" }, "Thêm")), error));
+  }
+
+  // ---------- Bộ cài ----------
+
+  function agentState(a) {
+    if (!a.installed) return tag("Chưa cài");
+    if (!a.readable) return tag("Không đọc được sổ cài đặt", "error");
+    const parts = [a.files, a.company && a.company.files].filter(Boolean);
+    const count = (key) => parts.reduce((n, f) => n + (Array.isArray(f[key]) ? f[key].length : f[key]), 0);
+    if (count("missing")) return tag(`Thiếu ${count("missing")} file`, "error");
+    if (a.company && !a.company.readable) return tag("Không đọc được phần công ty", "error");
+    if (count("modified")) return tag(`${count("modified")} file bị sửa`, "warn");
+    if (count("unknown")) return tag(`${count("unknown")} file chưa kiểm tra được`, "warn");
+    return tag(`Đủ ${count("total")} file, nguyên vẹn`, "ok");
+  }
+
+  function changed(a) {
+    const rows = [["Thiếu", "missing"], ["Bị sửa", "modified"]].flatMap(([label, key]) =>
+      [a.files, a.company && a.company.files].filter(Boolean).flatMap((f) => f[key].map((path) => `${label}: ~/${path}`)));
+    return rows.length > 0 && h("details", null, h("summary", null, h("span.more", null, "Xem danh sách")), h("ul.files", null, rows.map((r) => h("li.path", null, r))));
+  }
+
+  function yes(value, kind) {
+    return value === null ? tag("Chưa rõ") : value ? tag("Có", kind) : h("span.muted", null, "Không");
+  }
+
+  function table(headers, rows) {
+    return h("div.scroll", null, h("table", null, h("thead", null, h("tr", null, headers.map((t) => h("th", { scope: "col" }, t)))),
+      h("tbody", null, rows.map((cells) => h("tr", null, cells.map((c, i) => h(i ? "td" : "th", i ? null : { scope: "row" }, c)))))));
+  }
+
+  function askConsent(c) {
+    return new Promise((resolve) => {
+      const dialog = $("consent");
+      $("consent-title").textContent = `Cho ${c.name} đọc các câu bạn đã gõ?`;
+      $("consent-text").textContent = state.data.notice;
+      const done = (answer) => { dialog.onclose = null; dialog.close(); resolve(answer); };
+      $("consent-yes").onclick = () => done(true);
+      $("consent-no").onclick = () => done(false);
+      dialog.onclose = () => resolve(false);
+      dialog.showModal();
+      $("consent-no").focus();
+    });
+  }
+
+  function consentRow(c) {
+    const flip = async (e) => {
+      const target = e.currentTarget;
+      if (!c.on && !(await askConsent(c))) return;
+      await act({ currentTarget: target }, async () => {
+        Object.assign(c, await api("/api/consent", { agent: c.agent, on: !c.on }));
+        render();
+        toast(c.on ? `${c.name} được đọc lịch sử chat.` : `Đã tắt quyền đọc lịch sử chat của ${c.name}.`);
+      });
+    };
+    return h("li.row", null, h("div", null, h("b", null, c.name),
+      h("p.muted.small", null, !c.readable ? "Không đọc được trạng thái đã lưu." : c.on && c.since ? "Bạn cho phép ngày " + c.since.split("-").reverse().join("/") + "." : c.on ? "Đang cho phép." : "Chưa cho phép."),
+      c.blocked && h("p.small", null, c.blocked)),
+    h("button.switch", { type: "button", role: "switch", "aria-checked": String(c.on), "aria-label": "Cho " + c.name + " đọc lịch sử chat", disabled: Boolean(c.blocked) || !c.readable, onclick: flip }, h("i"), c.on ? "Bật" : "Tắt"));
+  }
+
+  function tokenRow(t) {
+    const permission = { private: "Chỉ tài khoản của bạn đọc được", unknown: "Chưa kiểm tra được quyền đọc file" }[t.permission];
+    return h("li.row", null, h("div", null, h("h3", null, t.label, " ", t.exists ? tag("Có file", "ok") : tag("Chưa có file")),
+      h("p.path", null, t.path),
+      h("p.muted.small", null, t.exists ? [t.permission !== "open" && [permission, " · "], "Sửa lần cuối ", when(t.saved)] : t.help),
+      t.warnings.map((w) => h("p.error-text", null, w))), placeActions(t));
+  }
+
+  function setupPage() {
+    const d = state.data;
+    const outside = d.skills.filter((s) => s.source === "external");
+    const made = d.skills.filter((s) => s.source === "habit").length;
+    const section = (title, note, ...body) => h("section", null, h("div.head", null, h("h2", null, title), note && h("p", null, note)), body);
+    const l = d.launcher;
+    return h("div", null,
+      section("Tình trạng", "So từng file trên máy với bản lúc cài. Trang này không lên mạng nên không biết có bản mới hay chưa.",
+        table(["Agent", "Tình trạng", "Phiên bản", "Cài gần nhất", "Quay lại bản trước"], d.agents.map((a) => [
+          a.name, [agentState(a), a.readable && changed(a)], a.version ? [a.version, a.company && h("span.muted", null, " + công ty")] : "–", a.installed ? when(a.installed_at) : "–",
+          a.restore ? "Có bản lưu trước lần cài gần nhất" : "–"])),
+        h("p.note", null, "Muốn cập nhật, bật tắt agent hoặc quay lại bản trước, mở thư mục bộ cài bằng agent rồi nhắn việc cần làm, ví dụ: “Cập nhật bộ này, cho tôi xem trước thay đổi.”")),
+      section("Công cụ và quyền riêng tư", "Công cụ là chương trình nhỏ mà skill gọi tới. Các công cụ chạy ngay trên máy, nhưng nội dung agent đọc vẫn có thể được gửi tới nhà cung cấp AI.",
+        table(["Công cụ", "Dùng bởi", "Tự kết nối mạng", "Đọc lịch sử chat", "Ghi ra hệ thống ngoài"], d.packs.map((p) => [
+          [p.title, h("p.path", null, [p.title === p.name ? "" : p.name, p.versions.join(", ")].filter(Boolean).join(" ")), p.origin === "external" && tag("Bộ cài không quản lý", "warn")],
+          p.used_by.length ? h("div.links", null, p.used_by.map(skillButton)) : h("span.muted", null, p.name === "control-panel" ? "Bạn mở khi cần" : "Agent gọi khi cần"),
+          yes(p.network), yes(p.history, "warn"), yes(p.external_write, "warn")]))),
+      d.consent.length > 0 && section("Cho phép đọc lịch sử chat", "Chỉ dùng để tìm việc bạn hay lặp lại và gợi ý biến thành skill. Mỗi agent có công tắc riêng.",
+        h("ul.rows", null, d.consent.map(consentRow))),
+      d.tokens.length > 0 && section("Token", "Trang chỉ xem file có tồn tại hay không, không đọc và không hiện nội dung. Có file chưa có nghĩa là token còn dùng được.",
+        h("ul.rows", null, d.tokens.map(tokenRow))),
+      section("Skill ngoài bộ cài", null, made > 0 && h("p", null, `Có ${made} skill bạn tạo từ việc hay lặp lại.`), h("p", null, outside.length
+        ? [`Có ${outside.length} skill khác trong thư mục cá nhân không do bộ cài quản lý, gồm đồ bạn tự gắn thêm hoặc do công cụ khác đặt vào. Bộ cài không cập nhật và không gỡ các skill này. `, button("Xem danh sách", () => { state.all = true; state.skill = outside[0].name; go("skills"); }, "link")]
+        : "Không thấy skill nào ngoài bộ cài trong thư mục cá nhân.")),
+      section("File nằm ở đâu", null, h("div.rows", null, d.locations.map((g) => h("details.fold", null,
+        h("summary", null, g.title, h("span.muted.small", null, g.note), icon("down", "chevron")),
+        g.rows.map((r) => h("div.row", null, h("div", null, h("p", null, r.label, " ", !r.exists && tag("Không thấy", "warn")), h("p.path", null, r.path)), placeActions(r))))))),
+      section("Biểu tượng mở nhanh", null, !l.supported ? h("p", null, "Bản này chưa tạo được biểu tượng trên hệ điều hành của bạn. Hãy nhắn agent: “Mở bảng điều khiển.”")
+        : h("div", null, h("p", null, l.created ? "Đã có biểu tượng “Bảng điều khiển BA”." : "Chưa có biểu tượng. Bạn cũng có thể nhắn agent: “Mở bảng điều khiển.”"),
+          l.partial && h("p.error-text", null, "Có chỗ chưa tạo được: " + l.partial + "."),
+          h("div.actions", null, button(l.created ? "Tạo lại biểu tượng" : "Tạo biểu tượng", (e) => changeLauncher(e, "create")), l.created && button("Gỡ biểu tượng", (e) => changeLauncher(e, "remove"), "quiet")))));
+  }
+
+  // ---------- điều hướng ----------
+
+  const pageName = () => (PAGES.includes(location.hash.slice(1)) ? location.hash.slice(1) : "start");
+
+  function go(page) {
+    if (pageName() === page) navigate();
+    else location.hash = page;
+  }
+
+  function render() {
+    if (state.ended || !state.data) return;
+    const page = pageName();
+    document.querySelectorAll(".topbar nav a").forEach((a) => (a.dataset.page === page ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
+    $("checked").textContent = "Kiểm tra lúc " + new Date(state.data.checked_at).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
+    main.replaceChildren({ start: startPage, skills: skillsPage, projects: projectsPage, setup: setupPage }[page]());
+  }
+
+  function navigate() {
+    if (state.ended) return;
+    render();
+    window.scrollTo(0, 0);
+    main.focus({ preventScroll: true });
+  }
+
+  async function load() {
+    const [data, projects] = await Promise.all([api("/api/inventory"), api("/api/projects")]);
+    state.data = data;
+    state.projects = projects.projects;
+    main.removeAttribute("aria-busy");
+    render();
+  }
+
+  async function init() {
+    const key = new URLSearchParams(location.hash.slice(1)).get("k");
+    if (key) history.replaceState(null, "", location.pathname);
+    try { state.token = sessionStorage.getItem(TOKEN); } catch (_err) { /* trình duyệt chặn lưu phiên */ }
+    if (key) {
+      const response = await fetch("/api/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key }) }).catch(() => null);
+      if (response && response.ok) {
+        state.token = (await response.json()).token;
+        try { sessionStorage.setItem(TOKEN, state.token); } catch (_err) { /* giữ trong bộ nhớ trang */ }
+      }
+    }
+    if (!state.token) return stop("Cần mở lại bảng điều khiển", "Đường dẫn này chỉ dùng được một lần.");
+    addEventListener("hashchange", navigate);
+    $("refresh").addEventListener("click", (e) => act(e, async () => { await load(); toast("Đã kiểm tra lại."); }));
+    $("close").addEventListener("click", (e) => act(e, async () => { await api("/api/close", {}); stop("Đã đóng bảng điều khiển", "Bạn có thể đóng thẻ này."); }));
+    try {
+      await load();
+      if (pageName() === "start") $("ask").focus();
+    } catch (err) {
+      if (!state.ended) main.replaceChildren(h("div.stop", null, h("h2", null, "Chưa kiểm tra được bộ cài"), h("p", null, err.message), h("p", null, button("Thử lại", () => location.reload(), "primary"))));
+    }
+    return undefined;
+  }
+
+  init();
+})();

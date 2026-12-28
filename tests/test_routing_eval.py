@@ -39,11 +39,11 @@ class RoutingTests(unittest.TestCase):
     def test_dataset_exact_counts_and_unique_prompts(self):
         data = self.data()
         self.assertTrue(routing.validate_dataset(data))
-        self.assertEqual(len(data['dev']), 81)
+        self.assertEqual(len(data['dev']), 82)
         self.assertEqual(len(data['held_out']), 68)
         self.assertEqual(sum(p['expected_skill'] is None for p in data['dev']), 19)
         self.assertEqual(sum(p['expected_skill'] is None for p in data['held_out']), 16)
-        self.assertEqual(len({p['prompt'] for rows in data.values() for p in rows}), 149)
+        self.assertEqual(len({p['prompt'] for rows in data.values() for p in rows}), 150)
 
     def test_dataset_bad_count_duplicate_id_and_unknown_label(self):
         data = self.data()

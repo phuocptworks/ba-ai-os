@@ -52,7 +52,7 @@ RUNTIME_GROUPS = {
     'both': ('claude-code', 'antigravity'),
     'all': tuple(RUNTIME_LAYOUTS),
 }
-DEFAULTS = ['local-memory', 'test-data-factory', 'csv-json-tracker', 'office-docs', 'spec-validators']
+DEFAULTS = ['local-memory', 'test-data-factory', 'csv-json-tracker', 'office-docs', 'spec-validators', 'control-panel']
 MANAGED_KEY = 'ba_ai_os_managed'
 CORE_SKILLS = ('ba-requirement-spec', 'ba-work-item-intake', 'ba-backlog-audit',
                'ba-verify-and-demo', 'ba-weekly-status',
@@ -575,6 +575,8 @@ def collect_post_hashes(home, managed, previous, skipped, runtime='claude-code',
 def sync(repo, home, dry_run=False, force=False, runtime=None):
     selected = runtimes(read_profile(repo), runtime)
     run_independently(selected, lambda rt: sync_runtime(repo, home, dry_run, force, rt))
+    if not dry_run and 'control-panel' in read_profile(repo).get('enabled_packs', []):
+        print('Xem bộ cài, skill và dự án: mở Claude Code, Codex hoặc Antigravity rồi nhắn "Mở bảng điều khiển".')
 
 
 def sync_runtime(repo, home, dry_run=False, force=False, runtime='claude-code'):

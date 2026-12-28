@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bảng điều khiển BA</title>
+  <link rel="icon" href="./icon.svg">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1><img src="./icon.svg" width="24" height="24" alt="">Bảng điều khiển BA</h1>
+    <nav aria-label="Các trang">
+      <a href="#start" data-page="start">Bắt đầu</a>
+      <a href="#skills" data-page="skills">Skill</a>
+      <a href="#projects" data-page="projects">Dự án</a>
+      <a href="#setup" data-page="setup">Bộ cài</a>
+    </nav>
+    <div class="topbar-actions">
+      <span id="checked" class="muted"></span>
+      <button id="refresh" type="button">Kiểm tra lại</button>
+      <button id="close" type="button" class="quiet">Đóng</button>
+    </div>
+  </header>
+  <main id="main" tabindex="-1" aria-busy="true"><p class="loading">Đang kiểm tra bộ cài trên máy…</p></main>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <dialog id="consent" aria-labelledby="consent-title">
+    <h2 id="consent-title"></h2>
+    <p id="consent-text"></p>
+    <p>Bạn tắt lại được bất cứ lúc nào ở trang này.</p>
+    <div class="actions"><button id="consent-yes" type="button" class="primary">Cho phép</button><button id="consent-no" type="button">Không cho phép</button></div>
+  </dialog>
+  <script src="./app.js"></script>
+</body>
+</html>
