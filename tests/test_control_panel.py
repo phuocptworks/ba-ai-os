@@ -137,12 +137,87 @@ class InventoryTests(Base):
 
     def test_unreadable_state_is_never_green(self):
         self.install('claude-code')
-        for text in ('{hỏng', '[]', '{"managed_files": []}', '{"managed_files": {"../ngoai": "x", "/etc/passwd": "y"}}'):
+        for text in ('{hỏng', '[]', '{"managed_files": []}', '{"ba_ai_os_version": "1", "enabled_packs": [], "managed_files": {}}', '{"managed_files": {"../ngoai": "x", "/etc/passwd": "y"}}'):
             (self.home/'.ai-os/managed-state.json').write_text(text, encoding='utf-8')
             data = self.collect(); agent = data['agents'][0]
             self.assertTrue(agent['installed'])
-            self.assertTrue(not agent['readable'] or agent['files']['unknown'] == 2, text)
-            self.assertIn(data['attention'][0]['level'], ('error', 'warn'), text)
+            self.assertFalse(agent['readable'], text)
+            self.assertEqual(data['attention'][0]['level'], 'error', text)
+
+    def edit_state(self, change):
+        path = self.home/'.ai-os/managed-state.json'
+        state = json.loads(path.read_text(encoding='utf-8')); change(state)
+        path.write_text(json.dumps(state), encoding='utf-8')
+
+    def test_linked_parent_and_pipe_are_not_read(self):
+        self.install('claude-code')
+        memory = self.home/'.claude/skills/ba-memory/SKILL.md'; memory.unlink()
+        if hasattr(os, 'mkfifo'):
+            os.mkfifo(memory)
+        packs = self.home/'.claude/ba-ai-os/packs'; packs.rename(self.home/'noi-khac'); os.symlink(self.home/'noi-khac', packs)
+        files = self.collect()['agents'][0]['files']
+        self.assertTrue(files['unknown'] and all('/packs/' in f for f in files['unknown']))
+        self.assertIn('.claude/skills/ba-memory/SKILL.md', files['modified'] + files['missing'])
+
+    def test_consent_record_follows_the_tools_rules(self):
+        shutil.copytree(ROOT/'packs/tools/habit-to-skill', self.home/'.codex/ba-ai-os/packs/habit-to-skill')
+        folder = self.home/'.ai-os/habit-to-skill/codex'; folder.mkdir(parents=True)
+        for text in ('{"consent": true}', '{"consent": true, "agent": "codex", "decisions": []}'):
+            (folder/'state.json').write_text(text, encoding='utf-8')
+            data = self.collect()
+            self.assertEqual((data['consent'][0]['readable'], data['consent'][0]['on']), (False, False))
+            self.assertIn('quyền đọc lịch sử', ' '.join(i['text'] for i in data['attention']))
+
+    def test_lost_record_beside_another_agent(self):
+        self.install()
+        (self.home/'.ai-os/managed-state.json').unlink()
+        data = self.collect()
+        self.assertTrue(data['agents'][0]['orphan'])
+        self.assertIn('mất sổ', data['attention'][0]['text'])
+
+    def test_record_cannot_point_outside_the_kit(self):
+        self.install('claude-code')
+        token = self.home/'.kin/token'; token.parent.mkdir(); token.write_text('BI-MAT', encoding='utf-8')
+        self.edit_state(lambda s: s['managed_files'].update({'.kin/token': 'x'}))
+        self.company([{'label': 'Token', 'path': '~/.kin/token'}])
+        (self.home/'.claude/skills/tro-token').mkdir()
+        os.symlink(token, self.home/'.claude/skills/tro-token/SKILL.md')
+        opened = []; real = io.open; reader = Path.read_bytes
+        def spy(path, *args, **kw):
+            opened.append(os.path.realpath(path)); return real(path, *args, **kw)
+        def spy_bytes(path):
+            opened.append(os.path.realpath(path)); return reader(path)
+        with patch('builtins.open', spy), patch.object(io, 'open', spy), patch.object(Path, 'read_bytes', spy_bytes):
+            data = self.collect()
+        self.assertTrue(opened)
+        self.assertNotIn(str(token), opened)
+        self.assertEqual(data['agents'][0]['files']['unknown'], ['.kin/token'])
+
+    def test_wrong_types_do_not_break_the_page(self):
+        self.install('claude-code')
+        self.edit_state(lambda s: s.update(skipped_skills={'ba-memory': ['x']}, last_backup_dir=5))
+        self.company(5)
+        self.assertEqual(self.collect()['tokens'], [])
+        self.company([{'path': '~/a', 'used_by': 3}])
+        self.assertEqual(self.collect()['tokens'][0]['used_by'], [])
+        (self.home/'.claude/ba-ai-os-company/presets/panel.json').write_text('{hỏng', encoding='utf-8')
+        self.assertIn('panel.json', ' '.join(i['text'] for i in self.collect()['attention']))
+        with patch.object(inventory, 'HERE', self.base/'khong-co'):
+            data = self.collect()
+        self.assertTrue(data['skills'])
+        self.assertIn('danh mục', ' '.join(i['text'] for i in data['attention']))
+
+    @unittest.skipUnless(os.name == 'posix' and os.getuid(), 'quyền file kiểu POSIX')
+    def test_inaccessible_folders_stay_on_their_own_row(self):
+        self.install('claude-code')
+        locked = self.skill('.claude/skills', 'khoa')
+        kit = self.home/'.claude/skills/ba-memory/SKILL.md'
+        hidden = self.skill('kin', 'xa'); os.symlink(hidden, self.home/'.claude/skills/tro-toi')
+        for path in (locked, kit, hidden.parent):
+            path.chmod(0); self.addCleanup(path.chmod, 0o700)
+        found = {s['name']: s['places'][0]['condition'] for s in self.collect()['skills']}
+        self.assertEqual([found[n] for n in ('khoa', 'ba-memory', 'tro-toi')], ['unknown']*3)
+        self.assertEqual(found['ba-weekly-status'], 'ok')
 
     def test_source_comes_from_records_not_from_the_name(self):
         self.install('claude-code')
@@ -272,6 +347,37 @@ class ProjectTests(Base):
         registry.add(str(path))
         self.assertEqual(len(registry.list()), 1)
 
+    @unittest.skipUnless(os.name == 'posix' and os.getuid(), 'quyền file kiểu POSIX')
+    def test_inaccessible_project_can_still_be_hidden(self):
+        outer = self.base/'khoa'; path = outer/'du-an'; (path/'.ba-os').mkdir(parents=True)
+        registry = projects.Projects(self.home); key = registry.add(str(path)); registry.add(str(self.project()))
+        outer.chmod(0); self.addCleanup(outer.chmod, 0o700)
+        self.assertEqual({p['state'] for p in registry.list()}, {'ok', 'unreadable'})
+        with self.assertRaises(projects.ProjectError):
+            registry.path(key)
+        registry.hide(key)
+        self.assertEqual(len(registry.list()), 1)
+
+    def test_quotes_in_folder_name(self):
+        path = self.project("Dự án 'A'"); registry = projects.Projects(self.home)
+        for text in (str(path), f'"{path}"', f"'{path}'"):
+            registry.add(text)
+        self.assertEqual(len(registry.list()), 1)
+
+    def test_no_home_folder_does_not_break_memory(self):
+        with patch.object(sys, 'path', [str(MEMORY.parent), *sys.path]):
+            record = module('panel_memory_projects', 'packs/tools/local-memory/memory_projects.py').record
+        path = self.project()
+        with patch.object(Path, 'home', side_effect=RuntimeError):
+            record(type('Memory', (), {'project_root': path, 'root': path/'.ba-os'}))
+
+    def test_damaged_entry_is_repaired_by_next_use(self):
+        path = self.project(); registry = projects.Projects(self.home); key = registry.add(str(path))
+        (registry.folder/(key+'.json')).write_text('{hỏng', encoding='utf-8')
+        self.assertEqual((registry.list(), registry.damaged), ([], 1))
+        self.cli(path, 'add', '--text', 'x', '--source', 'y')
+        self.assertEqual((len(registry.list()), registry.damaged), (1, 0))
+
     def test_moved_folder_stays_visible(self):
         path = self.project(); registry = projects.Projects(self.home); key = registry.add(str(path))
         path.rename(self.base/'ten-moi')
@@ -304,6 +410,56 @@ class LauncherTests(Base):
             launcher.create(self.home, 'linux')
         self.assertEqual(entry.read_text(encoding='utf-8'), 'của người dùng')
 
+    def test_damaged_record_does_not_strand_the_icon(self):
+        for change in (lambda p: p.write_text('{hỏng', encoding='utf-8'), lambda p: p.unlink()):
+            launcher.create(self.home, 'linux')
+            change(self.home/'.ai-os/panel/launcher.json')
+            self.assertTrue(launcher.status(self.home, 'linux')['created'])
+            launcher.create(self.home, 'linux')
+            change(self.home/'.ai-os/panel/launcher.json')
+            launcher.remove(self.home, 'linux')
+            self.assertFalse((self.home/'.local/share/applications/ba-control-panel.desktop').exists())
+
+    def test_replaced_icon_belongs_to_the_user(self):
+        entry = Path(launcher.create(self.home, 'linux')['files'][0])
+        entry.write_text('của người dùng', encoding='utf-8')
+        with self.assertRaises(launcher.LauncherError):
+            launcher.create(self.home, 'linux')
+        launcher.remove(self.home, 'linux')
+        self.assertEqual(entry.read_text(encoding='utf-8'), 'của người dùng')
+
+    def test_links_are_not_followed(self):
+        entry = Path(launcher.create(self.home, 'linux')['files'][0])
+        other = self.home/'khac.desktop'; entry.rename(other); os.symlink(other, entry); before = other.read_bytes()
+        with self.assertRaises(launcher.LauncherError):
+            launcher.create(self.home, 'linux')
+        self.assertEqual(other.read_bytes(), before)
+        entry.unlink(); root = self.home/'.ai-os/panel'; root.rename(self.home/'that'); os.symlink(self.home/'that', root)
+        with self.assertRaises(launcher.LauncherError):
+            launcher.remove(self.home, 'linux')
+        self.assertTrue((self.home/'that/launch.py').exists())
+
+    def test_awkward_home_keeps_ownership(self):
+        home = self.base/'nhà a "b" $c 50%'; home.mkdir()
+        launcher.create(home, 'linux')
+        (home/'.ai-os/panel/launcher.json').unlink()
+        self.assertTrue(launcher.status(home, 'linux')['created'])
+
+    def test_windows_icon_is_recognised_without_record(self):
+        icon = self.home/'x.lnk'
+        icon.write_bytes(b'L\0' + f'-B "{self.home/".ai-os/panel/launch.py"}"'.encode('utf-16-le'))
+        self.assertTrue(launcher.own(self.home, icon))
+        icon.write_bytes('chương trình khác'.encode('utf-16-le'))
+        self.assertFalse(launcher.own(self.home, icon))
+
+    def test_windows_old_python_is_not_chosen(self):
+        calls = []
+        def writer(path, *args):
+            calls.append(args); path.write_text('lnk', encoding='utf-8')
+        self.windows(writer, suitable=False)
+        self.assertNotIn('pyw.exe', calls[0][0])
+        self.assertTrue(calls[0][1].startswith('-B "'))
+
     def test_remove_ignores_tampered_record(self):
         precious = self.home/'quan-trong.txt'; precious.write_text('x', encoding='utf-8')
         folder = self.home/'.ai-os/panel'; folder.mkdir(parents=True)
@@ -316,12 +472,13 @@ class LauncherTests(Base):
         line = next(l for l in launcher.desktop_entry(self.home, script, 'i').splitlines() if l.startswith('Exec='))
         self.assertIn('50%% \\\\"x\\\\" \\\\$HOME', line)
 
-    def windows(self, writer, real=None):
+    def windows(self, writer, real=None, suitable=True):
         folders = {'B4BFCC3A-DB2C-424C-B029-7FE99A87C641': self.home/'Desktop', 'A77F5D77-2E2B-44C3-A6A2-ABA601054A51': self.home/'Programs'}
         for folder in folders.values():
             folder.mkdir(exist_ok=True)
         with patch.object(launcher, 'known_folder', folders.get), patch.object(launcher, 'write_shortcut', writer), \
                 patch.object(launcher.shutil, 'which', return_value='C:\\Windows\\pyw.exe'), \
+                patch.object(launcher, 'suitable', return_value=suitable), \
                 patch.object(launcher.os.path, 'realpath', real or (lambda p: str(p))):
             return launcher.create(self.home, 'win32')
 
@@ -351,15 +508,41 @@ class LauncherTests(Base):
         with self.assertRaises(launcher.LauncherError):
             launcher.create(self.home, 'darwin')
 
+    def test_version_order_and_help_page_address(self):
+        found = []
+        for text in ('1.0-beta.2', '1.0.0', '1.0.1', '1.10'):
+            (self.base/'pack.json').write_text(json.dumps({'version': text}), encoding='utf-8')
+            found.append(launch.version(str(self.base)))
+        self.assertEqual(found, sorted(found))
+        odd = self.base/'nhà #1 50%'; odd.mkdir()
+        with patch.object(launch, 'HERE', str(odd)), patch.object(launch.webbrowser, 'open', side_effect=launch.webbrowser.Error) as opened:
+            launch.explain('lỗi')
+        self.assertIn('%231%2050%25', opened.call_args[0][0])
+
+    def test_locked_file_is_retried(self):
+        real = os.replace; calls = []
+        def busy(*args):
+            calls.append(args)
+            if len(calls) < 3:
+                raise PermissionError
+            real(*args)
+        with patch.object(launcher.os, 'replace', busy):
+            launcher.write(self.base/'a', b'x')
+        self.assertEqual((self.base/'a').read_bytes(), b'x')
+
     def test_launch_picks_newest_copy_and_explains_failure(self):
         for base, version in (('.claude', '1.0.0'), ('.codex', '1.10.0'), ('.gemini', '1.9.0')):
             folder = self.home/base/'ba-ai-os/packs/control-panel'; folder.mkdir(parents=True)
             (folder/'pack.json').write_text(json.dumps({'version': version}), encoding='utf-8')
+            for part in launch.PARTS:
+                (folder/part).parent.mkdir(exist_ok=True); (folder/part).write_text('x', encoding='utf-8')
             (folder/'panel.py').write_text('import sys; print("chạy", sys.argv)\nsys.exit(0)', encoding='utf-8')
         stable = self.home/'.ai-os/panel'; stable.mkdir(parents=True)
         shutil.copy(PACK/'launch.py', stable)
         with patch.object(launch, 'HOME', str(self.home)), patch.object(launch, 'HERE', str(stable)), patch.object(launch.webbrowser, 'open') as opened:
             self.assertIn('.codex', launch.find())
+            (self.home/'.codex/ba-ai-os/packs/control-panel/inventory.py').unlink()
+            self.assertIn('.gemini', launch.find())
             for base in ('.claude', '.codex', '.gemini'):
                 shutil.rmtree(self.home/base)
             self.assertEqual(launch.main(), 1)
@@ -442,6 +625,25 @@ class ServerTests(Base):
         memory.closing = True; thread.join(10)
         self.assertNotEqual(self.call('POST', '/api/projects/open', {'id': key})[1]['url'], first)
 
+    def test_reopen_while_the_old_page_is_shutting_down(self):
+        key = self.call('POST', '/api/projects/add', {'path': str(self.project())})[1]['id']
+        self.call('POST', '/api/projects/open', {'id': key})
+        old, thread = self.server.opened[key]
+        entered = threading.Event(); release = threading.Event(); close = old.server_close
+        def slow():
+            entered.set(); release.wait(10); close()
+        old.server_close = slow; old.touched = -10**9
+        self.assertTrue(entered.wait(10))
+        threading.Timer(.3, release.set).start()
+        url = self.call('POST', '/api/projects/open', {'id': key})[1]['url']
+        self.assertNotIn(old.host, url)
+        self.assertFalse(thread.is_alive())
+
+    def test_permanent_gemini_home_does_not_block_consent(self):
+        shutil.copytree(ROOT/'packs/tools/habit-to-skill', self.home/'.codex/ba-ai-os/packs/habit-to-skill')
+        with patch.dict(os.environ, GEMINI_HOME=str(self.home/'.gemini')):
+            self.assertEqual(self.call('POST', '/api/consent', {'agent': 'codex', 'on': True})[0], 200)
+
     def test_memory_page_keeps_panel_alive_then_both_stop(self):
         key = self.call('POST', '/api/projects/add', {'path': str(self.project())})[1]['id']
         self.call('POST', '/api/projects/open', {'id': key})
@@ -462,6 +664,15 @@ class ServerTests(Base):
         with patch.dict(os.environ, CLAUDECODE='1'):
             self.assertEqual(self.call('POST', '/api/consent', {'agent': 'codex', 'on': True})[0], 409)
         self.assertFalse(inventory.Inventory(self.home).consent('codex')['on'])
+
+    @unittest.skipUnless(os.name == 'posix', 'tín hiệu kiểu POSIX')
+    def test_first_interrupt_stops_panel_and_memory(self):
+        code = ('import sys,threading,os,signal,time;sys.path.insert(0,sys.argv[1]);import panel;from pathlib import Path;'
+                's=panel.Server(Path(sys.argv[2]),60);s.open_project(sys.argv[3]);'
+                'threading.Timer(.5,lambda:os.kill(os.getpid(),signal.SIGINT)).start();s.serve()')
+        key = self.call('POST', '/api/projects/add', {'path': str(self.project())})[1]['id']
+        done = subprocess.run([sys.executable, '-B', '-c', code, str(PACK), str(self.home), key], capture_output=True, timeout=15)
+        self.assertEqual(done.returncode, 0, done.stderr)
 
     def test_missing_memory_ui_is_explained(self):
         key = self.call('POST', '/api/projects/add', {'path': str(self.project())})[1]['id']

@@ -98,6 +98,8 @@ class Server(ThreadingHTTPServer):
             # Còn trang bộ nhớ đang mở thì bảng cũng còn, để quay lại được.
             while not self.closing and (self.active or self.memory_open() or time.monotonic()-self.touched < self.idle):
                 self.handle_request()
+        except KeyboardInterrupt:
+            self.close_memory()
         finally:
             self.server_close()
             with self.state:
@@ -105,7 +107,12 @@ class Server(ThreadingHTTPServer):
                 self.state.wait_for(lambda: not self.active)
             # Đóng bảng không cắt ngang trang bộ nhớ; tiến trình chờ các trang đó tự tắt.
             for _, thread in list(self.opened.values()):
-                thread.join()
+                while thread.is_alive():
+                    thread.join(.5)  # Có hạn chờ thì Windows mới nhận được Ctrl+C.
+
+    def close_memory(self):
+        for memory, _ in list(self.opened.values()):
+            memory.closing = True
 
     def handle_error(self, request, client_address):
         pass
@@ -114,11 +121,11 @@ class Server(ThreadingHTTPServer):
         path = Projects(self.home).path(key)
         module = memory_module(self.home)
         server, thread = self.opened.get(key, (None, None))
-        if server and thread.is_alive() and not server.closing:
-            with server.lock:
-                server.key = secrets.token_urlsafe(32)
-                server.touched = time.monotonic()
-                return f'http://{server.host}/#k={server.key}'
+        if server and thread.is_alive():
+            url = server.renew()
+            if url:
+                return url
+            thread.join()  # Trang cũ đang đóng: chờ lượt ghi cuối xong rồi mới mở trang mới.
         server = module.Server(path)
         thread = threading.Thread(target=server.serve, args=(self.idle,))
         thread.start()
@@ -139,12 +146,13 @@ def inventory(server, body=None):
     server.places = found.places
     data['launcher'] = launcher.status(server.home)
     data['catalog'] = {k: v for k, v in found.catalog['skills'].items()}
-    data['notice'] = found.catalog['packs']['habit-to-skill']['notice']
+    data['notice'] = (found.catalog['packs'].get('habit-to-skill') or {}).get('notice')
     return data
 
 
 def list_projects(server, body=None):
-    return {'projects': Projects(server.home).list()}
+    projects = Projects(server.home)
+    return {'projects': projects.list(), 'damaged': projects.damaged}
 
 
 def add_project(server, body):
@@ -166,7 +174,8 @@ def open_folder(server, body):
     if not path or not path.is_dir():
         raise Refused(404, 'Không còn thư mục này. Hãy bấm Kiểm tra lại.')
     if sys.platform == 'win32':
-        os.startfile(str(path))
+        # Dấu gạch cuối giữ Windows không chọn nhầm chương trình trùng tên thư mục, ví dụ X.exe cạnh X.
+        os.startfile(str(path)+os.sep)
     else:
         command = 'open' if sys.platform == 'darwin' else 'xdg-open'
         try:
@@ -186,10 +195,14 @@ def set_consent(server, body):
         raise Refused(404, 'Agent này chưa có công cụ tìm việc lặp lại.')
     if found['blocked']:
         raise Refused(409, found['blocked'])
+    if on and not (Inventory(server.home).catalog['packs'].get('habit-to-skill') or {}).get('notice'):
+        raise Refused(409, 'Không đọc được thông báo riêng tư nên chưa bật được quyền này.')
+    # GEMINI_HOME có thể là cấu hình thường trực, không phải dấu hiệu đang chạy trong Antigravity.
+    environ = {k: v for k, v in os.environ.items() if k != 'GEMINI_HOME'}
     script = server.home/AGENTS[runtime]['base']/'packs/habit-to-skill/habit_scan.py'
     try:
         done = subprocess.run([sys.executable, '-B', str(script), 'consent', 'on' if on else 'off', '--home', str(server.home)],
-                              capture_output=True, encoding='utf-8', errors='replace', timeout=30, stdin=subprocess.DEVNULL, **NO_WINDOW)
+                              capture_output=True, encoding='utf-8', errors='replace', timeout=30, stdin=subprocess.DEVNULL, env=environ, **NO_WINDOW)
     except subprocess.TimeoutExpired:
         raise Refused(500, 'Công cụ không trả lời. Quyền có thể chưa đổi, hãy bấm Kiểm tra lại.') from None
     if done.returncode:
@@ -330,6 +343,8 @@ def run(open_browser=True, idle_minutes=15, home=None):
             opened = False
         if not opened:
             print('Không mở được trình duyệt; hãy tự mở địa chỉ trên.', flush=True)
+            if sys.stdout is None:  # Mở từ biểu tượng Windows: không có cửa sổ để in.
+                launcher.log(server.home, 'Không mở được trình duyệt mặc định.')
 
     print('Bảng điều khiển BA: '+server.url, flush=True)
     print(f'Tự tắt sau {idle_minutes:g} phút không dùng, hoặc bấm Đóng trên trang.', flush=True)
@@ -338,8 +353,7 @@ def run(open_browser=True, idle_minutes=15, home=None):
     try:
         server.serve()
     except KeyboardInterrupt:
-        for memory, _ in server.opened.values():
-            memory.closing = True
+        server.close_memory()
     return 0
 
 

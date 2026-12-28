@@ -9,6 +9,7 @@ import sqlite3
 import tempfile
 
 from inventory import is_link, moment, read_json
+from launcher import write
 
 KEY = re.compile(r'[0-9a-f]{16}')
 
@@ -34,7 +35,7 @@ class Projects:
             return str(path)
 
     def entries(self):
-        found = {}
+        found = {}; self.damaged = 0
         # Chỉ mục có từ trước khi có sổ này; chỉ mở ở chế độ đọc.
         for path in self.files(self.memory/'index', '.sqlite'):
             try:
@@ -55,6 +56,8 @@ class Projects:
                 except OSError:
                     continue
                 found[path.stem] = {'path': data['path'], 'hidden': data.get('hidden') is True, 'used': used}
+            elif status != 'missing':
+                self.damaged += 1
         return found
 
     def files(self, folder, suffix):
@@ -74,7 +77,7 @@ class Projects:
                 continue
             path = Path(entry['path'])
             memory = path/'.ba-os'
-            state = 'missing' if not path.is_dir() else 'empty' if is_link(memory) or not memory.is_dir() else 'ok'
+            state = self.state(path, memory)
             count = 0
             if state == 'ok':
                 try:
@@ -87,35 +90,43 @@ class Projects:
         result.sort(key=lambda p: (p['state'] != 'ok', -p.pop('order')))
         return result
 
+    def state(self, path, memory):
+        """Một thư mục không vào được chỉ ảnh hưởng dòng của nó, không làm hỏng cả trang."""
+        try:
+            os.stat(path)
+            os.stat(memory/'.')
+        except (FileNotFoundError, NotADirectoryError):
+            pass
+        except OSError:
+            return 'unreadable'
+        return 'missing' if not os.path.isdir(path) else 'empty' if is_link(memory) or not os.path.isdir(memory) else 'ok'
+
     def path(self, key):
         entry = self.entries().get(key) if isinstance(key, str) else None
         if not entry:
             raise ProjectError('Không có dự án này trong danh sách.')
         path = Path(entry['path'])
-        if not path.is_dir():
+        if self.state(path, path/'.ba-os') == 'unreadable':
+            raise ProjectError('Không vào được thư mục dự án. Hãy kiểm tra quyền truy cập hoặc ổ đĩa mạng.')
+        if not os.path.isdir(path):
             raise ProjectError('Không tìm thấy thư mục dự án. Có thể thư mục đã được chuyển hoặc đổi tên.')
-        if is_link(path/'.ba-os') or not (path/'.ba-os').is_dir():
+        if is_link(path/'.ba-os') or not os.path.isdir(path/'.ba-os'):
             raise ProjectError('Thư mục này không còn bộ nhớ (.ba-os).')
         return path
 
-    def save(self, path, hidden):
-        self.folder.mkdir(parents=True, exist_ok=True, mode=0o700)
-        if is_link(self.folder):
+    def save(self, path, hidden, key=None):
+        if is_link(self.folder) or is_link(self.memory):
             raise ProjectError('Không ghi danh sách dự án qua liên kết.')
-        target = self.folder/(key_of(path)+'.json')
-        handle, temporary = tempfile.mkstemp(prefix='.panel', dir=self.folder)
-        try:
-            with os.fdopen(handle, 'w', encoding='utf-8') as stream:
-                json.dump({'schema': 1, 'path': str(path), 'hidden': hidden}, stream, ensure_ascii=False)
-            os.replace(temporary, target)
-        except BaseException:
-            os.unlink(temporary)
-            raise
+        self.folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+        target = self.folder/((key or key_of(path))+'.json')
+        write(target, json.dumps({'schema': 1, 'path': str(path), 'hidden': hidden}, ensure_ascii=False).encode())
         return target.stem
 
     def add(self, value):
-        # "Copy as path" của Windows kèm dấu nháy.
-        text = value.strip().strip('"\'').strip() if isinstance(value, str) else ''
+        text = value.strip() if isinstance(value, str) else ''
+        # "Copy as path" của Windows kèm một cặp nháy; nháy lẻ có thể là một phần của tên.
+        if len(text) > 1 and text[0] == text[-1] and text[0] in '"\'':
+            text = text[1:-1].strip()
         if not text or '\x00' in text:
             raise ProjectError('Hãy dán đường dẫn thư mục dự án.')
         if text == '~' or text.startswith(('~/', '~\\')):
@@ -126,9 +137,9 @@ class Projects:
         path = path.resolve()
         if path.name == '.ba-os':
             path = path.parent
-        if not path.is_dir():
-            raise ProjectError('Không tìm thấy thư mục này.')
-        if is_link(path/'.ba-os') or not (path/'.ba-os').is_dir():
+        if not os.path.isdir(path):
+            raise ProjectError('Không tìm thấy hoặc không vào được thư mục này.')
+        if is_link(path/'.ba-os') or not os.path.isdir(path/'.ba-os'):
             raise ProjectError('Thư mục này chưa có bộ nhớ. Mở nó bằng agent rồi nhắn: "Khởi tạo bộ nhớ cho dự án này."')
         return self.save(path, False)
 
@@ -136,4 +147,4 @@ class Projects:
         entry = self.entries().get(key) if isinstance(key, str) else None
         if not entry:
             raise ProjectError('Không có dự án này trong danh sách.')
-        self.save(Path(entry['path']), True)
+        self.save(Path(entry['path']), True, key)

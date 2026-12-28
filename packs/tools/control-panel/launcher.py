@@ -1,16 +1,20 @@
 # SPDX-License-Identifier: MIT
 """Tạo và gỡ biểu tượng mở bảng điều khiển. Có sổ riêng, không thuộc sổ cài của agent nào."""
+import hashlib
 import json
 import os
 from pathlib import Path
 import shutil
 import subprocess
 import sys
+import tempfile
+import time
 
 from inventory import is_link, read_json
 
 HERE = Path(__file__).resolve().parent
 NAME = 'Bảng điều khiển BA'
+NAMES = (NAME+'.lnk', 'ba-control-panel.desktop')
 
 
 class LauncherError(ValueError):
@@ -21,14 +25,72 @@ def folder(home):
     return Path(home)/'.ai-os/panel'
 
 
+def log(home, reason):
+    try:
+        (folder(home)/'panel.log').write_text(time.strftime('%Y-%m-%d %H:%M:%S ')+reason+'\n', encoding='utf-8')
+    except OSError:
+        pass
+
+
+def write(path, content):
+    """Ghi trọn vẹn rồi mới thay, nên không để lại file dở và không ghi xuyên qua liên kết."""
+    handle, temporary = tempfile.mkstemp(prefix='.panel', dir=path.parent)
+    try:
+        with os.fdopen(handle, 'wb') as stream:
+            stream.write(content)
+        for left in range(9, -1, -1):
+            try:
+                os.replace(temporary, path)
+                break
+            except PermissionError:  # Windows: phần mềm diệt virus hoặc Explorer đang giữ file.
+                if not left:
+                    raise
+                time.sleep(.05)
+    except BaseException:
+        try:
+            os.unlink(temporary)
+        except OSError:
+            pass
+        raise
+
+
 def recorded(home):
     data, _ = read_json(folder(home)/'launcher.json')
     files = (data or {}).get('files')
-    return [f for f in files if isinstance(f, str) and Path(f).is_absolute()] if isinstance(files, list) else []
+    return {f: h for f, h in files.items() if Path(f).is_absolute() and Path(f).name in NAMES} if isinstance(files, dict) else {}
+
+
+def content(path):
+    try:
+        return path.read_bytes() if path.is_file() and not is_link(path) and path.stat().st_size < 1024*1024 else None
+    except OSError:
+        return None
+
+
+def own(home, path):
+    """Biểu tượng là của bảng này khi còn đúng nội dung đã ghi, hoặc vẫn mở launch.py của bảng.
+
+    Nhờ vậy sổ hỏng không làm mất dấu biểu tượng, và file người dùng đặt đè lên không bị xóa.
+    """
+    data = content(Path(path))
+    if data is None:
+        return False
+    script = str(folder(home)/'launch.py')
+    return (hashlib.sha256(data).hexdigest() == recorded(home).get(str(path)) or
+            script.encode('utf-16-le') in data or quoted(script).replace('\\', '\\\\').encode() in data)
+
+
+def icons(home, platform):
+    """Biểu tượng đang có của bảng, lấy từ sổ và từ vị trí mặc định."""
+    try:
+        usual = [str(p) for p in targets(home, platform)]
+    except (OSError, ValueError):
+        usual = []
+    return [f for f in dict.fromkeys([*recorded(home), *usual]) if own(home, f)]
 
 
 def status(home, platform=sys.platform):
-    files = [f for f in recorded(home) if os.path.lexists(f)]
+    files = icons(home, platform)
     return {'supported': platform == 'win32' or platform.startswith('linux'), 'created': bool(files), 'files': files,
             'desktop': platform == 'win32'}
 
@@ -71,8 +133,10 @@ def write_shortcut(target, program, arguments, icon, workdir):
         if code < 0:
             raise OSError('Windows từ chối tạo biểu tượng (mã 0x%08X)' % (code & 0xFFFFFFFF))
 
-    ole = ctypes.windll.ole32
+    ole = ctypes.WinDLL('ole32')
     ole.CoInitialize.argtypes = [ctypes.c_void_p]
+    ole.CoInitialize.restype = ctypes.c_long
+    ole.CoUninitialize.restype = None
     ole.CoCreateInstance.argtypes = [ctypes.c_void_p, ctypes.c_void_p, wintypes.DWORD, ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)]
     ole.CoCreateInstance.restype = ctypes.c_long
     started = ole.CoInitialize(None) >= 0
@@ -95,21 +159,34 @@ def write_shortcut(target, program, arguments, icon, workdir):
             ole.CoUninitialize()
 
 
+def suitable(pyw):
+    """pyw có thể chọn một Python cũ hơn bản đang chạy trang này; khi đó biểu tượng sẽ không mở được."""
+    try:
+        return subprocess.run([pyw, '-3', '-c', 'import sys; sys.exit(sys.version_info < (3, 11))'], stdin=subprocess.DEVNULL,
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
 def windows_program():
     """Ưu tiên pyw: nó tự chọn Python mới nhất nên biểu tượng sống qua lần nâng cấp Python."""
     pyw = shutil.which('pyw')
-    if pyw:
+    if pyw and suitable(pyw):
         return pyw, '-3 '
     quiet = Path(sys.executable).with_name('pythonw.exe')
     return str(quiet if quiet.is_file() else sys.executable), ''
 
 
+def quoted(value):
+    # Quy tắc Exec của Desktop Entry: thoát \\ " ` $ trong nháy kép, rồi nhân đôi % và \\.
+    for c in '\\"`$':
+        value = value.replace(c, '\\'+c)
+    return '"' + value.replace('%', '%%') + '"'
+
+
 def desktop_entry(home, script, icon):
-    def quoted(value):
-        # Quy tắc Exec của Desktop Entry: thoát \\ " ` $ trong nháy kép, rồi nhân đôi % và \\.
-        for c in '\\"`$':
-            value = value.replace(c, '\\'+c)
-        return '"' + value.replace('%', '%%') + '"'
+    if any(ord(c) < 32 for c in f'{sys.executable}{script}{icon}'):
+        raise LauncherError('Đường dẫn thư mục cá nhân có ký tự xuống dòng nên không tạo được biểu tượng.')
     command = f'{quoted(sys.executable)} -B {quoted(str(script))}'.replace('\\', '\\\\')
     return ('[Desktop Entry]\nType=Application\nName=' + NAME + '\nComment=Xem tình trạng bộ ba-ai-os và mở bộ nhớ dự án\n'
             'Exec=' + command + '\nIcon=' + str(icon).replace('\\', '\\\\') + '\nTerminal=false\nCategories=Office;\n'
@@ -130,10 +207,9 @@ def targets(home, platform=sys.platform):
 def create(home, platform=sys.platform):
     home = Path(home)
     root = folder(home)
-    old = recorded(home)
     wanted = targets(home, platform)
     for path in wanted:
-        if os.path.lexists(path) and str(path) not in old:
+        if os.path.lexists(path) and not own(home, path):
             raise LauncherError(f'Đã có sẵn "{path.name}" không do bảng này tạo, nên không ghi đè. Hãy đổi tên file đó rồi thử lại.')
     if is_link(root) or is_link(root.parent):
         raise LauncherError('Không ghi qua thư mục là liên kết: ~/.ai-os.')
@@ -142,7 +218,7 @@ def create(home, platform=sys.platform):
     for source, target in ((HERE/'launch.py', root/'launch.py'), (HERE/'ui'/icon.name, icon)):
         if is_link(target):
             raise LauncherError('Không ghi qua file là liên kết trong ~/.ai-os/panel.')
-        shutil.copyfile(source, target)
+        write(target, source.read_bytes())
     done = []; problem = None
     for path in wanted:
         try:
@@ -155,34 +231,41 @@ def create(home, platform=sys.platform):
                     raise OSError('Windows chuyển biểu tượng vào vùng riêng của ứng dụng')
             else:
                 path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text(desktop_entry(home, root/'launch.py', icon), encoding='utf-8')
+                write(path, desktop_entry(home, root/'launch.py', icon).encode())
             if not path.is_file():
                 raise OSError('Không thấy biểu tượng sau khi tạo')
             done.append(str(path))
         except OSError as exc:
             problem = exc
-    kept = [f for f in old if f not in done and os.path.lexists(f)]
     if done:
-        (root/'launcher.json').write_text(json.dumps({'schema': 1, 'files': done+kept}, ensure_ascii=False, indent=2), encoding='utf-8')
+        files = {f: hashlib.sha256(content(Path(f)) or b'').hexdigest() for f in dict.fromkeys(done+icons(home, platform))}
+        write(root/'launcher.json', json.dumps({'schema': 1, 'files': files}, ensure_ascii=False, indent=2).encode())
     else:
         raise LauncherError(f'Chưa tạo được biểu tượng: {problem}. Bạn vẫn mở được bằng cách nhắn agent: "Mở bảng điều khiển."')
     if platform.startswith('linux') and shutil.which('update-desktop-database') and home == Path.home():
-        subprocess.run(['update-desktop-database', str(wanted[0].parent)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)
+        try:
+            subprocess.run(['update-desktop-database', str(wanted[0].parent)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)
+        except (OSError, subprocess.SubprocessError):
+            pass  # Chỉ để menu cập nhật sớm hơn; biểu tượng đã tạo xong.
     return dict(status(home, platform), partial=str(problem) if problem else None)
 
 
 def remove(home, platform=sys.platform):
-    """Chỉ xóa đúng file đã ghi trong sổ của mình."""
+    """Chỉ xóa biểu tượng của bảng này; file khác nằm cùng chỗ được giữ nguyên."""
+    root = folder(home)
+    if is_link(root) or is_link(root.parent):
+        raise LauncherError('Không xóa qua thư mục là liên kết: ~/.ai-os.')
     left = []
-    for path in map(Path, recorded(home)):
-        if path.name not in (NAME+'.lnk', 'ba-control-panel.desktop'):
-            continue
+    for path in map(Path, icons(home, platform)):
         try:
             path.unlink(missing_ok=True)
         except OSError:
             left.append(str(path))
     if left:
         raise LauncherError('Chưa gỡ được: ' + ', '.join(left))
-    for name in ('launcher.json', 'launch.py', 'icon.svg', 'icon.ico', 'panel.log', 'khong-mo-duoc.html'):
-        (folder(home)/name).unlink(missing_ok=True)
+    for name in ('launch.py', 'icon.svg', 'icon.ico', 'panel.log', 'khong-mo-duoc.html', 'launcher.json'):
+        try:
+            (root/name).unlink(missing_ok=True)
+        except OSError:
+            pass  # File phụ đang bị giữ: vô hại khi không còn biểu tượng, lần gỡ hoặc tạo sau sẽ dọn.
     return status(home, platform)

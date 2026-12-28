@@ -8,7 +8,7 @@
     habit: "Bạn tạo từ việc hay lặp lại", external: "Không do bộ cài quản lý"
   };
   const CONDITIONS = {
-    ok: ["Nguyên vẹn", "ok"], modified: ["Đã bị sửa", "warn"], missing: ["Thiếu file", "error"],
+    ok: ["Nguyên vẹn", "ok"], modified: ["Đã bị sửa", "warn"], missing: ["Thiếu file", "error"], unknown: ["Chưa kiểm tra được", "warn"],
     linked: ["Liên kết", ""], broken: ["Liên kết hỏng", "error"]
   };
   const ICONS = {
@@ -133,15 +133,14 @@
   function openProject(event, project) {
     // Mở thẻ ngay trong cú bấm để trình duyệt không coi là cửa sổ quảng cáo.
     const tab = window.open("about:blank", "_blank");
+    if (!tab) return toast("Trình duyệt đang chặn thẻ mới. Hãy cho phép trang này mở thẻ rồi thử lại.");
     act(event, async () => {
       try {
         const { url } = await api("/api/projects/open", { id: project.id });
-        if (tab) {
-          tab.opener = null;
-          tab.location.replace(url);
-        } else toast("Trình duyệt đang chặn thẻ mới. Hãy cho phép trang này mở thẻ rồi thử lại.");
+        tab.opener = null;
+        tab.location.replace(url);
       } catch (err) {
-        if (tab) tab.close();
+        tab.close();
         throw err;
       }
     });
@@ -209,7 +208,7 @@
     act(event, async () => {
       state.data.launcher = await api("/api/launcher", { action });
       render();
-      toast(action === "remove" ? "Đã gỡ biểu tượng." : state.data.launcher.desktop
+      toast(action === "remove" ? "Đã gỡ biểu tượng." : state.data.launcher.partial ? "Mới tạo được một phần. Xem chi tiết ở trang Bộ cài." : state.data.launcher.desktop
         ? "Đã tạo. Hãy nhìn ra màn hình xem có biểu tượng “Bảng điều khiển BA” chưa."
         : "Đã tạo. Tìm “Bảng điều khiển BA” trong danh sách ứng dụng.");
     });
@@ -308,13 +307,15 @@
       render();
       toast("Đã bỏ khỏi danh sách. Thư mục và bộ nhớ của dự án vẫn còn nguyên.");
     });
-    const states = { missing: "Không tìm thấy thư mục", empty: "Chưa có bộ nhớ" };
+    const states = { missing: "Không tìm thấy thư mục", unreadable: "Không vào được thư mục", empty: "Chưa có bộ nhớ" };
+    const damaged = state.damaged > 0 && h("p.muted.small", null, `${state.damaged} mục trong danh sách bị hỏng nên không hiện được. Dán lại đường dẫn dự án bị thiếu ở dưới để thêm lại.`);
     return h("div", null, h("div.head", null, h("h2", null, "Dự án"),
       h("p", null, "Các dự án có bộ nhớ trên máy này. Dự án tự hiện ở đây khi agent dùng bộ nhớ của nó.")),
+    damaged,
     state.projects.length ? h("ul.rows", null, state.projects.map((p) => h("li.row", null,
       h("div", null, h("h3", null, p.name, " ", p.state !== "ok" && tag(states[p.state], "warn")), h("p.path", null, p.path),
         h("p.muted.small", null, p.state === "ok" ? `${p.facts} điều đã ghi, gồm cả bản cũ · dùng gần nhất ${when(p.used)}`
-          : p.state === "missing" ? "Có thể thư mục đã được chuyển hoặc đổi tên. Dán đường dẫn mới ở dưới để thêm lại." : "Thư mục còn, nhưng không thấy .ba-os.")),
+          : p.state === "missing" ? "Có thể thư mục đã được chuyển hoặc đổi tên. Dán đường dẫn mới ở dưới để thêm lại." : p.state === "unreadable" ? "Hãy kiểm tra quyền truy cập, hoặc ổ đĩa mạng đã kết nối chưa." : "Thư mục còn, nhưng không thấy .ba-os.")),
       h("div.actions", null, p.state === "ok" && button("Mở bộ nhớ", (e) => openProject(e, p), "primary"), button("Bỏ khỏi danh sách", (e) => hide(e, p), "quiet")))))
       : h("div.empty", null, h("p", null, h("b", null, "Chưa có dự án nào.")),
         h("p", null, "Mở thư mục dự án bằng agent rồi nhắn câu dưới đây. Dự án sẽ hiện ở trang này."),
@@ -326,6 +327,7 @@
   // ---------- Bộ cài ----------
 
   function agentState(a) {
+    if (a.orphan) return tag("Mất sổ cài đặt", "error");
     if (!a.installed) return tag("Chưa cài");
     if (!a.readable) return tag("Không đọc được sổ cài đặt", "error");
     const parts = [a.files, a.company && a.company.files].filter(Boolean);
@@ -338,7 +340,7 @@
   }
 
   function changed(a) {
-    const rows = [["Thiếu", "missing"], ["Bị sửa", "modified"]].flatMap(([label, key]) =>
+    const rows = [["Thiếu", "missing"], ["Bị sửa", "modified"], ["Chưa kiểm tra được", "unknown"]].flatMap(([label, key]) =>
       [a.files, a.company && a.company.files].filter(Boolean).flatMap((f) => f[key].map((path) => `${label}: ~/${path}`)));
     return rows.length > 0 && h("details", null, h("summary", null, h("span.more", null, "Xem danh sách")), h("ul.files", null, rows.map((r) => h("li.path", null, r))));
   }
@@ -451,6 +453,7 @@
     const [data, projects] = await Promise.all([api("/api/inventory"), api("/api/projects")]);
     state.data = data;
     state.projects = projects.projects;
+    state.damaged = projects.damaged;
     main.removeAttribute("aria-busy");
     render();
   }

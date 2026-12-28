@@ -177,15 +177,25 @@ class Server(ThreadingHTTPServer):
                 self.touched = time.monotonic()
                 self.state.notify_all()
 
+    def renew(self):
+        """Cấp mã mở phiên mới cho trang đang chạy; trả None khi trang đang tự đóng."""
+        with self.lock, self.state:
+            if self.closing or self.stopped:
+                return None
+            self.key = secrets.token_urlsafe(32)
+            self.touched = time.monotonic()
+            return f'http://{self.host}/#k={self.key}'
+
     def serve(self, idle_seconds):
         try:
             while not self.closing and (self.active or time.monotonic()-self.touched < idle_seconds):
                 self.handle_request()
         finally:
+            with self.state:
+                self.stopped = True
             self.server_close()
             # Chờ lượt đang chạy xong và không nhận thêm, rồi mới cho tiến trình thoát.
             with self.state:
-                self.stopped = True
                 self.state.wait_for(lambda: not self.active)
 
     def handle_error(self, request, client_address):

@@ -29,7 +29,7 @@ python3 -B packs/tools/control-panel/panel.py inventory        # in kiểm kê d
 python3 -B packs/tools/control-panel/panel.py launcher status  # hoặc create, remove
 ```
 
-`--home` đổi thư mục home, dùng khi kiểm thử.
+`--home` đổi thư mục home, dùng khi kiểm thử. Trên Windows, `launcher create` vẫn đặt biểu tượng ở Desktop và Start Menu thật.
 
 ### File
 
@@ -51,6 +51,8 @@ Khi thêm skill hoặc công cụ vào bộ cài, thêm mục tương ứng tron
 - File token không bao giờ được mở. Trang chỉ xem file có tồn tại, có rỗng, quyền đọc và ngày sửa.
 - Mở thư mục chỉ nhận mã của vị trí đã kiểm kê, không nhận đường dẫn.
 - Dữ liệu ghi ra gồm `~/.ai-os/local-memory/projects/` (đường dẫn dự án), `~/.ai-os/panel/` (điểm mở, nhật ký lỗi, sổ biểu tượng) và biểu tượng.
+- Biểu tượng chỉ bị ghi đè hoặc gỡ khi nội dung vẫn là của bảng điều khiển; file khác nằm cùng chỗ được giữ nguyên.
+- Thư mục không vào được chỉ báo ở dòng của nó. Ổ đĩa mạng mất kết nối có thể làm trang chờ tới khi hệ điều hành báo lỗi.
 - Bỏ một dự án khỏi danh sách không xóa file nào của dự án.
 
 ### Biểu tượng theo hệ điều hành
@@ -59,7 +61,7 @@ Khi thêm skill hoặc công cụ vào bộ cài, thêm mục tương ứng tron
 - **Linux** tạo mục trong menu ứng dụng.
 - **macOS** chưa hỗ trợ biểu tượng; hãy nhờ agent mở.
 
-Khi mở từ biểu tượng mà lỗi, trình duyệt hiện trang giải thích và chi tiết nằm trong `~/.ai-os/panel/panel.log`. Gỡ bộ cài không tự gỡ biểu tượng: chạy `launcher remove` hoặc bấm **Gỡ biểu tượng** trước.
+Khi mở từ biểu tượng mà lỗi, trình duyệt hiện trang giải thích và chi tiết nằm trong `~/.ai-os/panel/panel.log`. Biểu tượng bỏ qua bản cài thiếu file và dùng bản đủ của agent khác. Gỡ bộ cài không tự gỡ biểu tượng: chạy `launcher remove` hoặc bấm **Gỡ biểu tượng** trước.
 
 ### Kiểm thử
 
