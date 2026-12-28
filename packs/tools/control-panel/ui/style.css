@@ -120,7 +120,8 @@ h3 + .todo { margin-top: 12px; }
 
 /* Danh sách và chi tiết */
 .ask { max-width: 720px; margin-bottom: 26px; }
-.ask input { height: 52px; margin-top: 14px; padding: 0 18px; border-radius: 11px; font-size: 1.0625rem; }
+.ask p { margin-top: 6px; color: var(--secondary); text-wrap: pretty; }
+.ask input { height: 48px; margin-top: 14px; padding: 0 18px; border-radius: 11px; font-size: 1.0625rem; }
 .split { display: grid; grid-template-columns: minmax(300px, 5fr) minmax(0, 7fr); gap: 36px; align-items: start; }
 .picker { margin-left: -12px; }
 .picker .group { margin: 20px 12px 4px; color: var(--muted); font-size: .875rem; font-weight: 500; }
@@ -150,6 +151,28 @@ h4 + .facts, h4 + .places { margin-top: 8px; }
 .detail details p { margin-top: 8px; max-width: 72ch; }
 .offer { display: flex; align-items: center; gap: 12px 24px; padding-top: 20px; border-top: 1px solid var(--line); }
 .offer > div { flex: 1; }
+
+/* Ba bước dùng một việc */
+.tasks { grid-template-columns: minmax(250px, 1fr) minmax(0, 2fr); }
+.tasks .pick { padding-block: 9px; } .tasks .pick strong { font-weight: 500; } .tasks .pick[aria-current] strong { font-weight: 600; }
+.detail header p { margin-top: 2px; color: #4f5e72; }
+.steps { display: grid; gap: 24px; margin-bottom: 0; padding: 0; list-style: none; counter-reset: step; }
+.steps > li { position: relative; scroll-margin: 28px 0 96px; padding-left: 42px; counter-increment: step; }
+.steps > li::before { content: counter(step); position: absolute; left: 0; top: -2px; width: 28px; height: 28px; border-radius: 50%; background: #d3e1f6; color: var(--accent-hover); font-weight: 600; line-height: 28px; text-align: center; transition: background 180ms ease-out, color 180ms ease-out; }
+.steps > li.next::before { background: var(--accent); color: #fff; }
+.steps > li.next p { font-weight: 600; }
+.steps h4 { font-size: 1rem; }
+.steps .compose { margin-top: 10px; } .steps .sample { margin-top: 0; }
+.field, fieldset { margin: 14px 0 0; padding: 0; border: 0; }
+.field label, legend { display: block; margin-bottom: 5px; padding: 0; font-size: .875rem; font-weight: 600; }
+.choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.choices label { position: relative; cursor: pointer; }
+.choices input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.choices span { display: block; padding: 7px 14px; border: 1px solid var(--field); border-radius: 8px; background: var(--bg); font-size: .875rem; transition: background 150ms ease-out; }
+.choices label:hover span { background: var(--hover); }
+.choices input:checked + span { border-color: var(--accent); background: var(--accent); color: #fff; font-weight: 600; }
+.choices input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sample .blank { color: #4f5e72; text-decoration: underline dashed #8fa3bf; text-underline-offset: 4px; }
 
 /* Skill */
 .tools { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; }
@@ -210,7 +233,7 @@ dialog p { margin-top: 12px; } dialog .actions { justify-content: flex-end; marg
 @media (max-width: 1140px) {
   body { grid-template-columns: 208px minmax(0, 1fr); }
   main { padding-inline: 32px; }
-  .split { grid-template-columns: minmax(236px, 2fr) minmax(0, 3fr); gap: 20px; }
+  .split { grid-template-columns: minmax(236px, 2fr) minmax(0, 3fr); gap: 20px; } .tasks { grid-template-columns: 220px minmax(0, 1fr); }
   .agent { grid-template-columns: 130px minmax(0, 1fr) 176px; column-gap: 24px; }
   .detail { padding: 22px; }
 }
@@ -233,6 +256,7 @@ dialog p { margin-top: 12px; } dialog .actions { justify-content: flex-end; marg
   .rail { padding-inline: 14px; } .rail h1 { gap: 8px; font-size: .9375rem; } .rail-foot button { padding-inline: 7px; font-size: .8125rem; }
   .rail nav a { gap: 6px; padding: 0 4px; font-size: .875rem; } .rail nav svg { display: none; }
   .tools, .offer { flex-direction: column; align-items: stretch; } .tools input { max-width: none; } .seg button { flex: 1; }
+  .steps > li { padding-left: 0; } .steps > li::before { position: static; display: inline-block; margin-right: 10px; } .steps h4 { display: inline; }
   .facts { grid-template-columns: minmax(0, 1fr); gap: 2px; } .facts dd + dt { margin-top: 10px; } .facts dt { max-width: none; }
   .agent { grid-template-columns: minmax(0, 1fr); } .agent > :nth-child(2) { grid-row: auto; }
   .notice > summary span { display: none; }

@@ -6,6 +6,7 @@ import io
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -100,7 +101,16 @@ class ContractTests(unittest.TestCase):
 
     def test_every_guided_skill_has_a_known_group(self):
         groups = {s.get('group') for s in CATALOG['skills'].values()}
-        self.assertEqual(groups, {'Làm rõ', 'Viết và bàn giao', 'Theo dõi', 'Ghi nhớ'})
+        self.assertEqual(groups, {'Họp và chọn hướng', 'Viết tài liệu', 'Theo dõi công việc', 'Ghi nhớ'})
+
+    def test_every_task_form_fills_its_own_sentence(self):
+        for name, skill in CATALOG['skills'].items():
+            fields = skill['form']['fields']
+            self.assertEqual(sorted(re.findall(r'\{(\w+)\}', skill['form']['text'])), sorted(f['name'] for f in fields), name)
+            for field in fields:
+                self.assertTrue(field['label'] and (field.get('options') or field['hint'] and field['blank']), name)
+                self.assertTrue(all(len(o) == 2 and o[0] for o in field.get('options', [])), name)
+            self.assertTrue(skill['task'], name)
 
     def test_page_never_builds_html_from_text(self):
         code = (PACK/'ui/app.js').read_text(encoding='utf-8')

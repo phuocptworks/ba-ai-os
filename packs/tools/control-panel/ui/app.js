@@ -23,7 +23,7 @@
     folder: "M3 6.5h6l2 2.5h10v10H3z",
     open: "M13 5h6v6M19 5l-8 8M16 14v5H5V8h5"
   };
-  const state = { token: null, data: null, projects: [], query: "", task: null, skill: null, all: false, find: "", ended: false };
+  const state = { token: null, data: null, projects: [], query: "", task: null, forms: {}, skill: null, all: false, find: "", ended: false };
   const $ = (id) => document.getElementById(id);
   const main = $("main");
 
@@ -76,8 +76,10 @@
     try {
       await navigator.clipboard.writeText(text);
       toast(message || "Đã sao chép.");
+      return true;
     } catch (_err) {
       toast("Trình duyệt không cho sao chép. Hãy bôi đen rồi chép tay.");
+      return false;
     }
   }
 
@@ -208,7 +210,7 @@
     const rows = state.tasks;
     if (!words.length) return rows;
     return rows.map(([name, g]) => {
-      const strong = fold(g.title + " " + g.keywords + " " + name);
+      const strong = fold(g.title + " " + g.task + " " + g.keywords + " " + name);
       const weak = fold(g.when + " " + g.gives + " " + g.sample);
       let hits = 0; let score = 0;
       for (const w of words) {
@@ -221,16 +223,54 @@
     }).filter((m) => m.hits * 2 >= words.length && (m.score > 1 || m.hits === words.length)).sort((a, b) => b.score - a.score).map((m) => m.row);
   }
 
+  // Ghép câu từ chỗ đã điền; chỗ bỏ trống dùng câu chữ thay thế để câu vẫn gửi được.
+  function sentence(form, values) {
+    return form.text.split(/(\{\w+\})/).map((part) => {
+      const field = form.fields.find((f) => part === `{${f.name}}`);
+      if (!field) return { text: part };
+      if (field.options) return { text: (field.options[values[field.name] || 0] || field.options[0])[1] };
+      let typed = (values[field.name] || "").trim();
+      if (typed && field.blank.endsWith(".") && !/[.!?…]$/.test(typed)) typed += ".";
+      return { text: typed || field.blank, typed: Boolean(typed), blank: !typed };
+    }).filter((p) => p.text);
+  }
+
   function taskDetail(row) {
     if (!row) {
       return h("div.empty", null, state.query
-        ? h("p", null, "Chưa có skill nào khớp. Bạn vẫn có thể nói thẳng việc cần làm với agent, hoặc thử từ khác như “họp”, “đặc tả”, “báo cáo”.")
+        ? h("p", null, "Chưa có việc nào khớp. Bạn vẫn có thể nói thẳng việc cần làm với agent, hoặc thử từ khác như “họp”, “đặc tả”, “báo cáo”.")
         : h("p", null, "Chưa thấy skill nào của bộ này trên máy. ", button("Xem cách cài", () => go("setup"), "link")));
     }
     const [name, g] = row;
-    return h("article.detail", null, h("h3", null, g.title), sampleBox(g.sample),
-      h("dl.facts", null, h("dt", null, "Bạn nhận được"), h("dd", null, g.gives), h("dt", null, "Dùng khi"), h("dd", null, g.when)),
-      button("Xem skill này", () => { state.skill = name; go("skills"); }, "link"));
+    const form = g.form;
+    const values = state.forms[name] = state.forms[name] || {};
+    const preview = h("p.sample", { "aria-live": "polite" });
+    const paste = h("li");
+    const draw = () => {
+      preview.replaceChildren(...sentence(form, values).map((p) => (p.typed ? h("b", null, p.text) : p.blank ? h("span.blank", null, p.text) : p.text)));
+      paste.classList.remove("next");
+    };
+    const field = (f) => {
+      const id = "f-" + f.name;
+      if (f.options) {
+        return h("fieldset", null, h("legend", null, f.label), h("div.choices", null, f.options.map(([label], i) => h("label", null,
+          h("input", { type: "radio", name: id, checked: (values[f.name] || 0) === i, onchange: () => { values[f.name] = i; draw(); } }), h("span", null, label)))));
+      }
+      return h("div.field", null, h("label", { for: id }, f.label),
+        h("input", { type: "text", id, value: values[f.name] || "", placeholder: "Ví dụ: " + f.hint, autocomplete: "off", spellcheck: "false", oninput: (e) => { values[f.name] = e.target.value; draw(); } }));
+    };
+    const agents = state.data.agents.filter((x) => x.installed).map((x) => x.name);
+    const last = agents.length > 1 ? agents.slice(0, -1).join(", ") + " hoặc " + agents.at(-1) : agents[0] || "agent của bạn";
+    paste.append(h("h4", null, "Dán vào agent"), h("p", null, `Mở ${last} ở thư mục dự án, dán câu vừa chép rồi gửi.`));
+    draw();
+    return h("article.detail", null, h("header", null, h("h3", null, g.task), h("p", null, "Dùng khi " + g.when[0].toLowerCase() + g.when.slice(1))),
+      h("ol.steps", null,
+        form.fields.length > 0 && h("li", null, h("h4", null, "Điền thông tin"), h("p.muted", null, "Bỏ trống cũng được, agent sẽ tự tìm hoặc hỏi lại bạn."), form.fields.map(field)),
+        h("li", null, h("h4", null, "Chép câu này"), h("div.compose", null, preview,
+          button("Sao chép", () => copy(sentence(form, values).map((p) => p.text).join("").trim(), "Đã chép. Giờ mở agent và dán vào.").then((done) => { if (done) { paste.classList.add("next"); paste.scrollIntoView({ block: "nearest" }); } }), "primary", "copy"))),
+        paste),
+      h("dl.facts", null, h("dt", null, "Bạn nhận được"), h("dd", null, g.gives)),
+      button("Xem chi tiết skill", () => { state.skill = name; go("skills"); }, "link"));
   }
 
   const urgent = () => state.data.attention.filter((i) => i.level !== "info");
@@ -271,12 +311,13 @@
     const view = master(".tasks", "Việc bạn có thể nhờ", () => {
       const rows = matches(state.query);
       return state.query.trim() ? (rows.length ? [["", rows]] : []) : grouped(rows, ([, g]) => g);
-    }, ([, g]) => [h("strong", null, g.title), h("span", null, g.when)], taskDetail, (row) => { state.task = row[0]; });
+    }, ([, g]) => h("strong", null, g.task), taskDetail, (row) => { state.task = row[0]; });
     view.draw(state.tasks.find(([name]) => name === state.task));
-    const input = h("input", { type: "search", id: "ask", value: state.query, placeholder: "Ví dụ: viết biên bản họp", autocomplete: "off",
+    const input = h("input", { type: "search", id: "ask", value: state.query, placeholder: "Tìm việc, ví dụ: biên bản họp", autocomplete: "off",
       onkeydown: (e) => view.step(e, false), oninput: (e) => { state.query = e.target.value; state.task = null; view.draw(); } });
     return h("div", null, notice(),
-      h("div.ask", null, h("h2", null, h("label", { for: "ask" }, "Bạn muốn làm gì?")), input), view.root, launcherOffer());
+      h("div.ask", null, h("h2", null, h("label", { for: "ask" }, "Bạn muốn nhờ AI làm gì?")),
+        h("p", null, "Chọn một việc, điền vài chỗ rồi chép câu có sẵn sang agent. Không cần nhớ tên skill hay câu lệnh."), input), view.root, launcherOffer());
   }
 
   // ---------- Skill ----------
@@ -298,7 +339,7 @@
     const packs = g ? g.packs : [];
     return h("article.detail", null,
       h("header", null, h("h3", null, g ? g.title : skill.name), h("p.muted", null, h("span.path", null, skill.name), " · ", SOURCES[skill.source])),
-      g ? [h("dl.facts", null, h("dt", null, "Dùng khi"), h("dd", null, g.when), h("dt", null, "Bạn nhận được"), h("dd", null, g.gives)), sampleBox(g.sample)]
+      g ? [h("dl.facts", null, h("dt", null, "Dùng khi"), h("dd", null, g.when), h("dt", null, "Bạn nhận được"), h("dd", null, g.gives)), button("Dùng skill này", () => { state.task = skill.name; state.query = ""; go("start"); }, "primary")]
         : h("p", null, skill.description || "Không đọc được mô tả của skill này."),
       packs.length > 0 && h("section", null, h("h4", null, "Công cụ skill này dùng"), h("dl.facts", null, packs.map(toolLine))),
       h("section", null, h("h4", null, "Nằm ở đâu"),
