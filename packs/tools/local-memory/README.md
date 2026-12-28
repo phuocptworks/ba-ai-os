@@ -64,7 +64,8 @@ khóa; kết quả đọc khử trùng nguyên văn.
 
 Fact được thay vẫn nguyên byte. Khoảng hiệu lực `[valid_from, valid_to)` suy ra từ
 `supersedes` và sự kiện `expire ID --date YYYY-MM-DD --reason TEXT`. Hai nhánh
-thay cùng ID đều được giữ và hiện `XUNG ĐỘT`. `stats` báo vòng lặp, ID mồ côi,
+thay cùng ID đều được giữ; hiện `XUNG ĐỘT` khi ít nhất hai nhánh đang hiệu lực.
+Nhánh hết hạn hoặc chưa đến ngày bắt đầu không tạo cảnh báo hiện hành. `stats` báo vòng lặp, ID mồ côi,
 file hỏng và tài liệu vượt trần. File lạ/hỏng bị bỏ qua, cảnh báo tên trên stderr.
 
 `search Q…` hỗ trợ `--as-of YYYY-MM-DD`, `--history`, `--kind fact|doc|all`;
@@ -91,6 +92,13 @@ Vector fact là int8 256 byte. Chỉ tính lại vector file đổi; `reindex` d
 SQLite hỏng, chỉ đọc hoặc bị khóa quá khoảng 3 giây dùng chỉ mục trong RAM.
 Thiếu FTS5 dùng BM25 Python. Dọn chỉ mục mồ côi/90 ngày và giới hạn tổng 50 MB,
 xóa cũ trước; thao tác dọn không đụng fact hay đi theo symlink.
+Mỗi `Store` giữ một khóa đọc SQLite tại `BA_MEMORY_HOME/leases/<16 hex>.sqlite`
+đến khi `close()`; cleanup chỉ xóa chỉ mục hoặc file phụ khi lấy được khóa
+exclusive tương ứng. Nhiều Store và tiến trình có thể cùng giữ khóa đọc; khóa
+tự nhả khi tiến trình chết. File lease được giữ lại để các tiến trình luôn khóa
+cùng một file. Chỉ mục đang mở được giữ cả khi dự án chưa tồn tại, quá 90 ngày
+hoặc cache vượt 50 MB; dọn lại sau khi Store đóng. Không giữ được lease thì dùng
+chỉ mục RAM. Khóa lease tách khỏi khóa ghi fact trong `locks/`.
 
 Đọc thêm các đoạn theo heading của `.ba-os/STATUS.md`, `facts.md`, `decisions/*.md`:
 1.500 ký tự/đoạn, 500 KB/file, 2 MB/dự án. Chỉ đọc, không chuyển thành fact.
@@ -102,6 +110,10 @@ Unigram Viterbi dùng trực tiếp trọng số lượng tử, không PCA. Toke
 BM25 chuẩn hóa × min(1, BM25_max / max(3, 1,5 ln(N+2))) và tỉ lệ từ có nghĩa
 của câu hỏi có trong fact, sau khi bỏ dấu và từ dừng. Fact khớp ít nhất 60%
 số từ đó được giữ qua ngưỡng, kể cả kho chỉ có 1–10 fact.
+`BM25_max` chỉ lấy từ tập ứng viên sau lọc hiệu lực, lịch sử và `kind`; fact
+hết hạn, tương lai hoặc tài liệu bị loại không chi phối mẫu số chuẩn hóa.
+Thống kê từ của FTS/BM25 vẫn tính trên toàn chỉ mục; đây không phải cam kết
+điểm bất biến với mọi thay đổi corpus.
 Ngưỡng tối thiểu **0,25** đã được hạ từ **0,43** bằng bộ BA **24 câu** trong
 `lab/t.py`: đây là **bộ chỉnh**, không phải số đo độc lập. Các truy vấn
 không có chữ/số trả rỗng. Đây là bộ tìm ứng viên, người dùng kiểm nguồn trước
@@ -186,6 +198,53 @@ exclusive. File `.tmp` còn lại do mất điện được bỏ qua khi đọc 
 chỉ xuất hiện sau khi dữ liệu đã ghi và fsync xong, không có placeholder rỗng.
 
 Kiểm hồi quy: `python3 -B -m unittest tests.test_memory_review tests.test_memory_v2`.
+
+### Hồi quy hiệu lực và cleanup
+
+`graph(..., as_of=...)` kiểm ngày theo `YYYY-MM-DD`, từ chối cả chuỗi rỗng hoặc
+ngày không tồn tại. Sau khi `expire` có hiệu lực, thêm lại đúng fact cũ tạo ID
+mới, kể cả trong cùng ngày và với bản thay thế. Chạy lại sự kiện expire hoặc
+bản tương lai giống hệt vẫn khử trùng để retry không nhân đôi dữ liệu.
+
+Chạy từ gốc repo, dùng toàn bộ fixture tổng hợp trong thư mục tạm:
+
+```sh
+PYTHONPATH=. python3 -P -B -m unittest tests.test_memory_regressions -v
+PYTHONPATH=. python3 -P -B -m unittest tests.test_local_memory tests.test_memory_v2 tests.test_memory_review tests.test_memory_regressions -v
+PYTHONPATH=. python3 -P -B -m unittest tests.test_memory_ui.MemoryUiPackagingTests tests.test_memory_ui.MemoryUiGraphLogicTests -v
+```
+
+Khi môi trường cho tạo socket loopback, chạy thêm
+`PYTHONPATH=. python3 -P -B -m unittest tests.test_memory_ui.MemoryUiTests -v`.
+
+Theo `ak-scenario`, phạm vi gồm input (ngày sai), timing (expire cùng ngày,
+cleanup khác tiến trình), scale (cache vượt trần mô phỏng), state transitions
+(mở/đóng, thêm lại, nhánh hết hạn), environment (SQLite thật trên Linux), error
+cascades (mất chỉ mục dẫn đến fallback), data integrity (ID và retry) và business
+logic (lọc tập chuẩn hóa). User types, authorization, integration và compliance
+không có contract mới trong bản sửa offline này; các kiểm tra symlink, bí mật,
+CLI và cô lập dự án vẫn do suite hiện có kiểm chứng. Bộ regression mới không
+dùng dữ liệu thật, socket hay nguồn bên ngoài. Kiểm tra khác tiến trình không thay thế kiểm tra
+khóa file trên Windows/macOS thật.
+
+| Nhóm kịch bản | Mức ảnh hưởng | Số test mới | Bất biến kiểm tra |
+| --- | --- | ---: | --- |
+| Cleanup và lease | High | 6 | Không xóa index đang mở, kể cả khác tiến trình; đóng hết mới dọn; lease lỗi dùng RAM; không theo symlink |
+| Ngày của graph | Medium | 1 | Ngày sai bị từ chối, biên cuối khoảng hiệu lực bị loại |
+| Thêm lại sau expire | High | 2 | Tạo ID mới sau hết hạn, giữ retry expire và bản tương lai |
+| Xung đột hiện hành | High | 2 | Hai nhánh hiệu lực mới cảnh báo; nhánh hết hạn/tương lai không tạo cảnh báo |
+| Chuẩn hóa BM25 | Medium | 2 | Mẫu số theo ứng viên, giữ bộ lọc history/kind và điểm của fixture thật sau reindex |
+
+Tổng 13 kịch bản hồi quy: 10 High, 3 Medium. Trên Linux/Python 3.12, bản nền
+`868502c956d27fdc78809c2e9e0d8dadaa65dce2` thất bại ở 11 test tái hiện
+(14 assertion thất bại và 1 TypeError trong subtest); 2 test còn lại kiểm soát
+lease lỗi/symlink được thêm cùng cơ chế bảo vệ. Bản sửa đạt 103/103 test lõi
+trong lệnh trên và 3/3 test offline của `MemoryUiPackagingTests`,
+`MemoryUiGraphLogicTests`. 29 test `MemoryUiTests` không chạy được qua bước
+khởi tạo server vì sandbox cấm tạo socket (`PermissionError: Operation not
+permitted`), nên chưa xác minh HTTP. Probe QA cũ replay trên worktree với scratch
+tạm đạt 25/25, không thay thế các assertion hồi quy; điểm BM25 của ca báo lỗi
+giữ `0.570573 → 0.570573`. Không thay model, ngưỡng hoặc trọng số xếp hạng.
 
 
 Đo lại T-010: nhãn khớp yếu ở kết quả đầu xuất hiện trên **6/24 câu có đáp án** và **9/42 câu không có đáp án**; kết quả rỗng không tính là khớp yếu. Nhãn dùng điểm <0,43 đồng thời trùng <60% từ có nghĩa, không đổi ngưỡng 0,25. `--json` là định dạng máy đọc: search/list/add giữ mảng, context trả object `notice` và `items`; dữ liệu bên trong vẫn cần kiểm nguồn.

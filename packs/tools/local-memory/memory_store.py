@@ -200,12 +200,56 @@ class Store:
         except (OSError, ValueError, KeyError, TypeError, OverflowError, EOFError) as exc:
             warn('Model thiếu hoặc hỏng; dùng tìm theo từ.')
         self.model_sha = self.model.sha if self.model else 'missing'
-        self.cleanup()
-        self.c = self.connect()
-        self.refresh()
+        self._lease = None
+        try:
+            self._lease = self.index_lease(self.key)
+        except (OSError, ValueError, sqlite3.Error):
+            pass
+        try:
+            self.cleanup()
+            self.c = self.connect()
+            self.refresh()
+        except Exception:
+            if self._lease:
+                self._lease.close()
+            raise
 
     def close(self):
-        self.c.close()
+        try:
+            self.c.close()
+        finally:
+            if self._lease:
+                self._lease.close()
+
+    def index_lease(self, key, exclusive=False):
+        directory = self.home/'leases'
+        private_directory(self.home, self.home)
+        private_directory(directory, self.home)
+        path = directory/(key+'.sqlite')
+        if path.is_symlink():
+            raise ValueError('Lease chỉ mục là symlink')
+        c = sqlite3.connect(path, timeout=.02 if exclusive else 2.8)
+        try:
+            if os.name == 'posix':
+                path.chmod(0o600)
+            c.execute('BEGIN EXCLUSIVE' if exclusive else 'BEGIN')
+            # Giữ khóa đọc suốt vòng đời Store, tách khỏi khóa ghi fact.
+            c.execute('select name from sqlite_master').fetchall()
+            return c
+        except Exception:
+            c.close()
+            raise
+
+    def cleanup_unlink(self, path):
+        try:
+            lease = self.index_lease(path.name[:16], exclusive=True)
+        except (OSError, ValueError, sqlite3.Error):
+            return False
+        try:
+            unlink_retry(path)
+            return True
+        finally:
+            lease.close()
 
     def cleanup(self):
         try:
@@ -221,7 +265,7 @@ class Store:
                     continue
                 if re.fullmatch(r'[0-9a-f]{16}\.sqlite-(?:journal|wal|shm)', p.name):
                     if not p.with_name(p.name.split('.sqlite-')[0]+'.sqlite').exists():
-                        unlink_retry(p)
+                        self.cleanup_unlink(p)
                     continue
                 if not re.fullmatch(r'[0-9a-f]{16}\.sqlite', p.name):
                     continue
@@ -235,9 +279,7 @@ class Store:
                         c.close()
                 except sqlite3.Error:
                     pass
-                if remove:
-                    unlink_retry(p)
-                else:
+                if not remove or not self.cleanup_unlink(p):
                     candidates.append((st.st_mtime, st.st_size, p))
             except OSError:
                 continue
@@ -248,7 +290,8 @@ class Store:
             if total <= 50_000_000:
                 break
             try:
-                unlink_retry(p); total -= size
+                if self.cleanup_unlink(p):
+                    total -= size
             except OSError:
                 continue
         lock_dir = self.home/'locks'
@@ -295,6 +338,8 @@ class Store:
     def connect(self):
         # Kiểm đường dẫn trước mọi probe, chmod, unlink và SQLite open.
         try:
+            if self._lease is None:
+                raise ValueError('Không giữ được lease chỉ mục')
             private_directory(self.home, self.home)
             private_directory(self.index_dir, self.home)
             if self.index_path.is_symlink():
@@ -453,7 +498,8 @@ class Store:
                 if r['kind'] == 'fact':
                     incoming.setdefault(target, []).append(r['id'])
         self.superseded_from = {i: min(self.facts[j]['valid_from'] for j in ids) for i, ids in incoming.items()}
-        self.conflicts = {i: sorted(v) for i, v in incoming.items() if len(v) > 1}
+        current = {i: [j for j in ids if self.active(self.facts[j])] for i, ids in incoming.items()}
+        self.conflicts = {i: sorted(v) for i, v in current.items() if len(v) > 1}
         # DFS lặp để chuỗi dài không phụ thuộc giới hạn đệ quy.
         finished = set()
         for node in self.facts:
@@ -530,7 +576,7 @@ class Store:
         for q in queries:
             if not words(q):
                 continue
-            lex = self.lexical(q); mx = max(lex.values(), default=0) or 1e-9
+            lex = self.lexical(q); mx = max((lex.get(i, 0) for i in selected), default=0) or 1e-9
             confidence = min(1, mx/max(3, 1.5*math.log(n+2)))
             unaccented = not any(c in VI for c in unicodedata.normalize('NFC', q.lower()))
             ws = set(query_words(q[:12000]))
@@ -633,7 +679,10 @@ class Store:
                     duplicate = next((r for r in self.facts.values() if v['kind'] == 'fact' and not replacing and r['text'] == v['text'] and self.active(r)), None)
                     if duplicate is None:
                         keys = [k for k in (*v, 'reason') if not replacing or k != 'valid_from' or k in raw]
-                        duplicate = next((r for r in self.records if all(r.get(k) == v.get(k) for k in keys)), None)
+                        today = date.today().isoformat()
+                        duplicate = next((r for r in self.records
+                                          if (r['kind'] != 'fact' or self.ends[r['id']] is None or today < self.ends[r['id']])
+                                          and all(r.get(k) == v.get(k) for k in keys)), None)
                     if duplicate:
                         results.append({'id': duplicate['id'], 'duplicate': True}); continue
                     near = self.search([v['text']], limit=3) if v['kind'] == 'fact' else []
@@ -725,6 +774,8 @@ class Store:
         return ids
 
     def graph(self, entity, as_of=None):
+        if as_of is not None:
+            day(as_of)
         target = fold(entity)
         result = []
         for i in self.select(as_of=as_of):
