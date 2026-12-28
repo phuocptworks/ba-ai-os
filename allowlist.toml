@@ -35,7 +35,7 @@ sha256 = "5ab22aef2c7c1505ae9c81dd7f0dca91b75f632d56393ad8f6a830448c6bf99a"
 [files."allowlist.toml"]
 provenance = "original"
 license = "MIT"
-sha256 = "300cf0f4303550c5c9e665540c2e756ff1b5681aeb665c4d8a63924d3847bf78"
+sha256 = "565f6c8168381d835c6541cb202f603fbb241887aeb8a4c0230a598058f3a9e7"
 
 [files."check_env.py"]
 provenance = "original"
@@ -185,7 +185,7 @@ sha256 = "169a150496b6ba5a14ac09bd6e723a60c6bb30e64334ffe76a738dd780f9fe4b"
 [files."packs/tools/control-panel/README.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "5ea7e45feffae16fa75baba014810bd63c43e60ff005c09c0027c75f3c89d095"
+sha256 = "c9764f153959b9cc500354ca27766dad7c4c73e4ec27ac51ada078bf15ed0343"
 
 [files."packs/tools/control-panel/adapters/antigravity.json"]
 provenance = "original"

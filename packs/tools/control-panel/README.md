@@ -69,4 +69,4 @@ Khi mở từ biểu tượng mà lỗi, trình duyệt hiện trang giải thí
 python3 -B -m unittest tests.test_control_panel
 ```
 
-Phần Windows được kiểm thử bằng hàm giả lập. Shortcut thật trên Windows, macOS và Firefox chưa được thử.
+Phần Windows được kiểm thử bằng hàm giả lập. Giao diện đã chạy đủ luồng trên Chrome và Firefox 161 ở Linux. Shortcut thật trên Windows và toàn bộ phần macOS chưa được thử.
