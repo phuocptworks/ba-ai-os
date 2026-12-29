@@ -53,7 +53,8 @@ Mỗi object có `text`, `source`, `author`, `valid_from`, `valid_to`, `tags`, `
 `relations` (mảng bộ ba chuỗi) và `supersedes` (mảng ID). Thiếu nguồn/author ghi
 `chưa rõ`; thiếu ngày dùng ngày hiện tại. CLI dùng `--date`, `--tags TAG…`,
 `--entity E` và `--relation "A|quan hệ|B"` lặp lại được. Kiểm toàn batch trước khi ghi,
-chạy lại sau gián đoạn bỏ qua những dòng đã lưu. Trùng chữ ở fact đang hiệu lực
+chạy lại sau gián đoạn bỏ qua những dòng đã lưu, kể cả fact đã qua `valid_to` hoặc
+đã có bản thay; chỉ fact có sự kiện `expire` đến hạn mới được ghi lại thành bản mới. Trùng chữ ở fact đang hiệu lực
 trả lại ID cũ; riêng bản thay thế (`supersedes`) vẫn được lưu khi chỉ đổi nguồn,
 thực thể, quan hệ hoặc thẻ. Tối đa ba fact tương tự được trả về để người dùng quyết định.
 
@@ -66,7 +67,8 @@ khóa; kết quả đọc khử trùng nguyên văn.
 
 Fact được thay vẫn nguyên byte. Khoảng hiệu lực `[valid_from, valid_to)` suy ra từ
 `supersedes` và sự kiện `expire ID --date YYYY-MM-DD --reason TEXT`. Hai nhánh
-thay cùng ID đều được giữ; hiện `XUNG ĐỘT` khi ít nhất hai nhánh đang hiệu lực.
+thay cùng ID đều được giữ; hiện `XUNG ĐỘT` khi ít nhất hai nhánh đang hiệu lực,
+tính cả bản thay tiếp theo của mỗi nhánh. Bản gộp thay mọi nhánh thì hết xung đột.
 Nhánh hết hạn hoặc chưa đến ngày bắt đầu không tạo cảnh báo hiện hành. `stats` báo vòng lặp, ID mồ côi,
 file hỏng và tài liệu vượt trần. File lạ/hỏng bị bỏ qua, cảnh báo tên trên stderr.
 

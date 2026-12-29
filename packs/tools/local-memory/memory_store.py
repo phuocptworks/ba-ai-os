@@ -498,8 +498,15 @@ class Store:
                 if r['kind'] == 'fact':
                     incoming.setdefault(target, []).append(r['id'])
         self.superseded_from = {i: min(self.facts[j]['valid_from'] for j in ids) for i, ids in incoming.items()}
-        current = {i: [j for j in ids if self.active(self.facts[j])] for i, ids in incoming.items()}
-        self.conflicts = {i: sorted(v) for i, v in current.items() if len(v) > 1}
+        self.conflicts = {}
+        for i, ids in incoming.items():
+            if len(ids) < 2:
+                continue
+            tips = [self.active_successors(j, incoming) for j in ids]
+            union = set().union(*tips)
+            # Một nhánh đã gồm mọi bản còn hiệu lực thì xung đột (nếu có) nằm ở nút dưới nhánh đó.
+            if union and union not in tips:
+                self.conflicts[i] = sorted(union)
         # DFS lặp để chuỗi dài không phụ thuộc giới hạn đệ quy.
         finished = set()
         for node in self.facts:
@@ -516,6 +523,17 @@ class Store:
                     continue
                 active.add(n); stack.append((n, True))
                 stack.extend((v, False) for v in self.facts[n]['supersedes'])
+
+    def active_successors(self, start, incoming):
+        """ID đang hiệu lực trong chuỗi thay thế bắt đầu từ start, gồm cả start."""
+        seen = {start}; pending = [start]; found = set()
+        while pending:
+            i = pending.pop()
+            if self.active(self.facts[i]):
+                found.add(i)
+            new = [j for j in incoming.get(i, []) if j not in seen]
+            seen.update(new); pending.extend(new)
+        return found
 
     def active(self, r, as_of=None):
         today = as_of or date.today().isoformat()
@@ -680,8 +698,11 @@ class Store:
                     if duplicate is None:
                         keys = [k for k in (*v, 'reason') if not replacing or k != 'valid_from' or k in raw]
                         today = date.today().isoformat()
+                        # Chỉ sự kiện expire đã đến hạn mới cho ghi lại. Fact cũ vì valid_to hoặc vì
+                        # đã có bản thay vẫn khử trùng, để chạy lại lô không nhân bản lịch sử.
+                        expired = {r['target'] for r in self.records if r['kind'] == 'expire' and r['valid_to'] <= today}
                         duplicate = next((r for r in self.records
-                                          if (r['kind'] != 'fact' or self.ends[r['id']] is None or today < self.ends[r['id']])
+                                          if r['id'] not in expired
                                           and all(r.get(k) == v.get(k) for k in keys)), None)
                     if duplicate:
                         results.append({'id': duplicate['id'], 'duplicate': True}); continue

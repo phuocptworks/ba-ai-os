@@ -85,7 +85,8 @@ deletion/`moveFrom`, giữ insertion; `mc:AlternateContent` lấy nhánh đầu 
 fence có header Mermaid hoàn chỉnh ở đầu dòng; câu như “graph databases …”
 không phải header. Riêng `graph`/`flowchart` không hướng và không có thân sơ đồ
 (chỉ còn dòng trắng hoặc comment) không được tính là nguồn không fence; header
-có hướng, header có thân và nguồn trong fence vẫn được giữ.
+có hướng, header có thân và nguồn trong fence vẫn được giữ. Nếu sau header trống
+là văn xuôi rồi lại có dòng giống Mermaid, sơ đồ vẫn được báo `unsupported` vì ranh giới mơ hồ.
 Nguồn không fence kết thúc trước header mới, fence mới,
 hoặc dòng văn xuôi không có cạnh/mũi tên Mermaid, khai báo node (ID liền
 ngoặc mở) hay từ khóa của đúng loại sơ đồ. Dấu `:`, ngoặc, `;` và quote
@@ -95,7 +96,8 @@ stateDiagram. Dòng có cạnh hoặc khai báo node hỏng vẫn được giữ
 trả `unsupported`. Văn bản trong quote nhiều dòng, note nhiều dòng hoặc `accDescr`
 đang mở tiếp tục thuộc nguồn. Chỉ sequence/state có khối note nhiều dòng theo
 cú pháp parser; ID `note` của flowchart không mở khối note. Dấu kết thúc
-`end note` chấp nhận nhiều khoảng trắng hoặc tab và không phân biệt hoa thường.
+`end note` chấp nhận nhiều khoảng trắng hoặc tab và không phân biệt hoa thường;
+dòng mở note của state có thể kèm một dấu `;` cuối hoặc comment `%%`.
 Đoạn/dòng trắng không đóng nguồn. Nếu sau dòng
 văn xuôi, trước header hoặc fence kế tiếp, còn dòng có cạnh, message, khai báo
 `ID[…]`/`ID{…}`, từ khóa mở khối, hoặc một ID đã có trong sơ đồ kèm cú pháp

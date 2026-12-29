@@ -143,6 +143,65 @@ class MemoryRegressionTests(unittest.TestCase):
         self.add('Nhánh tương lai', supersedes=[root], valid_from='2999-01-01')
         self.assertEqual(self.s.conflicts, {})
 
+    def test_replacing_one_branch_keeps_conflict_warning(self):
+        root = self.add('Bản gốc')
+        left = self.add('Nhánh trái', supersedes=[root])
+        right = self.add('Nhánh phải', supersedes=[root])
+        newer = self.add('Nhánh trái đã sửa', supersedes=[left])
+        self.assertEqual(self.s.conflicts, {root: sorted([right, newer])})
+        self.assertEqual(self.s.stats()['warning'], 'XUNG ĐỘT')
+        # Bản gộp cả hai nhánh giải quyết xung đột.
+        merged = self.add('Bản gộp', supersedes=[newer, right])
+        self.assertEqual(self.s.conflicts, {})
+        # Tách nhánh mới dưới bản gộp chỉ báo tại bản gộp, không lặp lại ở bản gốc.
+        one = self.add('Tách một', supersedes=[merged])
+        two = self.add('Tách hai', supersedes=[merged])
+        self.assertEqual(self.s.conflicts, {merged: sorted([one, two])})
+
+    def test_expired_branch_with_active_successor_keeps_conflict(self):
+        root = self.add('Bản gốc')
+        left = self.add('Nhánh trái', supersedes=[root])
+        right = self.add('Nhánh phải', supersedes=[root])
+        newer = self.add('Bản sau của nhánh phải', supersedes=[right])
+        self.s.expire(newer, '2999-01-01', 'Hết hạn tương lai')
+        self.assertEqual(self.s.conflicts, {root: sorted([left, newer])})
+        self.s.expire(newer, date.today().isoformat(), 'Hết hạn hôm nay')
+        self.assertEqual(self.s.conflicts, {})
+
+    def test_supersede_cycle_does_not_hang_conflicts(self):
+        root = self.add('Bản gốc')
+        left = self.add('Nhánh trái', supersedes=[root])
+        right = self.add('Nhánh phải', supersedes=[root])
+        self.s.facts[root]['supersedes'] = [left]
+        self.s.derive()
+        self.assertTrue(self.s.cycles)
+        self.assertNotIn(left, self.s.conflicts.get(root, []))
+        self.assertTrue(self.s.active(self.s.facts[right]))
+
+    def test_historical_batch_retry_is_deduplicated(self):
+        batch = [{'text': 'Quy định cũ', 'source': 'QA', 'valid_from': '2026-01-01', 'valid_to': '2026-02-01'}]
+        first = self.s.add(batch)[0]['id']
+        for _ in range(2):
+            self.assertEqual(self.s.add(batch)[0], {'id': first, 'duplicate': True})
+        self.assertEqual(len(self.s.facts), 1)
+
+    def test_replaced_replacement_retry_does_not_revive_old_text(self):
+        root = self.add('Bản A', valid_from='2026-01-01')
+        value = {'text': 'Bản B', 'source': 'QA', 'supersedes': [root], 'valid_from': '2026-02-01'}
+        second = self.s.add([value])[0]['id']
+        third = self.add('Bản C', supersedes=[second], valid_from='2026-03-01')
+        self.assertEqual(self.s.add([value])[0], {'id': second, 'duplicate': True})
+        self.assertEqual([i for i, f in self.s.facts.items() if self.s.active(f)], [third])
+
+    def test_readd_after_expiry_is_idempotent(self):
+        value = {'text': 'Quy định đã hủy', 'source': 'QA', 'valid_from': '2026-01-01', 'valid_to': '2026-06-01'}
+        first = self.s.add([value])[0]['id']
+        self.s.expire(first, '2026-03-01', 'Hủy sớm')
+        second = self.s.add([value])[0]
+        self.assertFalse(second['duplicate'])
+        self.assertEqual(self.s.add([value])[0], {'id': second['id'], 'duplicate': True})
+        self.assertEqual(len(self.s.facts), 2)
+
     def test_normalization_uses_selected_candidates(self):
         active = self.add('alpha')
         expired = self.add('beta', valid_from='2026-01-01', valid_to='2026-01-02')

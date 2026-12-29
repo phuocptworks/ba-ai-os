@@ -35,7 +35,7 @@ sha256 = "5ab22aef2c7c1505ae9c81dd7f0dca91b75f632d56393ad8f6a830448c6bf99a"
 [files."allowlist.toml"]
 provenance = "original"
 license = "MIT"
-sha256 = "4e26732d5b18ca0a24eb72718e05121b7d6f3720fa4f8de28051033b1898b371"
+sha256 = "7976d93c28070c2f4302014da98a2db18df879b4bfd30b05f163c64b8f051332"
 
 [files."check_env.py"]
 provenance = "original"
@@ -355,7 +355,7 @@ sha256 = "1e86e042b5a49503aabc739a4d931d4e838acf2126904ddb680dcd7e231821a7"
 [files."packs/tools/local-memory/README.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "2241cb5661c32fdd5460772f03d6a1d13f50653d59a32c59b807f4e0d79fc9dc"
+sha256 = "4c4cb74fb9fdb1c79847cf595b97b0aad3fbdf95e4b377750e83c4bf5422c1e9"
 
 [files."packs/tools/local-memory/adapters/antigravity.json"]
 provenance = "original"
@@ -390,7 +390,7 @@ sha256 = "df58fab8f9f8b5e3583fef2bf9dfc754901f0a737c497cee56e3a3f6cc911c8d"
 [files."packs/tools/local-memory/memory_store.py"]
 provenance = "original"
 license = "MIT"
-sha256 = "6131dac950252468cea5ca3a69e87cd89eef56911e9e4fc3ac46fa13c6a2e501"
+sha256 = "3e93b3a73180648216e99dd80e2c7f0793ca4ac1a7a6e72d1cad0edc5b643487"
 
 [files."packs/tools/local-memory/memory_ui.py"]
 provenance = "original"
@@ -515,7 +515,7 @@ sha256 = "0f2fe4c9cec48ef6ac233206ae79a4923a1ed0154b09e662ecf6a43ce2f64409"
 [files."packs/tools/spec-validators/README.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "ed350d874ad509293b63a20e81545fd312eb4a4052f8e0068338977b06537eb9"
+sha256 = "731763dd9d3daf8736b9dc4f28f32c16e227e7c203438557ed80555c2a9c083f"
 
 [files."packs/tools/spec-validators/adapters/antigravity.json"]
 provenance = "original"
@@ -540,12 +540,12 @@ sha256 = "9438bec174ddba061a5025e139635fd9a2efa1d174d86547d4b9ab6561b99e8b"
 [files."packs/tools/spec-validators/mermaid_parser.py"]
 provenance = "original"
 license = "MIT"
-sha256 = "6354df24df598fa1106764c429eeb0801aedf68dbf0e7e1d16bae08f685dc53d"
+sha256 = "f53a1d48806dcc4f42a7a5ce06951a6d6a3968d5bfcd200ea3a8251ddc70c795"
 
 [files."packs/tools/spec-validators/mermaid_sources.py"]
 provenance = "original"
 license = "MIT"
-sha256 = "7d5570464d40865ac833a43a7ec8590249736bebf4cc0f89c3a6536d353f270f"
+sha256 = "a5f92387293ff99481f9c56065ef809ddbfb3d0b07f2da596f5555473c3499dc"
 
 [files."packs/tools/spec-validators/mermaid_tools.py"]
 provenance = "original"
@@ -775,7 +775,7 @@ sha256 = "5136e8daf5dea7f3b4f7c68c834b1080b887fb0173539991002078e41040350a"
 [files."tests/test_diagram_sources.py"]
 provenance = "original"
 license = "MIT"
-sha256 = "be7ee03b2db5e90f9ae86816531d93d831e1381e4a4385c17ea0a0a7652ae7fa"
+sha256 = "8615298922ea62e4e28ad27f2866987ee85f2630cc087bc9ab0448829d27d394"
 
 [files."tests/test_habit_history.py"]
 provenance = "original"
@@ -800,7 +800,7 @@ sha256 = "a14ba83751f55ed83a233cfb56a58303a857ab39bfac81945c08b5ee4cd1945e"
 [files."tests/test_memory_regressions.py"]
 provenance = "original"
 license = "MIT"
-sha256 = "42257852efb6a077eb5205e8f91ace250d2ea4784e3614715991630664d68a69"
+sha256 = "5bf72fbcae5520dbdcef69343dc9c148598f22b872c45602bcaf22619d6b9379"
 
 [files."tests/test_memory_review.py"]
 provenance = "original"

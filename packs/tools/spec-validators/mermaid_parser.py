@@ -265,7 +265,7 @@ def _join_quoted_lines(lines: list[tuple[int, str]]) -> list[tuple[int, str]]:
                 in_note = not bool(_ST_NOTE_END_RE.fullmatch(line.strip()))
                 result.append((lineno, line))
                 continue
-            if _ST_NOTE_START_RE.fullmatch(line.strip()):
+            if _opens_state_note(line):
                 in_note = True
             if in_note or not re.match(r'^\s*state\s+"', line):
                 result.append((lineno, line))
@@ -893,6 +893,13 @@ _ST_HEADER_RE = re.compile(r'^(stateDiagram-v2|stateDiagram)\s*;?$')
 _ST_NOTE_SINGLE_RE = re.compile(r'^note\s+(?:left|right)\s+of\s+[\w\u0300-\u036f-]+\s*:\s*.*$', re.IGNORECASE)
 _ST_NOTE_START_RE = re.compile(r'^note\s+(?:left|right)\s+of\s+[\w\u0300-\u036f-]+$', re.IGNORECASE)
 _ST_NOTE_END_RE = re.compile(r'^end\s+note$', re.IGNORECASE)
+
+
+def _opens_state_note(line: str) -> bool:
+    """Dòng mở note nhiều dòng; bỏ comment và một dấu ; cuối như parser state."""
+    stmt = _strip_inline_comment(line).strip().removesuffix(';').strip()
+    return bool(_ST_NOTE_START_RE.fullmatch(stmt))
+
 
 _ST_PSEUDO_RE = re.compile(
     r'^state\s+([\w\u0300-\u036f-]+)\s+(?:<<(choice|fork|join)>>|\[\[(choice|fork|join)\]\])(?::::[\w\u0300-\u036f-]+)*$'

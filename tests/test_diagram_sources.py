@@ -339,6 +339,35 @@ class DiagramSourcesTests(unittest.TestCase):
                     raw, = extract_diagrams(self.docx(''.join(map(paragraph, lines))))
                     self.assertTrue(parse_diagram(raw).supported, raw.error_reason)
 
+    def test_word_bare_header_with_later_source_is_reported(self):
+        for header in ['graph', 'flowchart']:
+            with self.subTest(header=header):
+                raw, = extract_diagrams(self.docx(''.join(map(paragraph, [
+                    header, 'Luồng duyệt hồ sơ', 'A[Nộp] --> B[Duyệt]', 'B --> C[Lưu]']))))
+                self.assertEqual((raw.index, raw.start_line, raw.error_line), (1, 1, 3))
+                self.assertIn('ranh giới nguồn mơ hồ', raw.error_reason)
+                self.assertFalse(parse_diagram(raw).supported)
+                first, second = extract_diagrams(self.docx(''.join(map(paragraph, [
+                    header, 'Luồng duyệt hồ sơ', 'A[Nộp] --> B[Duyệt]', 'graph TD', 'C --> D']))))
+                self.assertEqual((first.index, second.index, second.start_line), (1, 2, 4))
+                self.assertTrue(parse_diagram(second).supported, second.error_reason)
+                # Văn xuôi có mũi tên menu vẫn là văn xuôi.
+                self.assertEqual(extract_diagrams(self.docx(''.join(map(paragraph, [
+                    header, 'Thuật ngữ.', 'Menu → Báo cáo', 'Đơn hàng']))), ), [])
+
+    def test_word_state_note_opener_with_comment_or_semicolon(self):
+        for opener in ['note right of A', 'note right of A %% ghi chú', 'note right of A;',
+                       'NOTE left of A ; %% ghi chú']:
+            with self.subTest(opener=opener):
+                lines = ['stateDiagram-v2', 'A --> B', opener, 'Nội dung văn xuôi',
+                         'state "chưa đóng', '“trích dẫn” – chú thích', 'end note', 'B --> C']
+                raw, = extract_diagrams(self.docx(''.join(map(paragraph, lines))))
+                self.assertIsNone(raw.error_line, raw.error_reason)
+                self.assertEqual([text for _, text in raw.lines], lines)
+                parsed = parse_diagram(raw)
+                self.assertTrue(parsed.supported, parsed.error_reason)
+                self.assertEqual(len(parsed.edges), 2)
+
     def test_c16_word_curly_declarations_with_inline_comment(self):
         for lines in [['flowchart TD', 'subgraph “Phòng kế toán” %% ghi chú', 'A[Xong]', 'end'],
                       ['stateDiagram-v2', 'state “Phòng kế toán” as A %% ghi chú']]:

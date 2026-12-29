@@ -14,7 +14,7 @@ from mermaid_parser import (
     _FC_HEADER_RE, _ST_HEADER_RE, _SEQ_HEADER_RE, _strip_inline_comment,
     _FC_NODE_ID_RE, _FC_SHAPES, _find_closing_delim, _parse_fc_arrow,
     preprocess_lines, source_statement_hint, source_free_text, _statement_parts,
-    _SEQ_NOTE_START_RE, _ST_NOTE_START_RE, _ST_NOTE_END_RE,
+    _SEQ_NOTE_START_RE, _ST_NOTE_END_RE, _opens_state_note,
 )
 from mermaid_tools import CSP, HEADERS
 
@@ -334,7 +334,7 @@ def _restore_word_typography(diagram):
     free_regions = {}
     offset = 0
     in_note = in_description = False
-    note_start = _SEQ_NOTE_START_RE if sequence else _ST_NOTE_START_RE
+    opens_note = _SEQ_NOTE_START_RE.fullmatch if sequence else _opens_state_note
     for _, line in diagram.lines:
         stripped = line.strip()
         if in_note:
@@ -352,7 +352,7 @@ def _restore_word_typography(diagram):
             free_regions[offset + start] = (offset + end, False)
             in_description = close < 0
         else:
-            if not flowchart and note_start.fullmatch(stripped):
+            if not flowchart and opens_note(stripped):
                 in_note = True
             part_offset = offset
             for part in _statement_parts(line, split=True):
@@ -540,8 +540,8 @@ def _word_sources(paragraphs):
         if in_note:
             in_note = not bool(_ST_NOTE_END_RE.fullmatch(stripped))
             return
-        note_start = _SEQ_NOTE_START_RE if kind == 'sequenceDiagram' else _ST_NOTE_START_RE
-        if kind not in {'graph', 'flowchart'} and note_start.fullmatch(stripped):
+        opens_note = _SEQ_NOTE_START_RE.fullmatch if kind == 'sequenceDiagram' else _opens_state_note
+        if kind not in {'graph', 'flowchart'} and opens_note(stripped):
             in_note = True
         if stripped.startswith('accDescr') and '{' in stripped:
             in_description = '}' not in stripped
@@ -598,6 +598,9 @@ def _word_sources(paragraphs):
                     track(text)
             elif ended is not None and ended.error_line is None and stripped:
                 if _resumes_source(kind, stripped, known):
+                    # Header trống đã bị flush() bỏ qua; nay có dòng sơ đồ theo sau nên phải báo lại.
+                    if not any(diagram is ended for diagram in diagrams):
+                        diagrams.append(ended)
                     ended.error_line = number
                     ended.error_reason = (f'Đoạn {number}: còn dòng giống Mermaid sau chỗ kết thúc nguồn; '
                                           'ranh giới nguồn mơ hồ, cần dùng fence để tránh mất nội dung')
