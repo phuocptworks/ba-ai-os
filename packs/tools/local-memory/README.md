@@ -54,7 +54,9 @@ Mỗi object có `text`, `source`, `author`, `valid_from`, `valid_to`, `tags`, `
 `chưa rõ`; thiếu ngày dùng ngày hiện tại. CLI dùng `--date`, `--tags TAG…`,
 `--entity E` và `--relation "A|quan hệ|B"` lặp lại được. Kiểm toàn batch trước khi ghi,
 chạy lại sau gián đoạn bỏ qua những dòng đã lưu, kể cả fact đã qua `valid_to` hoặc
-đã có bản thay; chỉ fact có sự kiện `expire` đến hạn mới được ghi lại thành bản mới. Trùng chữ ở fact đang hiệu lực
+đã có bản thay, và kể cả khi lô không ghi ngày được chạy lại vào hôm sau; chỉ fact có
+sự kiện `expire` đến hạn mới được ghi lại thành bản mới. Muốn quay về nội dung cũ thì
+thêm bản mới với `supersedes` trỏ tới bản hiện hành. Trùng chữ ở fact đang hiệu lực
 trả lại ID cũ; riêng bản thay thế (`supersedes`) vẫn được lưu khi chỉ đổi nguồn,
 thực thể, quan hệ hoặc thẻ. Tối đa ba fact tương tự được trả về để người dùng quyết định.
 

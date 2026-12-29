@@ -35,7 +35,7 @@ sha256 = "5ab22aef2c7c1505ae9c81dd7f0dca91b75f632d56393ad8f6a830448c6bf99a"
 [files."allowlist.toml"]
 provenance = "original"
 license = "MIT"
-sha256 = "7976d93c28070c2f4302014da98a2db18df879b4bfd30b05f163c64b8f051332"
+sha256 = "99ea48c66e542242afcaefe90bbcfa7d7a7a81dac346572debd4e4e5d3b0b4ec"
 
 [files."check_env.py"]
 provenance = "original"
@@ -355,7 +355,7 @@ sha256 = "1e86e042b5a49503aabc739a4d931d4e838acf2126904ddb680dcd7e231821a7"
 [files."packs/tools/local-memory/README.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "4c4cb74fb9fdb1c79847cf595b97b0aad3fbdf95e4b377750e83c4bf5422c1e9"
+sha256 = "6934eb484b36c255c442d5d1b8bf38edaf324fce9b62e84568cb3806c8221875"
 
 [files."packs/tools/local-memory/adapters/antigravity.json"]
 provenance = "original"
@@ -390,7 +390,7 @@ sha256 = "df58fab8f9f8b5e3583fef2bf9dfc754901f0a737c497cee56e3a3f6cc911c8d"
 [files."packs/tools/local-memory/memory_store.py"]
 provenance = "original"
 license = "MIT"
-sha256 = "3e93b3a73180648216e99dd80e2c7f0793ca4ac1a7a6e72d1cad0edc5b643487"
+sha256 = "98b5623ccfa83ae2ab348408dd4bacb2f599f44d136895811e8ca69484eda724"
 
 [files."packs/tools/local-memory/memory_ui.py"]
 provenance = "original"
@@ -800,7 +800,7 @@ sha256 = "a14ba83751f55ed83a233cfb56a58303a857ab39bfac81945c08b5ee4cd1945e"
 [files."tests/test_memory_regressions.py"]
 provenance = "original"
 license = "MIT"
-sha256 = "5bf72fbcae5520dbdcef69343dc9c148598f22b872c45602bcaf22619d6b9379"
+sha256 = "8049002a8904d8122e4341907d826c5f87f6c2fa7f28208feecdc6935f03785f"
 
 [files."tests/test_memory_review.py"]
 provenance = "original"

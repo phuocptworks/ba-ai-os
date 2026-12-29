@@ -498,15 +498,20 @@ class Store:
                 if r['kind'] == 'fact':
                     incoming.setdefault(target, []).append(r['id'])
         self.superseded_from = {i: min(self.facts[j]['valid_from'] for j in ids) for i, ids in incoming.items()}
-        self.conflicts = {}
+        self.conflicts = {}; nested = {}
         for i, ids in incoming.items():
             if len(ids) < 2:
                 continue
             tips = [self.active_successors(j, incoming) for j in ids]
             union = set().union(*tips)
-            # Một nhánh đã gồm mọi bản còn hiệu lực thì xung đột (nếu có) nằm ở nút dưới nhánh đó.
             if union and union not in tips:
                 self.conflicts[i] = sorted(union)
+            elif len(union) > 1:
+                nested[i] = sorted(union)
+        # Một nhánh đã gồm mọi bản còn hiệu lực thì thường nút dưới nhánh đó đã báo; chỉ báo ở đây
+        # khi không nút nào báo, như chuỗi có vòng hoặc có bản hẹn ngày nằm giữa.
+        reported = set(map(tuple, self.conflicts.values()))
+        self.conflicts.update({i: v for i, v in nested.items() if tuple(v) not in reported})
         # DFS lặp để chuỗi dài không phụ thuộc giới hạn đệ quy.
         finished = set()
         for node in self.facts:
@@ -692,18 +697,20 @@ class Store:
                     if v['kind'] == 'expire' and v['target'] not in self.facts:
                         raise ValueError('Không có fact')
                     # Bản thay thế được phép giữ nguyên chữ: chỉ trùng khi mọi trường đều khớp. Ngày bắt đầu
-                    # tự điền không tính, để chạy lại lô vào hôm sau không tạo bản thay thế thứ hai.
+                    # tự điền không tính, để chạy lại lô vào hôm sau không tạo bản thứ hai; bản hẹn cho
+                    # ngày sau thì không chặn bản áp dụng từ hôm nay.
                     replacing = bool(v['supersedes'])
                     duplicate = next((r for r in self.facts.values() if v['kind'] == 'fact' and not replacing and r['text'] == v['text'] and self.active(r)), None)
                     if duplicate is None:
-                        keys = [k for k in (*v, 'reason') if not replacing or k != 'valid_from' or k in raw]
+                        keys = [k for k in (*v, 'reason') if k != 'valid_from' or k in raw]
                         today = date.today().isoformat()
                         # Chỉ sự kiện expire đã đến hạn mới cho ghi lại. Fact cũ vì valid_to hoặc vì
                         # đã có bản thay vẫn khử trùng, để chạy lại lô không nhân bản lịch sử.
                         expired = {r['target'] for r in self.records if r['kind'] == 'expire' and r['valid_to'] <= today}
                         duplicate = next((r for r in self.records
                                           if r['id'] not in expired
-                                          and all(r.get(k) == v.get(k) for k in keys)), None)
+                                          and all(r.get(k) == v.get(k) for k in keys)
+                                          and (r['kind'] != 'fact' or r['valid_from'] <= v['valid_from'])), None)
                     if duplicate:
                         results.append({'id': duplicate['id'], 'duplicate': True}); continue
                     near = self.search([v['text']], limit=3) if v['kind'] == 'fact' else []

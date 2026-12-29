@@ -178,6 +178,23 @@ class MemoryRegressionTests(unittest.TestCase):
         self.assertNotIn(left, self.s.conflicts.get(root, []))
         self.assertTrue(self.s.active(self.s.facts[right]))
 
+    def test_conflict_through_future_link_or_cycle_is_reported(self):
+        root = self.add('Bản gốc', valid_from='2026-01-01')
+        a = self.add('Nhánh a', supersedes=[root], valid_from='2026-02-01')
+        b = self.add('Nhánh b', supersedes=[root], valid_from='2026-02-01')
+        k = self.add('Bản hẹn', supersedes=[a], valid_from='2999-01-01')
+        m = self.add('Bản gộp sớm', supersedes=[k, b], valid_from='2026-03-01')
+        self.assertEqual(self.s.conflicts, {root: sorted([a, m])})
+
+    def test_conflict_inside_cycle_is_reported(self):
+        root = self.add('Bản gốc')
+        left = self.add('Nhánh trái', supersedes=[root])
+        right = self.add('Nhánh phải', supersedes=[root])
+        newer = self.add('Nhánh trái đã sửa', supersedes=[left])
+        self.s.facts[root]['supersedes'] = [left]
+        self.s.derive()
+        self.assertIn(sorted([right, newer]), list(self.s.conflicts.values()))
+
     def test_historical_batch_retry_is_deduplicated(self):
         batch = [{'text': 'Quy định cũ', 'source': 'QA', 'valid_from': '2026-01-01', 'valid_to': '2026-02-01'}]
         first = self.s.add(batch)[0]['id']
@@ -192,6 +209,33 @@ class MemoryRegressionTests(unittest.TestCase):
         third = self.add('Bản C', supersedes=[second], valid_from='2026-03-01')
         self.assertEqual(self.s.add([value])[0], {'id': second, 'duplicate': True})
         self.assertEqual([i for i, f in self.s.facts.items() if self.s.active(f)], [third])
+
+    def test_undated_batch_retry_on_later_day_is_deduplicated(self):
+        class Day(date):
+            now = '2026-01-10'
+
+            @classmethod
+            def today(cls):
+                return cls.fromisoformat(cls.now)
+
+        with patch.object(ms, 'date', Day):
+            batch = [{'text': 'Bản A', 'source': 'QA'}]
+            first = self.s.add(batch)[0]['id']
+            second = self.add('Bản B', supersedes=[first])
+            Day.now = '2026-01-11'
+            self.s.derive()
+            self.assertEqual(self.s.add(batch)[0], {'id': first, 'duplicate': True})
+            self.assertEqual([i for i, f in self.s.facts.items() if self.s.active(f)], [second])
+            # Quay lại nội dung cũ có chủ ý thì thay bản hiện hành.
+            self.assertFalse(self.s.add([dict(batch[0], supersedes=[second])])[0]['duplicate'])
+
+    def test_undated_add_is_not_swallowed_by_future_fact(self):
+        value = {'text': 'Áp dụng từ năm sau', 'source': 'QA'}
+        future = self.s.add([dict(value, valid_from='2999-01-01')])[0]['id']
+        current = self.s.add([value])[0]
+        self.assertFalse(current['duplicate'])
+        self.assertNotEqual(current['id'], future)
+        self.assertEqual(self.s.add([value])[0], {'id': current['id'], 'duplicate': True})
 
     def test_readd_after_expiry_is_idempotent(self):
         value = {'text': 'Quy định đã hủy', 'source': 'QA', 'valid_from': '2026-01-01', 'valid_to': '2026-06-01'}
