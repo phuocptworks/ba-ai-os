@@ -272,6 +272,83 @@ class DiagramSourcesTests(unittest.TestCase):
                 self.assertTrue(result['diagrams'][0]['supported'], result)
                 self.assertTrue(result.get('restorations'), result)
 
+    def test_c07_flowchart_note_id_does_not_open_note_block(self):
+        for header in ['flowchart TD', 'graph LR']:
+            for node in ['note', 'note1']:
+                with self.subTest(header=header, node=node):
+                    lines = [header, f'{node}[Ghi chú] --> B[Duyệt]',
+                             'Phần giải thích bằng văn xuôi.', 'sequenceDiagram', 'A->>B: Gửi']
+                    raws = extract_diagrams(self.docx(''.join(map(paragraph, lines))))
+                    self.assertEqual(len(raws), 2)
+                    self.assertEqual(raws[0].lines, list(enumerate(lines[:2], 1)))
+                    self.assertEqual(raws[1].start_line, 4)
+                    self.assertTrue(all(parse_diagram(raw).supported for raw in raws))
+
+    def test_c10_word_rectangle_slash_prefix_matches_parser(self):
+        for label in ['/api/v1/duyet', '\\api\\duyet']:
+            for closing in [']', '/]', '\\]']:
+                with self.subTest(label=label, closing=closing):
+                    node = f'A[{label}{closing}'
+                    source = 'flowchart TD\n' + node + ' --> B[“Phê duyệt”]'
+                    md = self.write('control.md', '```mermaid\n' + source.replace('“', '"').replace('”', '"') + '\n```')
+                    expected = parse_diagram(extract_diagrams(md)[0])
+                    self.assertTrue(expected.supported, expected.error_reason)
+                    raw, = extract_diagrams(self.docx(''.join(map(paragraph, source.split('\n')))))
+                    actual = parse_diagram(raw)
+                    self.assertTrue(actual.supported, actual.error_reason)
+                    self.assertEqual({key: node.label for key, node in actual.nodes.items()},
+                                     {key: node.label for key, node in expected.nodes.items()})
+                    self.assertEqual(raw.restorations, [{'paragraph': 2, 'original': '“Phê duyệt”',
+                                                        'replacement': '"Phê duyệt"'}])
+
+    def test_c12_word_note_end_whitespace_matches_parser(self):
+        for kind in ['sequenceDiagram', 'stateDiagram-v2']:
+            for end in ['end note', 'end  note', 'END\tNOTE']:
+                with self.subTest(kind=kind, end=end):
+                    lines = [kind, 'note right of A', 'Ghi chú “nội dung” – giữ nguyên', end,
+                             'Phần giải thích bằng văn xuôi.', 'flowchart TD', 'C[Xong]']
+                    raws = extract_diagrams(self.docx(''.join(map(paragraph, lines))))
+                    self.assertEqual(len(raws), 2)
+                    self.assertEqual(raws[0].lines, list(enumerate(lines[:4], 1)))
+                    self.assertEqual(raws[1].start_line, 6)
+                    self.assertTrue(all(parse_diagram(raw).supported for raw in raws))
+                    # Phục hồi cũng phải thoát note trước khai báo state tiếp theo.
+                    body = lines[:4] + (['state “Duyệt” as B'] if kind == 'stateDiagram-v2'
+                                        else ['participant B as Người duyệt'])
+                    raw, = extract_diagrams(self.docx(''.join(map(paragraph, body))))
+                    self.assertTrue(parse_diagram(raw).supported, raw.error_reason)
+                    if kind == 'stateDiagram-v2':
+                        self.assertEqual(raw.restorations, [{'paragraph': 5, 'original': '“Duyệt”',
+                                                            'replacement': '"Duyệt"'}])
+
+    def test_c05_word_bare_headers_need_body_or_direction(self):
+        for header in ['flowchart', 'graph']:
+            with self.subTest(header=header):
+                body = paragraph('Danh mục thuật ngữ.') + '<w:tbl><w:tr><w:tc>' + paragraph(header)
+                body += paragraph('%% ghi chú') + paragraph('') + '</w:tc></w:tr></w:tbl>'
+                body += paragraph('Phần giải thích bằng văn xuôi.')
+                self.assertEqual(extract_diagrams(self.docx(body)), [])
+                self.assertEqual(extract_diagrams(self.docx(paragraph(header))), [])
+                # Nguồn bị loại không chiếm số thứ tự của sơ đồ tiếp theo.
+                raw, = extract_diagrams(self.docx(paragraph(header) + paragraph('sequenceDiagram') +
+                                                   paragraph('A->>B: Gửi')))
+                self.assertEqual((raw.index, raw.start_line), (1, 2))
+                self.assertTrue(parse_diagram(raw).supported, raw.error_reason)
+                for lines in [[header, 'A[Xong]'], [header + ';A[Xong]'], [header + ' TD'],
+                              ['```mermaid', header, '```']]:
+                    raw, = extract_diagrams(self.docx(''.join(map(paragraph, lines))))
+                    self.assertTrue(parse_diagram(raw).supported, raw.error_reason)
+
+    def test_c16_word_curly_declarations_with_inline_comment(self):
+        for lines in [['flowchart TD', 'subgraph “Phòng kế toán” %% ghi chú', 'A[Xong]', 'end'],
+                      ['stateDiagram-v2', 'state “Phòng kế toán” as A %% ghi chú']]:
+            with self.subTest(lines=lines):
+                raw, = extract_diagrams(self.docx(''.join(map(paragraph, lines))))
+                self.assertTrue(parse_diagram(raw).supported, raw.error_reason)
+                self.assertEqual(raw.restorations, [{'paragraph': 2, 'original': '“Phòng kế toán”',
+                                                    'replacement': '"Phòng kế toán"'}])
+                self.assertTrue(raw.lines[1][1].endswith(' %% ghi chú'))
+
     def test_docx_unambiguous_delimiters_are_restored_and_reported(self):
         for dash in ['–', '—']:
             with self.subTest(dash=dash):
