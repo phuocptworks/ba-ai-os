@@ -57,6 +57,11 @@ Doctor kiểm canary, schema pack/adapter, các file pack theo SHA-256 và metad
 `python3 -B {pack_dir}/script.py --help`, chạy bằng interpreter hiện tại không qua
 shell, timeout 15 giây. Pack có file đã sửa không được thực thi doctor command.
 
+`setup.py check-trace --index sample-project/spec-index.json` chạy checker chỉ đọc
+của checkout, không cần sync trước. `--trace trace.json` nối thêm các testcase,
+artifact và observation đã ghi; JSON/exit code theo [spec-validators](../packs/tools/spec-validators/README.md).
+`SKILL_PACKS` nối `spec-validators` với cả bốn skill requirement, CR, API/UI và QA.
+
 `SKILL_PACKS` ánh xạ skill sang pack cần cho workflow. Doctor báo lỗi khi pack
 đã bật nhưng thiếu file; pack chủ động tắt được cảnh báo và skill dùng Markdown.
 Hook Read trong adapter office-docs chỉ là metadata opt-in, không được cài vào

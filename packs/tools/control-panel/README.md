@@ -2,6 +2,9 @@
 
 Bảng điều khiển của ba-ai-os: trang web chạy trên máy để xem skill, dự án, tình trạng bộ cài và mở bộ nhớ dự án mà không cần nhớ lệnh. Chỉ dùng Python 3.11+ stdlib, không cần quyền admin, không gọi mạng.
 
+`catalog.json` giữ danh sách pack theo `SKILL_PACKS` trong `core/engine.py`;
+`spec-validators` phục vụ bốn skill requirement, CR, API/UI và QA, gồm `check-trace`.
+
 ### Cách mở
 
 | Cách | Làm gì |

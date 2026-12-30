@@ -11,6 +11,7 @@ python3 -B packs/tools/spec-validators/spec_validators.py validate-openapi api.j
 python3 -B packs/tools/spec-validators/spec_validators.py extract-field-map api.json --output field-map.json
 python3 -B packs/tools/spec-validators/spec_validators.py validate-mermaid diagram.mmd
 python3 -B packs/tools/spec-validators/spec_validators.py check-diagram --input flow.md --requirements flow.json --source approved.md
+python3 -B packs/tools/spec-validators/spec_validators.py check-trace --index sample-project/spec-index.json
 python3 -B packs/tools/spec-validators/spec_validators.py diagram-html --input design.md --output diagram.html
 python3 -B packs/tools/spec-validators/spec_validators.py build-wireframe --input wireframe.json --output wireframe.html
 ```
@@ -20,6 +21,97 @@ thành công (`ok`/`valid`) hoặc `unsupported` có giải thích. HTML hỗ tr
 Field-map output cũng từ chối ghi đè và không có `--force`: dùng đường dẫn mới.
 Ghi qua tempfile cùng filesystem rồi `os.replace`; không phát sinh bytecode khi
 chạy entry point, kể cả không dùng `-B`.
+
+### Bản gốc và truy vết (`check-trace`)
+
+Lớp mỏng chạy offline, chỉ đọc, Python 3.11+ stdlib; không cần Spec Kit/OpenSpec.
+Dùng đầy đủ cho SRS/BRD và CR; tính năng lớn dùng spec ngắn đã duyệt; bỏ qua cho
+sửa nhỏ, tin nhắn, biên bản và báo cáo tuần. CR đã duyệt cập nhật tài liệu gốc
+và chỉ mục trước API/UI/test. Trạng thái được duyệt gắn từng rule/AC.
+
+Ba entry point cho cùng checker:
+
+```sh
+python3 -B setup.py check-trace --index sample-project/spec-index.json
+python3 -B packs/tools/spec-validators/spec_validators.py check-trace --index spec-index.json --trace trace.json
+python3 -B packs/tools/spec-validators/trace_checker.py --index spec-index.json
+```
+
+Chỉ mục JSON UTF-8 (chấp nhận BOM), `schema_version: 1`, `documents` không rỗng.
+Mỗi tài liệu có `id`, `path` tương đối với thư mục index (dấu `/`), `version`
+dạng chuỗi, `sha256` tùy chọn, `sections` tùy chọn và `rules`.
+Giữ file Word/Excel/Markdown/HTML đang dùng làm bản gốc theo từng tài liệu;
+checker không chuyển đổi hoặc đọc nội dung Office/HTML, chỉ hash byte khi khai báo.
+Mỗi rule/AC có `id` duy nhất toàn chỉ mục, `status` bắt buộc là `approved`,
+`draft`, `open` hoặc `deprecated`, `section` tùy chọn dẫn một mục trong `sections`.
+Thiếu status không được suy ra là approved. Ví dụ tổng hợp:
+
+```json
+{
+  "schema_version": 1,
+  "documents": [{
+    "id": "SRS", "path": "spec.docx", "version": "2.0", "sections": ["3.1"],
+    "rules": [{"id": "BR-01", "status": "approved", "section": "3.1"}]
+  }],
+  "testcases": [{
+    "id": "TC-01", "content": "Chọn khung giờ hợp lệ", "rule_ids": ["BR-01"],
+    "spec_refs": [{"document_id": "SRS", "version": "2.0", "section": "3.1"}]
+  }],
+  "artifacts": [{"id": "UI-01", "kind": "ui", "rule_ids": ["BR-01"]}],
+  "observations": [{
+    "rule_id": "BR-01", "environment": "local-demo", "date": "2026-12-01",
+    "observed_result": "Từ chối giờ hợp lệ", "matches_spec": false,
+    "decision": "undecided"
+  }]
+}
+```
+
+`testcases`, `artifacts`, `observations` là danh sách tùy chọn. `--trace` nhận
+JSON chứa ba danh sách đó và nối với bản ghi trong index, không ghi đè theo ID
+để vẫn phát hiện testcase dùng lại. Testcase cần `id`, `content` dạng chuỗi
+(gộp preconditions/steps/data/expected vào đây khi xuất từ bảng). `rule_ids`
+là danh sách mã; thiếu hoặc rỗng báo `missing_rule_id` (**chưa ghi mã**), độc lập
+với `missing_coverage` trên các rule approved chưa có testcase dẫn chiếu.
+Liên kết không chứng minh testcase đã chạy hoặc đã Pass.
+
+Artifact có `id`, `kind` (`api`/`ui`/`other`), `rule_ids` và `spec_refs` tùy chọn.
+Cả testcase/artifact/observation nhận `spec_refs`: `document_id`, `version`,
+`section` tùy chọn. Mã rule, tài liệu hoặc mục spec/HLS không tồn tại báo
+`unknown_ref`. `sections` là danh mục do người dùng khai báo, không phải kết quả
+checker tự phân tích mục trong tài liệu. Chỉ mục cần cập nhật cùng tài liệu gốc.
+
+| Finding | Ý nghĩa |
+| --- | --- |
+| `duplicate_id` | ID testcase lặp, kể cả nội dung giống nhau. |
+| `reused_id_changed_content` | Cùng ID nhưng `content` khác chính xác với bản đầu; không so mờ. |
+| `stale_version` | Phiên bản dẫn chiếu khác bản gốc; đối chiếu chính xác nhãn, không đoán thứ tự phiên bản tùy ý. |
+| `hash_drift` | Byte tài liệu khác SHA-256 đã ghi. |
+| `observed_divergence` | Kết quả quan sát lệch spec; giữ bằng chứng và quyết định. |
+
+Observation cần `rule_id`, `environment`, ngày ISO `YYYY-MM-DD`,
+`observed_result`, `matches_spec` boolean; `id` và `decision` tùy chọn.
+Khi lệch, `decision` mặc định `undecided`, `requires_decision: true`; người có
+thẩm quyền phân loại `system_bug` hoặc `spec_stale` sau khi xem bằng chứng.
+Finding vẫn hiện sau khi phân loại, với `requires_decision: false`.
+Không tự coi spec đúng tuyệt đối, không gọi API, không dùng observation thay testcase.
+
+Receipt có `findings`, `rules_by_status`, `summary`, `not_checked`. Rule draft,
+open, deprecated được liệt kê riêng, không bắt đủ coverage. Thiếu hash ghi rõ
+trong `not_checked`. Exit `0` chỉ cho `ok`; `1` cho `findings`, `invalid`, `error`;
+lỗi cú pháp tham số dùng exit `2` của argparse. JSON sai schema/khóa trùng bị từ chối.
+JSON tối đa 1 MiB; hash đọc từng khối 64 KiB, tối đa 50 MiB/tài liệu.
+Đường dẫn tuyệt đối, `..`, backslash/drive Windows và symlink thoát thư mục index
+bị từ chối. Đặt index tại gốc dự án để các tài liệu nằm trong cùng phạm vi.
+Không kiểm chứng nội dung quy tắc, tính đầy đủ index, ngày quan sát hay kết quả chạy thật.
+
+File triển khai: `trace_checker.py`; CLI chung: `spec_validators.py`;
+CLI checkout và bốn skill bindings: `core/engine.py`. Sync pack theo workflow
+`setup.py sync` hiện có; không thêm dependency hoặc cài công cụ bên ngoài.
+
+```sh
+PYTHONPATH=. python3 -P -m unittest tests.test_trace_checker tests.test_diagram_checker
+PYTHONPATH=. python3 -P -m unittest discover -s tests -p 'test_*.py'
+```
 
 ### OpenAPI và Field Mapping
 
@@ -133,6 +225,8 @@ và nhắc ảnh sơ đồ phải được đối chiếu bằng cách đọc. H
 File `--requirements` (JSON) khai báo `scope` tùy chọn (`step`, `role`, `branch`)
 và danh sách `requirements` (`id` duy nhất, `kind`, `quote`, `name` hoặc `condition`,
 tùy chọn `aliases`, `terminal`, `status` là `approved`/`open`, `diagram`, `from`/`to`).
+Ghi `status: "approved"` rõ ràng cho yêu cầu đã duyệt; thiếu status là `unknown`
+và hiện trong `questions`, không sinh lỗi thiếu yêu cầu hay trích dẫn theo nguồn đã duyệt.
 Khi có `--source`, trích dẫn của yêu cầu `approved` được đối chiếu chính xác sau
 chuẩn hóa NFC và gom khoảng trắng, có phân biệt hoa/thường (case-sensitive).
 Hai đầu mút `from`/`to` của nhánh dùng `name` chính của bước; `aliases` dùng để

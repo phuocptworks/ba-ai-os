@@ -4,12 +4,13 @@
   "license": "MIT",
   "provenance": "original",
   "category": "specs",
-  "capability": "openapi-mermaid-wireframe",
+  "capability": "openapi-mermaid-wireframe-trace",
   "default_enabled": true,
   "requires_write_guard": false,
   "dependencies": [],
   "skills": [],
   "doctor_checks": [
-    "python3 -B {pack_dir}/spec_validators.py --help"
+    "python3 -B {pack_dir}/spec_validators.py --help",
+    "python3 -B {pack_dir}/trace_checker.py --help"
   ]
 }

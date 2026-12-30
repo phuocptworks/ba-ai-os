@@ -485,9 +485,24 @@ class DiagramCheckerTests(unittest.TestCase):
 
     # --- Schema validation & input error handling ---
 
+    def test_missing_status_is_unknown_not_approved(self):
+        requirement = {'id': 'BR-UNKNOWN', 'kind': 'step', 'name': 'Chưa duyệt', 'quote': 'Chưa duyệt'}
+        _, parsed = validate_requirements({'requirements': [requirement]}, num_diagrams=1)
+        self.assertEqual(parsed[0].status, 'unknown')
+        diagram = self.write('unknown.mmd', 'flowchart TD\nA([Bắt đầu]) --> E([Kết thúc])\n')
+        source = self.write('source.md', 'Nguồn chưa duyệt')
+        requirements = self.write_json('unknown.json', {'requirements': [requirement]})
+        result = check_diagram(diagram, requirements, source)
+        self.assertFalse(any(f['code'] in {'missing_step', 'quote_not_found'} for f in result['findings']))
+        self.assertEqual(result['questions'][0]['status'], 'unknown')
+        requirement['status'] = 'approved'
+        requirements = self.write_json('approved.json', {'requirements': [requirement]})
+        result = check_diagram(diagram, requirements, source)
+        self.assertEqual({f['code'] for f in result['findings']}, {'missing_step', 'quote_not_found'})
+
     def test_validate_requirements_invalid_cases(self):
-        valid_step = {'id': 'BR-01', 'kind': 'step', 'name': 'Duyệt', 'quote': 'Quản lý duyệt'}
-        valid_branch = {'id': 'BR-02', 'kind': 'branch', 'condition': 'OK', 'quote': 'Đồng ý'}
+        valid_step = {'status': 'approved', 'id': 'BR-01', 'kind': 'step', 'name': 'Duyệt', 'quote': 'Quản lý duyệt'}
+        valid_branch = {'status': 'approved', 'id': 'BR-02', 'kind': 'branch', 'condition': 'OK', 'quote': 'Đồng ý'}
 
         bad_payloads = [
             [],
@@ -517,7 +532,7 @@ class DiagramCheckerTests(unittest.TestCase):
             {'requirements': [{**valid_branch, 'from': '   '}]},
             {'requirements': [{**valid_branch, 'to': ''}]},
             {'requirements': [valid_step, {**valid_step, 'id': ' BR-01 '}]},
-            {'requirements': [{'id': 'R1', 'kind': 'role', 'name': 'BA', 'quote': 'q', 'terminal': False}]},
+            {'requirements': [{'status': 'approved', 'id': 'R1', 'kind': 'role', 'name': 'BA', 'quote': 'q', 'terminal': False}]},
         ]
         for idx, payload in enumerate(bad_payloads):
             with self.subTest(case=idx):
@@ -526,7 +541,7 @@ class DiagramCheckerTests(unittest.TestCase):
 
     def test_input_errors_and_empty_diagrams(self):
         req_path = self.write_json('req.json', {
-            'requirements': [{'id': 'BR-1', 'kind': 'step', 'name': 'A', 'quote': 'q'}],
+            'requirements': [{'status': 'approved', 'id': 'BR-1', 'kind': 'step', 'name': 'A', 'quote': 'q'}],
         })
         # Missing input -> error
         res = check_diagram(self.root / 'missing.mmd', req_path)
@@ -564,10 +579,10 @@ class DiagramCheckerTests(unittest.TestCase):
         src = self.write('approved.md', 'Quy trình:\nQuản lý   duyệt\nphiếu; nếu từ chối thì Trả phiếu.\n')
         req = self.write_json('req.json', {
             'requirements': [
-                {'id': 'BR-1', 'kind': 'step', 'name': 'Duyệt phiếu', 'aliases': ['Duyệt'], 'quote': 'Quản lý duyệt phiếu'},
-                {'id': 'BR-2', 'kind': 'step', 'name': 'Trả phiếu', 'quote': 'Trả phiếu'},
-                {'id': 'BR-3', 'kind': 'role', 'name': 'quản lý', 'quote': 'Quản lý'},
-                {'id': 'BR-4', 'kind': 'branch', 'from': 'Duyệt phiếu', 'condition': 'Từ chối', 'to': 'Trả phiếu', 'quote': 'từ chối'},
+                {'status': 'approved', 'id': 'BR-1', 'kind': 'step', 'name': 'Duyệt phiếu', 'aliases': ['Duyệt'], 'quote': 'Quản lý duyệt phiếu'},
+                {'status': 'approved', 'id': 'BR-2', 'kind': 'step', 'name': 'Trả phiếu', 'quote': 'Trả phiếu'},
+                {'status': 'approved', 'id': 'BR-3', 'kind': 'role', 'name': 'quản lý', 'quote': 'Quản lý'},
+                {'status': 'approved', 'id': 'BR-4', 'kind': 'branch', 'from': 'Duyệt phiếu', 'condition': 'Từ chối', 'to': 'Trả phiếu', 'quote': 'từ chối'},
             ],
         })
         res = check_diagram(mmd, req, src)
@@ -580,10 +595,10 @@ class DiagramCheckerTests(unittest.TestCase):
         self.assertEqual(norm_quote('A  <br>  B'), 'A <br> B')
         req_bad_quote = self.write_json('req_bq.json', {
             'requirements': [
-                {'id': 'BR-1', 'kind': 'step', 'name': 'Duyệt phiếu', 'quote': 'quản lý duyệt phiếu'},
-                {'id': 'BR-2', 'kind': 'step', 'name': 'Trả phiếu', 'quote': 'Trả phiếu'},
-                {'id': 'BR-3', 'kind': 'role', 'name': 'Quản lý', 'quote': 'Quản lý'},
-                {'id': 'BR-4', 'kind': 'branch', 'from': 'Duyệt phiếu', 'condition': 'Từ chối', 'to': 'Trả phiếu', 'quote': 'từ chối'},
+                {'status': 'approved', 'id': 'BR-1', 'kind': 'step', 'name': 'Duyệt phiếu', 'quote': 'quản lý duyệt phiếu'},
+                {'status': 'approved', 'id': 'BR-2', 'kind': 'step', 'name': 'Trả phiếu', 'quote': 'Trả phiếu'},
+                {'status': 'approved', 'id': 'BR-3', 'kind': 'role', 'name': 'Quản lý', 'quote': 'Quản lý'},
+                {'status': 'approved', 'id': 'BR-4', 'kind': 'branch', 'from': 'Duyệt phiếu', 'condition': 'Từ chối', 'to': 'Trả phiếu', 'quote': 'từ chối'},
             ],
         })
         res_bq = check_diagram(mmd, req_bad_quote, src)
@@ -607,13 +622,13 @@ class DiagramCheckerTests(unittest.TestCase):
         ))
         req = self.write_json('req.json', {
             'requirements': [
-                {'id': 'S1', 'kind': 'step', 'name': 'Duyệt phiếu', 'aliases': ['Duyệt'], 'quote': 'q1', 'diagram': 1},
-                {'id': 'S2', 'kind': 'step', 'name': 'Xong', 'quote': 'q2', 'diagram': 1},
-                {'id': 'B1', 'kind': 'branch', 'from': 'Duyệt phiếu', 'condition': 'OK', 'to': 'Xong', 'quote': 'q3', 'diagram': 1},
-                {'id': 'S3', 'kind': 'step', 'name': 'Duyệt', 'quote': 'q4', 'diagram': 2},
-                {'id': 'S4', 'kind': 'step', 'name': 'Khác', 'quote': 'q5', 'diagram': 2},
+                {'status': 'approved', 'id': 'S1', 'kind': 'step', 'name': 'Duyệt phiếu', 'aliases': ['Duyệt'], 'quote': 'q1', 'diagram': 1},
+                {'status': 'approved', 'id': 'S2', 'kind': 'step', 'name': 'Xong', 'quote': 'q2', 'diagram': 1},
+                {'status': 'approved', 'id': 'B1', 'kind': 'branch', 'from': 'Duyệt phiếu', 'condition': 'OK', 'to': 'Xong', 'quote': 'q3', 'diagram': 1},
+                {'status': 'approved', 'id': 'S3', 'kind': 'step', 'name': 'Duyệt', 'quote': 'q4', 'diagram': 2},
+                {'status': 'approved', 'id': 'S4', 'kind': 'step', 'name': 'Khác', 'quote': 'q5', 'diagram': 2},
                 # Diagram 1 alias "Duyệt" must NOT leak to diagram 2
-                {'id': 'B2', 'kind': 'branch', 'from': 'Duyệt phiếu', 'condition': 'OK', 'to': 'Khác', 'quote': 'q6', 'diagram': 2},
+                {'status': 'approved', 'id': 'B2', 'kind': 'branch', 'from': 'Duyệt phiếu', 'condition': 'OK', 'to': 'Khác', 'quote': 'q6', 'diagram': 2},
             ],
         })
         res = check_diagram(md, req)
@@ -641,10 +656,10 @@ class DiagramCheckerTests(unittest.TestCase):
         ))
         req = self.write_json('req.json', {
             'requirements': [
-                {'id': 'R1', 'kind': 'role', 'name': 'Nhân viên', 'quote': 'q'},
-                {'id': 'R2', 'kind': 'role', 'name': 'Quản lý', 'quote': 'q'},
-                {'id': 'S1', 'kind': 'step', 'name': 'Báo lỗi', 'quote': 'q'},
-                {'id': 'B1', 'kind': 'branch', 'from': 'X', 'to': 'Y', 'condition': 'Lỗi', 'quote': 'q'},
+                {'status': 'approved', 'id': 'R1', 'kind': 'role', 'name': 'Nhân viên', 'quote': 'q'},
+                {'status': 'approved', 'id': 'R2', 'kind': 'role', 'name': 'Quản lý', 'quote': 'q'},
+                {'status': 'approved', 'id': 'S1', 'kind': 'step', 'name': 'Báo lỗi', 'quote': 'q'},
+                {'status': 'approved', 'id': 'B1', 'kind': 'branch', 'from': 'X', 'to': 'Y', 'condition': 'Lỗi', 'quote': 'q'},
             ],
         })
         res = check_diagram(mmd, req)
@@ -670,13 +685,13 @@ class DiagramCheckerTests(unittest.TestCase):
         src = self.write('src.md', 'Bước 1 có trong tài liệu.')
         req = self.write_json('req.json', {
             'requirements': [
-                {'id': 'S1', 'kind': 'step', 'name': 'Bước 1', 'quote': 'Bước 1 có trong tài liệu'},
+                {'status': 'approved', 'id': 'S1', 'kind': 'step', 'name': 'Bước 1', 'quote': 'Bước 1 có trong tài liệu'},
                 # Bước open với terminal=True được miễn dead_end theo brief.
                 {'id': 'S2', 'kind': 'step', 'name': 'Bước mở', 'quote': 'KHÔNG CÓ', 'status': 'open', 'terminal': True},
                 # Open missing step with bad quote: in questions(found=False), no missing_*, no quote_not_found
                 {'id': 'S3', 'kind': 'step', 'name': 'Chưa chốt', 'quote': 'KHÔNG CÓ', 'status': 'open'},
                 # Approved missing step with diagram=None while diagram 2 is unsupported -> not_checked
-                {'id': 'S4', 'kind': 'step', 'name': 'Bước 2', 'quote': 'Bước 1'},
+                {'status': 'approved', 'id': 'S4', 'kind': 'step', 'name': 'Bước 2', 'quote': 'Bước 1'},
             ],
         })
         res = check_diagram(md, req, src)
@@ -705,8 +720,8 @@ class DiagramCheckerTests(unittest.TestCase):
         req = self.write_json('req.json', {
             'scope': ['step'],
             'requirements': [
-                {'id': 'S1', 'kind': 'step', 'name': 'Bước 1', 'quote': 'q'},
-                {'id': 'S2', 'kind': 'step', 'name': 'Bước thiếu', 'quote': 'q'},
+                {'status': 'approved', 'id': 'S1', 'kind': 'step', 'name': 'Bước 1', 'quote': 'q'},
+                {'status': 'approved', 'id': 'S2', 'kind': 'step', 'name': 'Bước thiếu', 'quote': 'q'},
             ],
         })
         proc, data = self.cli('check-diagram', '--input', md, '--requirements', req)
@@ -725,8 +740,8 @@ class DiagramCheckerTests(unittest.TestCase):
         # 1. Last explicit label & shape: A --> B([End]); B[Duyệt] -> B is dead_end
         m1 = self.write('d1.mmd', 'flowchart TD\nA --> B([End])\nB[Duyệt]\n')
         r1 = self.write_json('r1.json', {'scope': ['step'], 'requirements': [
-            {'id': 'S1', 'kind': 'step', 'name': 'A', 'quote': 'q'},
-            {'id': 'S2', 'kind': 'step', 'name': 'Duyệt', 'quote': 'q'},
+            {'status': 'approved', 'id': 'S1', 'kind': 'step', 'name': 'A', 'quote': 'q'},
+            {'status': 'approved', 'id': 'S2', 'kind': 'step', 'name': 'Duyệt', 'quote': 'q'},
         ]})
         res1 = check_diagram(m1, r1)
         self.assertEqual([(f['code'], f['text'], f['requirement_id']) for f in res1['findings']], [
@@ -736,25 +751,25 @@ class DiagramCheckerTests(unittest.TestCase):
         # 2. ([Hoàn tất]) is step & NOT dead_end; [Kết thúc] is step & IS dead_end
         m2 = self.write('d2.mmd', 'flowchart TD\nA --> H([Hoàn tất])\nA --> K[Kết thúc]\n')
         r2 = self.write_json('r2.json', {'scope': ['step'], 'requirements': [
-            {'id': 'S1', 'kind': 'step', 'name': 'A', 'quote': 'q'},
-            {'id': 'S2', 'kind': 'step', 'name': 'Hoàn tất', 'quote': 'q'},
-            {'id': 'S3', 'kind': 'step', 'name': 'Kết thúc', 'quote': 'q'},
+            {'status': 'approved', 'id': 'S1', 'kind': 'step', 'name': 'A', 'quote': 'q'},
+            {'status': 'approved', 'id': 'S2', 'kind': 'step', 'name': 'Hoàn tất', 'quote': 'q'},
+            {'status': 'approved', 'id': 'S3', 'kind': 'step', 'name': 'Kết thúc', 'quote': 'q'},
         ]})
         res2 = check_diagram(m2, r2)
         self.assertEqual([(f['code'], f['text']) for f in res2['findings']], [('dead_end', 'Kết thúc')])
 
         # 3. terminal=True exempts from dead_end
         r2t = self.write_json('r2t.json', {'scope': ['step'], 'requirements': [
-            {'id': 'S1', 'kind': 'step', 'name': 'A', 'quote': 'q'},
-            {'id': 'S2', 'kind': 'step', 'name': 'Hoàn tất', 'quote': 'q'},
-            {'id': 'S3', 'kind': 'step', 'name': 'Kết thúc', 'quote': 'q', 'terminal': True},
+            {'status': 'approved', 'id': 'S1', 'kind': 'step', 'name': 'A', 'quote': 'q'},
+            {'status': 'approved', 'id': 'S2', 'kind': 'step', 'name': 'Hoàn tất', 'quote': 'q'},
+            {'status': 'approved', 'id': 'S3', 'kind': 'step', 'name': 'Kết thúc', 'quote': 'q', 'terminal': True},
         ]})
         self.assertEqual(check_diagram(m2, r2t)['status'], 'ok')
 
         # 4. Self-loop entered vs isolated; closed cycle
         m3 = self.write('d3.mmd', 'flowchart TD\nX --> A\nA --> A\nB --> B\nS --> C\nC --> D\nD --> C\n')
         r3 = self.write_json('r3.json', {'scope': ['step'], 'requirements': [
-            {'id': f'S{i}', 'kind': 'step', 'name': nm, 'quote': 'q'}
+            {'status': 'approved', 'id': f'S{i}', 'kind': 'step', 'name': nm, 'quote': 'q'}
             for i, nm in enumerate(['X', 'A', 'B', 'S', 'C', 'D'])
         ]})
         res3 = check_diagram(m3, r3)
@@ -767,18 +782,18 @@ class DiagramCheckerTests(unittest.TestCase):
         # 5. Subgraph outgoing edge escapes; subgraph incoming edge enters dead_end
         m4 = self.write('d4.mmd', 'flowchart TD\nsubgraph G[Nhóm]\nA --> B\nend\nG --> Z([End])\n')
         r4 = self.write_json('r4.json', {'requirements': [
-            {'id': 'R1', 'kind': 'role', 'name': 'Nhóm', 'quote': 'q'},
-            {'id': 'S1', 'kind': 'step', 'name': 'A', 'quote': 'q'},
-            {'id': 'S2', 'kind': 'step', 'name': 'B', 'quote': 'q'},
+            {'status': 'approved', 'id': 'R1', 'kind': 'role', 'name': 'Nhóm', 'quote': 'q'},
+            {'status': 'approved', 'id': 'S1', 'kind': 'step', 'name': 'A', 'quote': 'q'},
+            {'status': 'approved', 'id': 'S2', 'kind': 'step', 'name': 'B', 'quote': 'q'},
         ]})
         self.assertEqual(check_diagram(m4, r4)['status'], 'ok')
 
         m5 = self.write('d5.mmd', 'flowchart TD\nX --> G\nsubgraph G[Nhóm]\nA --> B\nend\n')
         r5 = self.write_json('r5.json', {'requirements': [
-            {'id': 'R1', 'kind': 'role', 'name': 'Nhóm', 'quote': 'q'},
-            {'id': 'S0', 'kind': 'step', 'name': 'X', 'quote': 'q'},
-            {'id': 'S1', 'kind': 'step', 'name': 'A', 'quote': 'q'},
-            {'id': 'S2', 'kind': 'step', 'name': 'B', 'quote': 'q'},
+            {'status': 'approved', 'id': 'R1', 'kind': 'role', 'name': 'Nhóm', 'quote': 'q'},
+            {'status': 'approved', 'id': 'S0', 'kind': 'step', 'name': 'X', 'quote': 'q'},
+            {'status': 'approved', 'id': 'S1', 'kind': 'step', 'name': 'A', 'quote': 'q'},
+            {'status': 'approved', 'id': 'S2', 'kind': 'step', 'name': 'B', 'quote': 'q'},
         ]})
         res5 = check_diagram(m5, r5)
         self.assertEqual([(f['code'], f['text']) for f in res5['findings']], [('dead_end', 'B')])
@@ -786,10 +801,10 @@ class DiagramCheckerTests(unittest.TestCase):
         # 6. Two-way labeled arrow
         m6 = self.write('d6.mmd', 'flowchart TD\nA <-->|Đổi| B\nB --> E([End])\n')
         r6 = self.write_json('r6.json', {'requirements': [
-            {'id': 'S1', 'kind': 'step', 'name': 'A', 'quote': 'q'},
-            {'id': 'S2', 'kind': 'step', 'name': 'B', 'quote': 'q'},
-            {'id': 'B1', 'kind': 'branch', 'from': 'A', 'condition': 'Đổi', 'to': 'B', 'quote': 'q'},
-            {'id': 'B2', 'kind': 'branch', 'from': 'B', 'condition': 'Đổi', 'to': 'A', 'quote': 'q'},
+            {'status': 'approved', 'id': 'S1', 'kind': 'step', 'name': 'A', 'quote': 'q'},
+            {'status': 'approved', 'id': 'S2', 'kind': 'step', 'name': 'B', 'quote': 'q'},
+            {'status': 'approved', 'id': 'B1', 'kind': 'branch', 'from': 'A', 'condition': 'Đổi', 'to': 'B', 'quote': 'q'},
+            {'status': 'approved', 'id': 'B2', 'kind': 'branch', 'from': 'B', 'condition': 'Đổi', 'to': 'A', 'quote': 'q'},
         ]})
         self.assertEqual(check_diagram(m6, r6)['status'], 'ok')
 
@@ -797,19 +812,19 @@ class DiagramCheckerTests(unittest.TestCase):
         # Escape via P --> [*]
         s1 = self.write('st1.mmd', 'stateDiagram-v2\nstate P {\n[*] --> A\nA --> B\n}\nP --> [*]\n')
         r1 = self.write_json('rs1.json', {'scope': ['step'], 'requirements': [
-            {'id': 'S0', 'kind': 'step', 'name': 'P', 'quote': 'q'},
-            {'id': 'S1', 'kind': 'step', 'name': 'A', 'quote': 'q'},
-            {'id': 'S2', 'kind': 'step', 'name': 'B', 'quote': 'q'},
+            {'status': 'approved', 'id': 'S0', 'kind': 'step', 'name': 'P', 'quote': 'q'},
+            {'status': 'approved', 'id': 'S1', 'kind': 'step', 'name': 'A', 'quote': 'q'},
+            {'status': 'approved', 'id': 'S2', 'kind': 'step', 'name': 'B', 'quote': 'q'},
         ]})
         self.assertEqual(check_diagram(s1, r1)['status'], 'ok')
 
         # Cross-boundary ref X --> A & descendant target P --> B where B --> [*]
         s2 = self.write('st2.mmd', 'stateDiagram-v2\nstate P {\n[*] --> A\nB --> [*]\n}\nX --> A\nP --> B\n')
         r2 = self.write_json('rs2.json', {'scope': ['step'], 'requirements': [
-            {'id': 'S0', 'kind': 'step', 'name': 'P', 'quote': 'q'},
-            {'id': 'S1', 'kind': 'step', 'name': 'A', 'quote': 'q'},
-            {'id': 'S2', 'kind': 'step', 'name': 'B', 'quote': 'q'},
-            {'id': 'S3', 'kind': 'step', 'name': 'X', 'quote': 'q'},
+            {'status': 'approved', 'id': 'S0', 'kind': 'step', 'name': 'P', 'quote': 'q'},
+            {'status': 'approved', 'id': 'S1', 'kind': 'step', 'name': 'A', 'quote': 'q'},
+            {'status': 'approved', 'id': 'S2', 'kind': 'step', 'name': 'B', 'quote': 'q'},
+            {'status': 'approved', 'id': 'S3', 'kind': 'step', 'name': 'X', 'quote': 'q'},
         ]})
         self.assertEqual(check_diagram(s2, r2)['status'], 'ok')
 
@@ -823,14 +838,14 @@ class DiagramCheckerTests(unittest.TestCase):
     def test_cli_exit_codes(self):
         mmd = self.write('c.mmd', 'flowchart TD\nA[Bước 1] --> E([End])\n')
         req_ok = self.write_json('ok.json', {'scope': ['step'], 'requirements': [
-            {'id': 'S1', 'kind': 'step', 'name': 'Bước 1', 'quote': 'q'},
+            {'status': 'approved', 'id': 'S1', 'kind': 'step', 'name': 'Bước 1', 'quote': 'q'},
         ]})
         proc_ok, data_ok = self.cli('check-diagram', '--input', mmd, '--requirements', req_ok)
         self.assertEqual(proc_ok.returncode, 0)
         self.assertEqual(data_ok['status'], 'ok')
 
         req_miss = self.write_json('miss.json', {'scope': ['step'], 'requirements': [
-            {'id': 'S1', 'kind': 'step', 'name': 'Bước khác', 'quote': 'q'},
+            {'status': 'approved', 'id': 'S1', 'kind': 'step', 'name': 'Bước khác', 'quote': 'q'},
         ]})
         proc_f, data_f = self.cli('check-diagram', '--input', mmd, '--requirements', req_miss)
         self.assertEqual(proc_f.returncode, 1)
@@ -859,7 +874,7 @@ class DiagramCheckerTests(unittest.TestCase):
         mmd = self.write('perf_general.mmd', payload)
         req = self.write_json('perf_general.json', {
             'scope': ['step'],
-            'requirements': [{'id': 'S0', 'kind': 'step', 'name': 'Bước 0', 'quote': 'q'}],
+            'requirements': [{'status': 'approved', 'id': 'S0', 'kind': 'step', 'name': 'Bước 0', 'quote': 'q'}],
         })
         t0 = time.monotonic()
         res = check_diagram(mmd, req)
@@ -875,7 +890,7 @@ class DiagramCheckerTests(unittest.TestCase):
         mmd = self.write('perf_amp.mmd', f'flowchart TD\n{left} -->|Chung| {right}\n{ends}\n')
         req = self.write_json('perf_amp.json', {
             'scope': ['branch'],
-            'requirements': [{'id': 'B1', 'kind': 'branch', 'condition': 'Chung', 'quote': 'q'}],
+            'requirements': [{'status': 'approved', 'id': 'B1', 'kind': 'branch', 'condition': 'Chung', 'quote': 'q'}],
         })
         t0 = time.monotonic()
         res = check_diagram(mmd, req)
@@ -895,7 +910,7 @@ class DiagramCheckerTests(unittest.TestCase):
         mmd = self.write('perf_deep.mmd', '\n'.join(lines) + '\n')
         req = self.write_json('perf_deep.json', {
             'scope': ['step'],
-            'requirements': [{'id': 'S1', 'kind': 'step', 'name': 'Leaf', 'quote': 'q'}],
+            'requirements': [{'status': 'approved', 'id': 'S1', 'kind': 'step', 'name': 'Leaf', 'quote': 'q'}],
         })
         t0 = time.monotonic()
         res = check_diagram(mmd, req)
@@ -910,7 +925,7 @@ class DiagramCheckerTests(unittest.TestCase):
         for i in range(n):
             lines.append(f'A{i}[S{i}] -->|OK| B{i}[T{i}]')
             lines.append(f'B{i} --> E([End])')
-            reqs.append({'id': f'BR-{i}', 'kind': 'branch', 'from': f'S{i}', 'condition': 'OK', 'to': f'T{i}', 'quote': 'q'})
+            reqs.append({'status': 'approved', 'id': f'BR-{i}', 'kind': 'branch', 'from': f'S{i}', 'condition': 'OK', 'to': f'T{i}', 'quote': 'q'})
         mmd = self.write('perf_branch.mmd', '\n'.join(lines) + '\n')
         req = self.write_json('perf_branch.json', {'scope': ['branch'], 'requirements': reqs})
         t0 = time.monotonic()
@@ -948,7 +963,7 @@ class T201CommandTests(unittest.TestCase):
     @staticmethod
     def requirement(kind, text, **kwargs):
         key = 'condition' if kind == 'branch' else 'name'
-        return {'id': kwargs.pop('id', text), 'kind': kind, key: text, 'quote': text, **kwargs}
+        return {'status': 'approved', 'id': kwargs.pop('id', text), 'kind': kind, key: text, 'quote': text, **kwargs}
 
     def test_t201_sequence_names_with_spaces(self):
         for declaration in ('', 'participant Khách hàng\nactor Lễ tân\n',

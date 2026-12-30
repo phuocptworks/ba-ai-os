@@ -9,37 +9,43 @@
       "id": "BR-01",
       "kind": "step",
       "name": "Tạo yêu cầu đặt lịch",
-      "quote": "Khách hàng chọn thiết bị và khung giờ còn chỗ theo ADR-001, sau đó gửi yêu cầu đặt lịch."
+      "quote": "Khách hàng chọn thiết bị và khung giờ còn chỗ theo ADR-001, sau đó gửi yêu cầu đặt lịch.",
+      "status": "approved"
     },
     {
       "id": "BR-02",
       "kind": "step",
       "name": "Phân công kỹ thuật viên",
-      "quote": "Điều phối viên tiếp nhận yêu cầu và phân công kỹ thuật viên phù hợp."
+      "quote": "Điều phối viên tiếp nhận yêu cầu và phân công kỹ thuật viên phù hợp.",
+      "status": "approved"
     },
     {
       "id": "BR-03",
       "kind": "step",
       "name": "Đã hủy lịch",
-      "quote": "Với yêu cầu đã tạo, nếu khách hủy trước giờ hẹn, hệ thống cập nhật trạng thái đã hủy."
+      "quote": "Với yêu cầu đã tạo, nếu khách hủy trước giờ hẹn, hệ thống cập nhật trạng thái đã hủy.",
+      "status": "approved"
     },
     {
       "id": "BR-04",
       "kind": "step",
       "name": "Gửi xác nhận lịch hẹn",
-      "quote": "Nếu có kỹ thuật viên nhận lịch, hệ thống gửi xác nhận lịch hẹn cho khách hàng."
+      "quote": "Nếu có kỹ thuật viên nhận lịch, hệ thống gửi xác nhận lịch hẹn cho khách hàng.",
+      "status": "approved"
     },
     {
       "id": "BR-05",
       "kind": "role",
       "name": "Khách hàng",
-      "quote": "Khách hàng chọn thiết bị và khung giờ còn chỗ theo ADR-001, sau đó gửi yêu cầu đặt lịch."
+      "quote": "Khách hàng chọn thiết bị và khung giờ còn chỗ theo ADR-001, sau đó gửi yêu cầu đặt lịch.",
+      "status": "approved"
     },
     {
       "id": "BR-06",
       "kind": "role",
       "name": "Điều phối viên",
-      "quote": "Điều phối viên tiếp nhận yêu cầu và phân công kỹ thuật viên phù hợp."
+      "quote": "Điều phối viên tiếp nhận yêu cầu và phân công kỹ thuật viên phù hợp.",
+      "status": "approved"
     },
     {
       "id": "BR-07",
@@ -47,7 +53,8 @@
       "from": "Tạo yêu cầu đặt lịch",
       "condition": "Còn kỹ thuật viên",
       "to": "Phân công kỹ thuật viên",
-      "quote": "Với yêu cầu đã tạo, nếu còn kỹ thuật viên, điều phối viên phân công kỹ thuật viên."
+      "quote": "Với yêu cầu đã tạo, nếu còn kỹ thuật viên, điều phối viên phân công kỹ thuật viên.",
+      "status": "approved"
     },
     {
       "id": "BR-08",
@@ -55,7 +62,8 @@
       "from": "Tạo yêu cầu đặt lịch",
       "condition": "Khách hủy trước giờ hẹn",
       "to": "Đã hủy lịch",
-      "quote": "Với yêu cầu đã tạo, nếu khách hủy trước giờ hẹn, hệ thống cập nhật trạng thái đã hủy."
+      "quote": "Với yêu cầu đã tạo, nếu khách hủy trước giờ hẹn, hệ thống cập nhật trạng thái đã hủy.",
+      "status": "approved"
     },
     {
       "id": "BR-09",

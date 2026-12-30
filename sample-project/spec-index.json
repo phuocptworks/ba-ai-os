@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "documents": [
+    {
+      "id": "BOOKING-SRS",
+      "path": "booking-flow-source.md",
+      "version": "1.0",
+      "sha256": "f76c2e819ed7d2bf6de29fc031677566ada8df386bcc74bf0739c03a798fe8c6",
+      "sections": [
+        "booking"
+      ],
+      "rules": [
+        {
+          "id": "AC-BOOK-01",
+          "status": "approved",
+          "section": "booking"
+        },
+        {
+          "id": "AC-BOOK-02",
+          "status": "open",
+          "section": "booking"
+        }
+      ]
+    }
+  ],
+  "testcases": [
+    {
+      "id": "TC-BOOK-01",
+      "rule_ids": [
+        "AC-BOOK-01"
+      ],
+      "content": "Dữ liệu tổng hợp: chọn khung giờ còn chỗ và gửi yêu cầu đặt lịch.",
+      "spec_refs": [
+        {
+          "document_id": "BOOKING-SRS",
+          "version": "1.0",
+          "section": "booking"
+        }
+      ]
+    }
+  ],
+  "artifacts": [
+    {
+      "id": "API-BOOK",
+      "kind": "api",
+      "rule_ids": [
+        "AC-BOOK-01"
+      ],
+      "spec_refs": [
+        {
+          "document_id": "BOOKING-SRS",
+          "version": "1.0"
+        }
+      ]
+    }
+  ],
+  "observations": []
+}

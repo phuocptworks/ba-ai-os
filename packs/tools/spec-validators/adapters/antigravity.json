@@ -5,7 +5,8 @@
     "validate-openapi",
     "extract-field-map",
     "validate-mermaid",
-    "check-diagram"
+    "check-diagram",
+    "check-trace"
   ],
   "write_tools": [
     "diagram-html",

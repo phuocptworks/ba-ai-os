@@ -156,3 +156,16 @@ ngưỡng mặc định đạt 95,75% / 76,75% / 94,25% (vi/en/không dấu). T�
 
 
 Đo lại T-010: nhãn khớp yếu ở kết quả đầu xuất hiện trên **6/24 câu có đáp án** và **9/42 câu không có đáp án**; kết quả rỗng không tính là khớp yếu. Nhãn dùng điểm <0,43 đồng thời trùng <60% từ có nghĩa, không đổi ngưỡng 0,25. `--json` là định dạng máy đọc: search/list/add giữ mảng, context trả object `notice` và `items`; dữ liệu bên trong vẫn cần kiểm nguồn.
+
+## Tài liệu gốc và truy vết
+
+Khai báo từng tài liệu Word, Excel, Markdown hoặc HTML trong `spec-index.json`,
+kèm mã rule/AC ổn định, trạng thái duyệt từng quy tắc, phiên bản và SHA-256 tùy chọn.
+CR đã duyệt cập nhật spec gốc trước API/UI/test. SRS/BRD và CR dùng truy vết đầy đủ;
+tính năng lớn dùng spec ngắn đã duyệt; bỏ qua cho sửa nhỏ, tin nhắn, biên bản và báo cáo tuần.
+
+`python3 -B setup.py check-trace --index sample-project/spec-index.json` kiểm
+liên kết, mã, phiên bản/hash và quan sát đã ghi, hoàn toàn offline. Testcase chưa
+ghi mã được báo riêng với quy tắc thiếu coverage; có liên kết chưa chứng minh
+đã chạy test. Khi hệ thống lệch spec, cần quyết định theo bằng chứng:
+`system_bug`, `spec_stale` hoặc `undecided`. Xem [schema, giới hạn và CLI](packs/tools/spec-validators/README.md).

@@ -62,14 +62,14 @@ CORE_SKILLS = ('ba-requirement-spec', 'ba-work-item-intake', 'ba-backlog-audit',
 
 SKILL_PACKS = {
     'ba-memory': ('local-memory',),
-    'ba-requirement-spec': ('office-docs',),
+    'ba-requirement-spec': ('office-docs', 'spec-validators'),
     'ba-work-item-intake': ('csv-json-tracker',),
     'ba-backlog-audit': ('csv-json-tracker', 'office-docs'),
-    'ba-verify-and-demo': ('test-data-factory', 'office-docs'),
+    'ba-verify-and-demo': ('test-data-factory', 'office-docs', 'spec-validators'),
     'ba-weekly-status': ('local-memory', 'office-docs'),
     'ba-discovery-and-options': ('local-memory', 'office-docs'),
     'ba-meeting-to-action': ('local-memory', 'office-docs'),
-    'ba-change-impact': ('office-docs',),
+    'ba-change-impact': ('office-docs', 'spec-validators'),
     'ba-api-ui-blueprint': ('spec-validators', 'office-docs'),
 }
 
@@ -861,6 +861,9 @@ def main(argv=None):
     parser.add_argument('--home', default=os.environ.get('BA_AI_OS_HOME', str(Path.home())))
     parser.add_argument('--verbose', action='store_true')
     commands = parser.add_subparsers(dest='command', required=True)
+    trace_cmd = commands.add_parser('check-trace')
+    trace_cmd.add_argument('--index', type=Path, required=True)
+    trace_cmd.add_argument('--trace', type=Path)
     for name in ['init', 'sync', 'doctor', 'rollback']:
         sub = commands.add_parser(name)
         for flag in ['repo', 'home']:
@@ -875,6 +878,16 @@ def main(argv=None):
             sub.add_argument('--rollback', action='store_true')
             sub.add_argument('--force', action='store_true')
     args = parser.parse_args(argv)
+    if args.command == 'check-trace':
+        # Nạp đúng file của checkout; không phụ thuộc pack đã cài hoặc sys.path.
+        import importlib.util
+        source = Path(__file__).resolve().parents[1] / 'packs/tools/spec-validators/trace_checker.py'
+        spec = importlib.util.spec_from_file_location('ba_trace_checker', source)
+        checker = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(checker)
+        result = checker.check_trace(args.index, args.trace)
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return int(result['status'] != 'ok')
     try:
         repo, home = Path(args.repo).resolve(), Path(args.home).absolute()
         if home.is_symlink():

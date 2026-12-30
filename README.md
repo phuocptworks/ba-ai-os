@@ -156,3 +156,17 @@ returned candidates and sources. See [measurements and limitations](docs/mainten
 
 
 T-010 remeasurement: the top hit is marked weak for **6/24 answerable questions** and **9/42 unanswerable questions**; empty results are not weak hits. The label requires score <0.43 and meaningful-word coverage <60%; the 0.25 threshold stays unchanged. `--json` is machine-readable: search/list/add keep arrays, context returns a `notice` and `items` object. Verify the sources of all returned data.
+
+## Canonical specs and traceability
+
+Keep each canonical Word, Excel, Markdown or HTML document in a `spec-index.json`
+with stable rule/AC IDs, per-rule approval status, versions and optional SHA-256.
+Approved changes update the canonical spec before API/UI/tests. Use full trace
+for SRS/BRD and CRs, a short approved spec for sizeable features, and skip small
+fixes, messages, minutes and weekly reports.
+
+`python3 -B setup.py check-trace --index sample-project/spec-index.json` checks
+explicit coverage, IDs, recorded versions/hashes and recorded observations offline.
+Unlinked cases are reported separately from missing coverage; a link does not
+prove execution. Divergence needs an evidence-based `system_bug`, `spec_stale`
+or `undecided` decision. See the [schema, limits and CLI](packs/tools/spec-validators/README.md).

@@ -15,6 +15,7 @@ from pathlib import Path
 from openapi_tools import load_openapi, validate_openapi, extract_field_map
 from mermaid_tools import validate_mermaid, diagram_html
 from diagram_checker import check_diagram
+from trace_checker import check_trace
 from wireframe import build_wireframe
 
 
@@ -54,6 +55,9 @@ def main(argv=None):
     check_cmd.add_argument('--input', type=Path, required=True)
     check_cmd.add_argument('--requirements', type=Path, required=True)
     check_cmd.add_argument('--source', type=Path)
+    trace_cmd = commands.add_parser('check-trace')
+    trace_cmd.add_argument('--index', type=Path, required=True)
+    trace_cmd.add_argument('--trace', type=Path)
     args = parser.parse_args(argv)
     try:
         if args.command in {'validate-openapi', 'extract-field-map'}:
@@ -70,6 +74,8 @@ def main(argv=None):
             result = {'status': 'ok', 'output': str(args.output), 'lint_status': validation['status'], 'bytes': len(content.encode('utf-8'))}
         elif args.command == 'check-diagram':
             result = check_diagram(args.input, args.requirements, args.source)
+        elif args.command == 'check-trace':
+            result = check_trace(args.index, args.trace)
         else:
             content = build_wireframe(json.loads(args.input.read_text(encoding='utf-8')))
             atomic_output(args.output, content, args.force)

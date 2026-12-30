@@ -76,7 +76,13 @@ recalculate trong spreadsheet engine trước khi dùng kết quả tổng hợp
 
 ### Spec validators: Dev handoff
 
+`spec-index.json` là ví dụ tổng hợp khai báo tài liệu gốc, hash, một AC approved
+đã liên kết testcase và một AC open. Đây là liên kết minh họa, chưa phải kết quả
+test đã chạy. Mở rộng chỉ mục theo từng tài liệu đang dùng; xem
+[schema check-trace](../packs/tools/spec-validators/README.md).
+
 ```sh
+python3 -B setup.py check-trace --index sample-project/spec-index.json
 python3 -B packs/tools/spec-validators/spec_validators.py validate-openapi sample-project/api-booking.openapi.json
 python3 -B packs/tools/spec-validators/spec_validators.py extract-field-map sample-project/api-booking.openapi.json --output local/field-map.json
 python3 -B packs/tools/office-docs/office_docs.py write-xlsx --input local/field-map.json --output local/field-map.xlsx

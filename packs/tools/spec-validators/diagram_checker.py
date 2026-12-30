@@ -172,7 +172,7 @@ def validate_requirements(data: object, num_diagrams: int) -> tuple[list[str], l
                 raise InvalidInputError(f'Yêu cầu "{req_id}" có "status" không hợp lệ: {st_val!r}')
             status = st_val
         else:
-            status = 'approved'
+            status = 'unknown'
 
         if 'diagram' in item:
             diag_val = item['diagram']
@@ -648,8 +648,11 @@ def _unmatched_requirements(requirements, matched, unsupported):
     titles = {'step': 'bước', 'role': 'vai trò', 'branch': 'nhánh'}
     for req in requirements:
         found = req.id in matched
-        if req.status == 'open':
-            questions.append({'requirement_id': req.id, 'text': req.display, 'quote': req.quote, 'found': found})
+        if req.status != 'approved':
+            question = {'requirement_id': req.id, 'text': req.display, 'quote': req.quote, 'found': found}
+            if req.status == 'unknown':
+                question['status'] = 'unknown'
+            questions.append(question)
         elif not found:
             target_unsupported = bool(unsupported) if req.diagram is None else req.diagram in unsupported
             if target_unsupported:
