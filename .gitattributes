@@ -1,0 +1,5 @@
+# Keep canonical sample hashes stable across platforms.
+*.md text eol=lf
+*.json text eol=lf
+*.py text eol=lf
+sample-project/** text eol=lf

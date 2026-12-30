@@ -60,6 +60,79 @@ class TraceCheckerTests(unittest.TestCase):
                                                 approved_rules=1, linked_approved_rules=1))
         self.assertTrue(result['not_checked'])
 
+    def test_review_prose_whitespace_and_record_locations(self):
+        self.data['testcases'][0]['content'] = '  B1\nB2\n'
+        self.data['observations'] = [dict(self.observation(), observed_result='  Kết quả\n')]
+        self.assertNotEqual(self.run_check()['status'], 'invalid')
+        self.data['testcases'][0]['extra'] = True
+        result = self.run_check()
+        self.assertIn('testcases[0]', result['message'])
+        self.assertIn('TC-01', result['message'])
+        del self.data['testcases'][0]['extra']
+        self.data['testcases'][0]['id'] = ' TC-01'
+        self.assertEqual(self.run_check()['status'], 'invalid')
+
+    def test_review_nested_locations(self):
+        self.data['documents'][0]['rules'][0]['status'] = 'bad'
+        message = self.run_check()['message']
+        for expected in ('documents[0]', 'SRS', 'rules[0]', 'BR-01'):
+            self.assertIn(expected, message)
+
+    def test_review_schema_locations_for_missing_and_extra_keys(self):
+        records = [('documents', self.data['documents'][0], 'version', 'SRS'),
+                   ('testcases', self.data['testcases'][0], 'content', 'TC-01')]
+        for kind, record, required, record_id in records:
+            for mutation in ('missing', 'extra'):
+                with self.subTest(kind=kind, mutation=mutation):
+                    original = copy.deepcopy(record)
+                    if mutation == 'missing':
+                        del record[required]
+                    else:
+                        record['extra'] = True
+                    message = self.run_check()['message']
+                    self.assertIn(kind + '[0]', message)
+                    self.assertIn(record_id, message)
+                    record.clear()
+                    record.update(original)
+        ref = self.data['testcases'][0]['spec_refs'][0]
+        ref['document_id'] = ' SRS'
+        message = self.run_check()['message']
+        for expected in ('testcases[0]', 'TC-01', 'spec_refs[0]', 'document_id'):
+            self.assertIn(expected, message)
+        ref['document_id'] = 'SRS'
+        for field in ('id', 'version'):
+            original = self.data['documents'][0][field]
+            self.data['documents'][0][field] = original + ' '
+            self.assertEqual(self.run_check()['status'], 'invalid')
+            self.data['documents'][0][field] = original
+
+    def test_review_surrogate_clean_json(self):
+        self.data['testcases'][0]['id'] = 'TC-\ud800'
+        self.index.write_text(json.dumps(self.data, ensure_ascii=True), encoding='utf-8')
+        self.assertEqual(trace.check_trace(self.index)['status'], 'invalid')
+        for script, prefix in ((PACK / 'trace_checker.py', []), (ROOT / 'setup.py', ['check-trace'])):
+            code, result = self.cli(script, *prefix, '--index', self.index)
+            self.assertEqual((code, result['status']), (1, 'invalid'))
+
+    def test_review_no_approved_coverage_note(self):
+        for rules in ([], *([dict(id=status, status=status)] for status in ('draft', 'open', 'deprecated'))):
+            self.data['documents'][0]['rules'] = rules
+            self.data['testcases'] = []
+            result = self.run_check()
+            self.assertTrue(any(item['reason'] == 'không có rule approved để kiểm coverage'
+                                for item in result['not_checked']))
+
+    def test_review_symlink_loop_json(self):
+        loop = self.root / 'loop.md'
+        try:
+            loop.symlink_to(loop.name)
+        except OSError:
+            self.skipTest('Symlink unavailable')
+        self.data['documents'][0]['path'] = loop.name
+        self.assertEqual(self.run_check()['status'], 'invalid')
+        code, result = self.cli(PACK / 'trace_checker.py', '--index', self.index)
+        self.assertEqual((code, result['status']), (1, 'invalid'))
+
     def test_missing_coverage(self):
         self.data['testcases'] = []
         result = self.run_check()

@@ -226,7 +226,7 @@ File `--requirements` (JSON) khai báo `scope` tùy chọn (`step`, `role`, `bra
 và danh sách `requirements` (`id` duy nhất, `kind`, `quote`, `name` hoặc `condition`,
 tùy chọn `aliases`, `terminal`, `status` là `approved`/`open`, `diagram`, `from`/`to`).
 Ghi `status: "approved"` rõ ràng cho yêu cầu đã duyệt; thiếu status là `unknown`
-và hiện trong `questions`, không sinh lỗi thiếu yêu cầu hay trích dẫn theo nguồn đã duyệt.
+và hiện trong `questions` cùng một mục `not_checked` theo từng ID, không sinh lỗi thiếu yêu cầu hay trích dẫn theo nguồn đã duyệt.
 Khi có `--source`, trích dẫn của yêu cầu `approved` được đối chiếu chính xác sau
 chuẩn hóa NFC và gom khoảng trắng, có phân biệt hoa/thường (case-sensitive).
 Hai đầu mút `from`/`to` của nhánh dùng `name` chính của bước; `aliases` dùng để
@@ -330,3 +330,14 @@ PYTHONPATH=. python3 -P -B -m unittest tests.test_diagram_sources -k test_c -v
 Test phân tích HTML, kiểm roundtrip JSON độc hại, CSP và cấm API injection. Chưa
 chạy tương tác trên trình duyệt trong bộ test stdlib; cần kiểm tra modal, filter,
 form và Copy/Download trên trình duyệt đích trước khi chia sẻ prototype.
+
+### Biên dữ liệu truy vết
+
+`check-trace` chỉ cấm khoảng trắng đầu/cuối ở ID, mã và version. Nội dung
+`content`/`observed_result` có thể có khoảng trắng hoặc newline ngoài, nhưng phải
+còn chữ sau `strip()`. Lỗi schema ghi chỉ số mảng (từ 0) và ID bản ghi nếu có;
+Unicode surrogate đơn lẻ và vòng lặp symlink trả JSON lỗi, không có traceback.
+Khi không có rule `approved`, `not_checked` ghi rõ chưa kiểm coverage.
+`.gitattributes` giữ LF cho mẫu và các file JSON/MD/PY để hash SHA-256 của
+`sample-project/spec-index.json` ổn định khi checkout trên Windows. Các CSV mẫu
+được chuẩn hóa LF đồng thời để allowlist khớp cả ở linked worktree.

@@ -2,6 +2,11 @@
 # Self-hash: thay sha256 của chính manifest bằng 64 số 0.
 schema_version = 1
 
+[files.".gitattributes"]
+provenance = "original"
+license = "MIT"
+sha256 = "f4907e19cd93cb65782a2eb0c4163507084b23eda3d6e7bb7440a20da6a644e9"
+
 [files.".githooks/pre-push"]
 provenance = "original"
 license = "MIT"
@@ -35,7 +40,7 @@ sha256 = "5ab22aef2c7c1505ae9c81dd7f0dca91b75f632d56393ad8f6a830448c6bf99a"
 [files."allowlist.toml"]
 provenance = "original"
 license = "MIT"
-sha256 = "2ec585174475335ef536f5e4acf40490b996bef72f59a9e5f57961ab1ca47a48"
+sha256 = "a7b3b20bc21fcbe13cfd1a17c70b6b4f8697de8c8836b07f46b97847055f8dde"
 
 [files."check_env.py"]
 provenance = "original"
@@ -70,7 +75,7 @@ sha256 = "173103374f0a6425986031053804d1f8b7e58256956d8cca474c3a35b03817f9"
 [files."core/skills/ba-api-ui-blueprint/SKILL.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "c6ba7e9e1694df2a163c70fcd93e21866513e54ffba2c7494f3ca0ca9ab90e40"
+sha256 = "48eb2878a43cd9f0616c33e1b94e3b8a4af98d91802fd2e67f94142f935f971f"
 
 [files."core/skills/ba-backlog-audit/SKILL.md"]
 provenance = "original"
@@ -80,7 +85,7 @@ sha256 = "9f037362e263cadde37069a814b7c94ce9eb38524829b610b6407def131ce866"
 [files."core/skills/ba-change-impact/SKILL.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "d11fe1cf6819efa4e5ae35162ff15d723c782d8c3f0fe795d835bc3650b21169"
+sha256 = "e3cce752ea69a1196bf502db5cecd19f5df83f9be6edc666d902ba6948b4664b"
 
 [files."core/skills/ba-discovery-and-options/SKILL.md"]
 provenance = "original"
@@ -100,12 +105,12 @@ sha256 = "4b32c97802fdebdd8900c330ccfaf5ccdd1237fd78a23d794d7821a46946b6e5"
 [files."core/skills/ba-requirement-spec/SKILL.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "07dd606796ecd911d6952deb54e23568a57e376cfef2debec4a4488baa39a1e4"
+sha256 = "1a5c40ab64442777dd594fe81c2da1834dc24e6966a3cba5891abfcbd54240a6"
 
 [files."core/skills/ba-verify-and-demo/SKILL.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "22f5b480c3a1ae3a4ba2e077147c7baba8288d8cc4b7c682e08f0cf41e48b013"
+sha256 = "759faf46cf5f6be03c28d67f1959b56087527f7352fd32d2cf5f1211a7ff1f82"
 
 [files."core/skills/ba-weekly-status/SKILL.md"]
 provenance = "original"
@@ -515,7 +520,7 @@ sha256 = "0f2fe4c9cec48ef6ac233206ae79a4923a1ed0154b09e662ecf6a43ce2f64409"
 [files."packs/tools/spec-validators/README.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "caaa9d25e7d1b144c16022e93dfc91fbb730827ffcc38b208d22a9ee8e428621"
+sha256 = "f8beb1afe5820e8ec967a939a2fbde02f0416047d4c3921bae45aa17a23a6a57"
 
 [files."packs/tools/spec-validators/adapters/antigravity.json"]
 provenance = "original"
@@ -535,7 +540,7 @@ sha256 = "cb60250d3bc025aab18778982b980ad76e87827d97f67065214c81319c7c8c0e"
 [files."packs/tools/spec-validators/diagram_checker.py"]
 provenance = "original"
 license = "MIT"
-sha256 = "90a39ec0935fb02c9d9ddaadab05c7d70bc82b9b6b708260a9c23f66528dc600"
+sha256 = "7ad28f96a405d0c20b3c067c66144ce3815b5631b3fa27fd196f1260cb63f1b4"
 
 [files."packs/tools/spec-validators/mermaid_parser.py"]
 provenance = "original"
@@ -570,7 +575,7 @@ sha256 = "cfe8188e504dcdf34c4cbfcf613bf393aa20d0b45fe0a3eed37d47301f93a34a"
 [files."packs/tools/spec-validators/trace_checker.py"]
 provenance = "original"
 license = "MIT"
-sha256 = "bda2894cc8c6f46cdefb303060fcca48a58252ff54f2e90f81d896c48d7cde18"
+sha256 = "0d8f567db0e73000a29e0093c164250d7e79cb63e52803f194d15e8efb134484"
 
 [files."packs/tools/spec-validators/wireframe.py"]
 provenance = "original"
@@ -640,12 +645,12 @@ sha256 = "7fad466e98b1938cbb95ff5c249c9cb339b1120ad1cf186b9ee9426924a6e927"
 [files."sample-project/backlog-missing-owner-col.csv"]
 provenance = "original"
 license = "MIT"
-sha256 = "457f06fddb37c26867a529e517c018f8abb5dec4e6311df5b57139b2d2572930"
+sha256 = "bd98485165cb5fc827f8abf6b26efd58cd2509603ec6a673b775b64f99d872e0"
 
 [files."sample-project/backlog.csv"]
 provenance = "original"
 license = "MIT"
-sha256 = "764fe354ccf9f348177764a4f511778c0610d84910f963df5d9de2ea5402c4dc"
+sha256 = "bd2f53a81de0d0632190bb10ec12ea4cd118b30c1517d65d760697ae54e261ec"
 
 [files."sample-project/booking-flow-requirements.json"]
 provenance = "original"
@@ -680,7 +685,7 @@ sha256 = "9577d7413854ee657949ec39dbfdd0ccee5b7a97dfd5849883e5ad3e49b0b887"
 [files."sample-project/issues.csv"]
 provenance = "original"
 license = "MIT"
-sha256 = "764fe354ccf9f348177764a4f511778c0610d84910f963df5d9de2ea5402c4dc"
+sha256 = "bd2f53a81de0d0632190bb10ec12ea4cd118b30c1517d65d760697ae54e261ec"
 
 [files."sample-project/meeting-notes.md"]
 provenance = "original"
@@ -780,7 +785,7 @@ sha256 = "88cafb1121a45725dc3da0528558a62ce2d3e591d298a45813ef6746c388b064"
 [files."tests/test_diagram_checker.py"]
 provenance = "original"
 license = "MIT"
-sha256 = "999d8ccfc6b4dbb3253151e781a665595395d75463de7137c9817cf3e6bece6c"
+sha256 = "f6f06d525c8faab0edaf856d5d6afa222b9f6199127a01bba888f883fee63d92"
 
 [files."tests/test_diagram_sources.py"]
 provenance = "original"
@@ -880,7 +885,7 @@ sha256 = "ae840e3f97dcff12a7407def13d36d321cf94dd09b0ab99138f4ffd24fbf3f90"
 [files."tests/test_trace_checker.py"]
 provenance = "original"
 license = "MIT"
-sha256 = "8f356988d8efa1433df6342c5f0dcf3733491cd87911424fa3d6218615858e8f"
+sha256 = "91f96193b7dbc52a31e634fe8392573ea0e7296d3669d0003ad64e04cc4239ae"
 
 [files."tests/ui_3d.test.cjs"]
 provenance = "original"

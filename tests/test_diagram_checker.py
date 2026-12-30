@@ -495,6 +495,8 @@ class DiagramCheckerTests(unittest.TestCase):
         result = check_diagram(diagram, requirements, source)
         self.assertFalse(any(f['code'] in {'missing_step', 'quote_not_found'} for f in result['findings']))
         self.assertEqual(result['questions'][0]['status'], 'unknown')
+        self.assertTrue(any(item['ref'] == 'BR-UNKNOWN' and 'status' in item['reason']
+                            for item in result['not_checked']))
         requirement['status'] = 'approved'
         requirements = self.write_json('approved.json', {'requirements': [requirement]})
         result = check_diagram(diagram, requirements, source)

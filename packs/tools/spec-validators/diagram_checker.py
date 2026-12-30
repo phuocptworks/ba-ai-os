@@ -652,6 +652,8 @@ def _unmatched_requirements(requirements, matched, unsupported):
             question = {'requirement_id': req.id, 'text': req.display, 'quote': req.quote, 'found': found}
             if req.status == 'unknown':
                 question['status'] = 'unknown'
+                not_checked.append({'what': 'requirement', 'ref': req.id,
+                                    'reason': 'Thiếu status: chưa xác nhận yêu cầu đã được duyệt'})
             questions.append(question)
         elif not found:
             target_unsupported = bool(unsupported) if req.diagram is None else req.diagram in unsupported
