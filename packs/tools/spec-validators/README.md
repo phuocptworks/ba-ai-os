@@ -83,7 +83,7 @@ checker tự phân tích mục trong tài liệu. Chỉ mục cần cập nhật
 | Finding | Ý nghĩa |
 | --- | --- |
 | `duplicate_id` | ID testcase lặp, kể cả nội dung giống nhau. |
-| `reused_id_changed_content` | Cùng ID nhưng `content` khác chính xác với bản đầu; không so mờ. |
+| `reused_id_changed_content` | Cùng ID nhưng `content` khác bản đầu sau `strip()` hai đầu; vẫn phân biệt khoảng trắng nội bộ và không so mờ. |
 | `stale_version` | Phiên bản dẫn chiếu khác bản gốc; đối chiếu chính xác nhãn, không đoán thứ tự phiên bản tùy ý. |
 | `hash_drift` | Byte tài liệu khác SHA-256 đã ghi. |
 | `observed_divergence` | Kết quả quan sát lệch spec; giữ bằng chứng và quyết định. |
@@ -335,9 +335,13 @@ form và Copy/Download trên trình duyệt đích trước khi chia sẻ protot
 
 `check-trace` chỉ cấm khoảng trắng đầu/cuối ở ID, mã và version. Nội dung
 `content`/`observed_result` có thể có khoảng trắng hoặc newline ngoài, nhưng phải
-còn chữ sau `strip()`. Lỗi schema ghi chỉ số mảng (từ 0) và ID bản ghi nếu có;
-Unicode surrogate đơn lẻ và vòng lặp symlink trả JSON lỗi, không có traceback.
-Khi không có rule `approved`, `not_checked` ghi rõ chưa kiểm coverage.
-`.gitattributes` giữ LF cho mẫu và các file JSON/MD/PY để hash SHA-256 của
-`sample-project/spec-index.json` ổn định khi checkout trên Windows. Các CSV mẫu
-được chuẩn hóa LF đồng thời để allowlist khớp cả ở linked worktree.
+còn chữ sau `strip()`. Khi kiểm tra `reused_id_changed_content`, `content` được
+lưu và đối chiếu chính xác sau `strip()` hai đầu nên không báo lệch chỉ vì
+khoảng trắng/newline đầu cuối, trong khi vẫn giữ `duplicate_id` và vẫn báo lệch
+nếu thay đổi nội dung hoặc khoảng trắng bên trong. Lỗi schema ghi chỉ số mảng
+(từ 0) và ID bản ghi nếu có; Unicode surrogate đơn lẻ và vòng lặp symlink trả
+JSON lỗi, không có traceback. Khi không có rule `approved`, `not_checked` ghi rõ
+chưa kiểm coverage. `.gitattributes` áp `* text=auto eol=lf` cho toàn repo và
+gắn `-text` bảo vệ các tệp nhị phân (`.png`, `.ico`, `.bin`) để hash SHA-256 của
+`allowlist.toml` và `sample-project/spec-index.json` ổn định khi checkout trên
+Windows cũng như ở linked worktree.

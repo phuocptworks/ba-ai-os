@@ -209,12 +209,13 @@ def _check(index_path, trace_path):
                 if kind == 'testcases':
                     if not rule_ids:
                         finding('missing_rule_id', ref, 'Chưa ghi mã quy tắc/BR/AC; chưa thể kết luận độ bao phủ')
+                    normalized_content = item['content'].strip()
                     if ref in seen:
                         finding('duplicate_id', ref, 'Mã testcase trùng trong bộ test')
-                        if item['content'] != seen[ref]:
+                        if normalized_content != seen[ref]:
                             finding('reused_id_changed_content', ref, 'Mã testcase dùng lại với nội dung khác')
                     else:
-                        seen[ref] = item['content']
+                        seen[ref] = normalized_content
                     covered.update(rule_id for rule_id in rule_ids if rule_id in rules)
                 elif kind == 'observations' and not item['matches_spec']:
                     decision = item.get('decision', 'undecided')

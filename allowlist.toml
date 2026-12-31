@@ -5,7 +5,7 @@ schema_version = 1
 [files.".gitattributes"]
 provenance = "original"
 license = "MIT"
-sha256 = "f4907e19cd93cb65782a2eb0c4163507084b23eda3d6e7bb7440a20da6a644e9"
+sha256 = "ccb65396d15dac65f8d0ad6d598895e037481f76315353bc28e957fb42b650aa"
 
 [files.".githooks/pre-push"]
 provenance = "original"
@@ -40,7 +40,7 @@ sha256 = "5ab22aef2c7c1505ae9c81dd7f0dca91b75f632d56393ad8f6a830448c6bf99a"
 [files."allowlist.toml"]
 provenance = "original"
 license = "MIT"
-sha256 = "a7b3b20bc21fcbe13cfd1a17c70b6b4f8697de8c8836b07f46b97847055f8dde"
+sha256 = "2a53dc39274bde6d3a16584fe5bc7b5e02890cbfff491b52843c2fe42003f82d"
 
 [files."check_env.py"]
 provenance = "original"
@@ -520,7 +520,7 @@ sha256 = "0f2fe4c9cec48ef6ac233206ae79a4923a1ed0154b09e662ecf6a43ce2f64409"
 [files."packs/tools/spec-validators/README.md"]
 provenance = "original"
 license = "MIT"
-sha256 = "f8beb1afe5820e8ec967a939a2fbde02f0416047d4c3921bae45aa17a23a6a57"
+sha256 = "d3f6e645da0bdd09793010a336af75a015d0ab05c0297a1d8fe66ee4efed9263"
 
 [files."packs/tools/spec-validators/adapters/antigravity.json"]
 provenance = "original"
@@ -575,7 +575,7 @@ sha256 = "cfe8188e504dcdf34c4cbfcf613bf393aa20d0b45fe0a3eed37d47301f93a34a"
 [files."packs/tools/spec-validators/trace_checker.py"]
 provenance = "original"
 license = "MIT"
-sha256 = "0d8f567db0e73000a29e0093c164250d7e79cb63e52803f194d15e8efb134484"
+sha256 = "68b1ac7de175a446f260ccb764f36d507a6df53ef359c7be63f9a859046ff219"
 
 [files."packs/tools/spec-validators/wireframe.py"]
 provenance = "original"
@@ -885,7 +885,7 @@ sha256 = "ae840e3f97dcff12a7407def13d36d321cf94dd09b0ab99138f4ffd24fbf3f90"
 [files."tests/test_trace_checker.py"]
 provenance = "original"
 license = "MIT"
-sha256 = "91f96193b7dbc52a31e634fe8392573ea0e7296d3669d0003ad64e04cc4239ae"
+sha256 = "e2acdf8121d05c1ca3e7dcc0fd29e0e324d6ba230e5d1ac8d3bd43851904e434"
 
 [files."tests/ui_3d.test.cjs"]
 provenance = "original"

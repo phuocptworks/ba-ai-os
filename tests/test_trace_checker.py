@@ -173,10 +173,36 @@ class TraceCheckerTests(unittest.TestCase):
         self.data['testcases'].append(copy.deepcopy(self.data['testcases'][0]))
         self.assertEqual(self.codes(self.run_check()), ['duplicate_id'])
 
+    def test_duplicate_id_ignores_outer_whitespace(self):
+        cases = [
+            ('Chọn giờ hợp lệ', '  Chọn giờ hợp lệ\n'),
+            ('\n  Chọn giờ hợp lệ\t\n', 'Chọn giờ hợp lệ'),
+            (' Chọn giờ hợp lệ ', '\nChọn giờ hợp lệ\r\n'),
+        ]
+        for first_content, duplicate_content in cases:
+            with self.subTest(first=first_content, duplicate=duplicate_content):
+                self.data['testcases'][0]['content'] = first_content
+                duplicate = dict(self.data['testcases'][0], content=duplicate_content)
+                self.assertEqual(self.codes(self.run_check(dict(testcases=[duplicate]))), ['duplicate_id'])
+
     def test_reused_id_changed_content_across_sets(self):
         case = dict(self.data['testcases'][0], content='Từ chối giờ hợp lệ')
         self.assertEqual(self.codes(self.run_check(dict(testcases=[case]))),
                          ['duplicate_id', 'reused_id_changed_content'])
+
+    def test_reused_id_flags_content_and_internal_whitespace_changes(self):
+        self.data['testcases'][0]['content'] = '  Chọn giờ hợp lệ\n'
+        variants = [
+            '  Từ chối giờ hợp lệ\n',
+            'Chọn  giờ hợp lệ',
+            'Chọn\tgiờ hợp lệ',
+            'Chọn\ngiờ hợp lệ',
+        ]
+        for variant in variants:
+            with self.subTest(variant=variant):
+                case = dict(self.data['testcases'][0], content=variant)
+                self.assertEqual(self.codes(self.run_check(dict(testcases=[case]))),
+                                 ['duplicate_id', 'reused_id_changed_content'])
 
     def test_versions_are_exact_labels_not_numeric_guesses(self):
         for version in ('1.0', '3.0', 'release-next'):

@@ -1,5 +1,7 @@
-# Keep canonical sample hashes stable across platforms.
-*.md text eol=lf
-*.json text eol=lf
-*.py text eol=lf
-sample-project/** text eol=lf
+# Keep LF line endings across platforms so allowlist and sample hashes stay stable.
+* text=auto eol=lf
+
+# Protect binary assets from line-ending conversion.
+*.png -text
+*.ico -text
+*.bin -text
